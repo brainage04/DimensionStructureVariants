@@ -5,6 +5,7 @@ import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.chunk.ChunkGenerator;
+import net.minecraft.world.level.levelgen.Beardifier;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.RandomState;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
@@ -39,9 +40,6 @@ public final class SolidGround {
 
     /** One column in this many blocks is sampled across each piece's footprint. */
     private static final int PIECE_SAMPLE_STEP = 8;
-
-    /** How far terrain adaptation reaches out from a piece ({@code Structure.java:81}). */
-    private static final int ADAPTATION_REACH = 12;
 
     /**
      * The share of a structure's footprint that may lie over the void when terrain adaptation does
@@ -97,7 +95,7 @@ public final class SolidGround {
             LevelHeightAccessor heightAccessor,
             RandomState randomState) {
         boolean adapted = start.getStructure().terrainAdaptation() != TerrainAdjustment.NONE;
-        int reach = adapted ? ADAPTATION_REACH : 0;
+        int reach = adapted ? Beardifier.BEARD_KERNEL_RADIUS : 0;
         int floor = heightAccessor.getMinY();
         int sampled = 0;
         int overVoid = 0;
@@ -113,10 +111,13 @@ public final class SolidGround {
                                     Heightmap.Types.WORLD_SURFACE_WG,
                                     heightAccessor,
                                     randomState);
-                    if (surface <= floor) overVoid++;
+                    if (surface <= floor) {
+                        if (adapted) return false;
+                        overVoid++;
+                    }
                 }
             }
         }
-        return overVoid <= sampled * (adapted ? 0.0D : MAX_OVERHANG_WITHOUT_ADAPTATION);
+        return overVoid <= sampled * MAX_OVERHANG_WITHOUT_ADAPTATION;
     }
 }

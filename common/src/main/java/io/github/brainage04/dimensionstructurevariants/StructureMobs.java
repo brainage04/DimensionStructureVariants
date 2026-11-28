@@ -6,6 +6,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.attribute.EnvironmentAttributes;
 import net.minecraft.world.entity.EntityType;
@@ -74,9 +75,11 @@ public final class StructureMobs {
 
     /**
      * The entity tag a template entity at {@code pos} becomes: a monster of the biome, standing
-     * where the template put the original, or empty where the biome has none.
+     * where the template put the original, or empty where the biome has none. An entity that is no
+     * mob stays as it is.
      */
     public static Optional<CompoundTag> biomeMob(LevelReader level, BlockPos pos, CompoundTag tag) {
+        if (!isMob(tag)) return Optional.of(tag);
         return monsterAt(level, pos)
                 .map(
                         type -> {
@@ -87,5 +90,18 @@ public final class StructureMobs {
                             mob.putBoolean("PersistenceRequired", true);
                             return mob;
                         });
+    }
+
+    /**
+     * Whether the template entity is a mob: its type has a mob category, which item frames, armor
+     * stands, minecarts and the other things a template holds do not ({@code MobCategory.MISC}).
+     */
+    private static boolean isMob(CompoundTag tag) {
+        Identifier id = Identifier.tryParse(tag.getStringOr("id", ""));
+        return id != null
+                && BuiltInRegistries.ENTITY_TYPE
+                        .getOptional(id)
+                        .map(type -> type.getCategory() != MobCategory.MISC)
+                        .orElse(false);
     }
 }
