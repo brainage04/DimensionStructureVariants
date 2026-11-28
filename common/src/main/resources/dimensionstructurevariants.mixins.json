@@ -5,11 +5,7 @@
   "mixins": [
     "StructureStartMixin",
     "JigsawStructureMixin",
-    "StructureBlockMixin",
-    "RandomizableContainerBlockEntityMixin",
-    "StructureTemplateMixin",
-    "MonsterThroneMixin",
-    "StructureMixin"
+    "StructureBlockMixin"
   ],
   "injectors": {
     "defaultRequire": 1

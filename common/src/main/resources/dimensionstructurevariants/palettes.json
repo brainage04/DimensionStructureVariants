@@ -94,7 +94,6 @@
   },
   "palettes": {
     "fortress_grass": {
-      "loot": "dimensionstructurevariants:chests/fortress_grass",
       "blocks": {
         "brick": {
           "minecraft:stone_bricks": 10,
@@ -126,7 +125,6 @@
       }
     },
     "fortress_desert": {
-      "loot": "dimensionstructurevariants:chests/fortress_desert",
       "blocks": {
         "brick": {
           "minecraft:sandstone": 5,
@@ -158,13 +156,15 @@
       }
     },
     "fortress_badlands": {
-      "loot": "dimensionstructurevariants:chests/fortress_badlands",
       "blocks": {
         "brick": {
           "minecraft:red_sandstone": 5,
-          "minecraft:smooth_red_sandstone": 4,
-          "minecraft:cut_red_sandstone": 3,
-          "minecraft:chiseled_red_sandstone": 1
+          "minecraft:smooth_red_sandstone": 3,
+          "minecraft:cut_red_sandstone": 2,
+          "minecraft:chiseled_red_sandstone": 1,
+          "minecraft:terracotta": 2,
+          "minecraft:orange_terracotta": 1,
+          "minecraft:red_terracotta": 1
         },
         "brick_stairs": {
           "minecraft:red_sandstone_stairs": 3,
@@ -177,18 +177,17 @@
         },
         "brick_wall": "minecraft:dark_oak_fence",
         "fill": {
-          "minecraft:red_sand": 3,
-          "minecraft:red_sandstone": 2
+          "minecraft:terracotta": 3,
+          "minecraft:orange_terracotta": 1,
+          "minecraft:red_sand": 1
         },
         "floor": "minecraft:red_sand",
         "plant": "minecraft:dead_bush",
         "liquid": "minecraft:water",
-        "accent": "minecraft:chiseled_red_sandstone"
+        "accent": "minecraft:orange_terracotta"
       }
     },
     "fortress_jungle": {
-      "loot": "dimensionstructurevariants:chests/fortress_jungle",
-      "vines": 0.03,
       "blocks": {
         "brick": {
           "minecraft:mossy_stone_bricks": 4,
@@ -225,7 +224,6 @@
       }
     },
     "fortress_swamp": {
-      "loot": "dimensionstructurevariants:chests/fortress_swamp",
       "blocks": {
         "brick": {
           "minecraft:mud_bricks": 6,
@@ -252,7 +250,6 @@
       }
     },
     "fortress_snowy": {
-      "loot": "dimensionstructurevariants:chests/fortress_snowy",
       "blocks": {
         "brick": {
           "minecraft:packed_ice": 98,
@@ -286,7 +283,6 @@
       }
     },
     "fortress_mushroom": {
-      "loot": "dimensionstructurevariants:chests/fortress_mushroom",
       "blocks": {
         "brick": "minecraft:red_mushroom_block",
         "brick_stairs": "minecraft:red_nether_brick_stairs",
@@ -311,7 +307,6 @@
       }
     },
     "fortress_ocean": {
-      "loot": "dimensionstructurevariants:chests/fortress_ocean",
       "blocks": {
         "brick": {
           "minecraft:prismarine_bricks": 50,
@@ -340,7 +335,6 @@
       }
     },
     "fortress_frozen_ocean": {
-      "loot": "dimensionstructurevariants:chests/fortress_frozen_ocean",
       "blocks": {
         "brick": {
           "minecraft:prismarine_bricks": 4,
@@ -359,7 +353,6 @@
       }
     },
     "fortress_end": {
-      "loot": "dimensionstructurevariants:chests/fortress_end",
       "blocks": {
         "brick": "minecraft:end_stone_bricks",
         "brick_stairs": "minecraft:end_stone_brick_stairs",
@@ -373,7 +366,6 @@
       }
     },
     "bastion_ocean": {
-      "loot": "dimensionstructurevariants:chests/bastion_ocean",
       "blocks": {
         "brick": "minecraft:prismarine",
         "polished": "minecraft:dark_prismarine",
@@ -402,7 +394,6 @@
       }
     },
     "bastion_warm_ocean": {
-      "loot": "dimensionstructurevariants:chests/bastion_warm_ocean",
       "blocks": {
         "brick": "minecraft:sandstone",
         "polished": "minecraft:smooth_sandstone",
@@ -431,7 +422,6 @@
       }
     },
     "bastion_frozen_ocean": {
-      "loot": "dimensionstructurevariants:chests/bastion_frozen_ocean",
       "blocks": {
         "brick": "minecraft:stone_bricks",
         "polished": "minecraft:packed_ice",
@@ -460,7 +450,6 @@
       }
     },
     "bastion_end": {
-      "loot": "dimensionstructurevariants:chests/bastion_end",
       "blocks": {
         "brick": "minecraft:end_stone",
         "polished": "minecraft:purpur_block",
@@ -489,7 +478,6 @@
       }
     },
     "end_city_frozen_ocean": {
-      "loot": "dimensionstructurevariants:chests/end_city_frozen_ocean",
       "blocks": {
         "bricks": "minecraft:packed_ice",
         "end_stone": "minecraft:packed_ice",
@@ -502,7 +490,6 @@
       }
     },
     "end_city_ocean": {
-      "loot": "dimensionstructurevariants:chests/end_city_ocean",
       "blocks": {
         "bricks": {
           "minecraft:prismarine_bricks": 3,
@@ -521,7 +508,6 @@
       }
     },
     "end_city_nether_wastes": {
-      "loot": "dimensionstructurevariants:chests/end_city_nether_wastes",
       "blocks": {
         "bricks": "minecraft:nether_bricks",
         "end_stone": "minecraft:netherrack",
@@ -534,7 +520,6 @@
       }
     },
     "end_city_nether_crimson": {
-      "loot": "dimensionstructurevariants:chests/end_city_nether_crimson",
       "blocks": {
         "bricks": "minecraft:polished_blackstone_bricks",
         "end_stone": "minecraft:netherrack",
@@ -547,7 +532,6 @@
       }
     },
     "end_city_nether_warped": {
-      "loot": "dimensionstructurevariants:chests/end_city_nether_warped",
       "blocks": {
         "bricks": "minecraft:polished_blackstone_bricks",
         "end_stone": "minecraft:netherrack",
@@ -560,7 +544,6 @@
       }
     },
     "end_city_nether_soul": {
-      "loot": "dimensionstructurevariants:chests/end_city_nether_soul",
       "blocks": {
         "bricks": "minecraft:polished_basalt",
         "end_stone": "minecraft:soul_sand",
@@ -573,7 +556,6 @@
       }
     },
     "end_city_nether_basalt": {
-      "loot": "dimensionstructurevariants:chests/end_city_nether_basalt",
       "blocks": {
         "bricks": "minecraft:polished_blackstone",
         "end_stone": "minecraft:basalt",
@@ -586,7 +568,6 @@
       }
     },
     "village_end": {
-      "loot": "dimensionstructurevariants:chests/village_end",
       "blocks": {
         "brick": "minecraft:end_stone_bricks",
         "brick_mossy": "minecraft:end_stone",
@@ -630,7 +611,6 @@
       }
     },
     "village_nether": {
-      "loot": "dimensionstructurevariants:chests/village_nether",
       "blocks": {
         "brick": "minecraft:nether_bricks",
         "brick_mossy": "minecraft:blackstone",
@@ -675,7 +655,6 @@
       "ground": "minecraft:netherrack"
     },
     "village_nether_crimson": {
-      "loot": "dimensionstructurevariants:chests/village_nether_crimson",
       "extends": "village_nether",
       "blocks": {
         "log": "minecraft:crimson_stem",
@@ -704,7 +683,6 @@
       }
     },
     "village_nether_warped": {
-      "loot": "dimensionstructurevariants:chests/village_nether_warped",
       "extends": "village_nether",
       "blocks": {
         "log": "minecraft:warped_stem",
@@ -733,7 +711,6 @@
       }
     },
     "village_nether_soul": {
-      "loot": "dimensionstructurevariants:chests/village_nether_soul",
       "extends": "village_nether",
       "blocks": {
         "brick": "minecraft:blackstone",
@@ -760,11 +737,11 @@
       },
       "ground": {
         "minecraft:soul_soil": 6,
-        "minecraft:soul_sand": 3
+        "minecraft:soul_sand": 3,
+        "minecraft:bone_block": 1
       }
     },
     "village_nether_basalt": {
-      "loot": "dimensionstructurevariants:chests/village_nether_basalt",
       "extends": "village_nether",
       "blocks": {
         "brick": "minecraft:polished_blackstone",
@@ -793,14 +770,14 @@
       },
       "ground": {
         "minecraft:blackstone": 8,
-        "minecraft:basalt": 3
+        "minecraft:basalt": 3,
+        "minecraft:gilded_blackstone": 1
       }
     }
   },
   "structures": {
     "fortress_overworld": {
       "roles": "fortress",
-      "monsters_from_biome": true,
       "default": "fortress_grass",
       "biomes": [
         {
@@ -908,7 +885,6 @@
     },
     "fortress_end": {
       "roles": "fortress",
-      "monsters_from_biome": true,
       "default": "fortress_end",
       "biomes": [
         {
@@ -921,7 +897,6 @@
     },
     "bastion_overworld": {
       "roles": "bastion",
-      "monsters_from_biome": true,
       "default": "bastion_ocean",
       "biomes": [
         {
@@ -952,7 +927,6 @@
     },
     "bastion_end": {
       "roles": "bastion",
-      "monsters_from_biome": true,
       "default": "bastion_end",
       "biomes": [
         {
