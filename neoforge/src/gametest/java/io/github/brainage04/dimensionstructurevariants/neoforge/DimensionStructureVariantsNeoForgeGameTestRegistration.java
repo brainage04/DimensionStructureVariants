@@ -153,7 +153,8 @@ public final class DimensionStructureVariantsNeoForgeGameTestRegistration {
                 () -> SolidGroundGameTests::endIslandStartsSitOnAnIslandThatReachesThem);
         event.register(
                 BuiltInRegistries.TEST_FUNCTION.key(),
-                DimensionStructureVariants.of("template_entities_that_are_not_mobs_stay_as_they_are"),
+                DimensionStructureVariants.of(
+                        "template_entities_that_are_not_mobs_stay_as_they_are"),
                 () -> LootAndMobGameTests::templateEntitiesThatAreNotMobsStayAsTheyAre);
         event.register(
                 BuiltInRegistries.TEST_FUNCTION.key(),
