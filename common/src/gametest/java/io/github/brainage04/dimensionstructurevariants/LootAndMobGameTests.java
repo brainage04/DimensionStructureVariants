@@ -277,6 +277,17 @@ public final class LootAndMobGameTests {
         PaletteGameTests.fillBiome(helper, level, box, biome);
     }
 
+    /**
+     * The mobs a structure placed in {@code area}. A mob that carries another is no placed mob: it
+     * is a jockey's mount, which vanilla's mob adds when it finalizes (a zombie nautilus under a
+     * Drowned with a trident, {@code Drowned.java:118-131}, a chicken under a baby zombie).
+     */
+    private static List<Mob> placedMobs(ServerLevel level, AABB area) {
+        List<Mob> mobs = new ArrayList<>(level.getEntitiesOfClass(Mob.class, area));
+        mobs.removeIf(Mob::isVehicle);
+        return mobs;
+    }
+
     /** Generating a chunk spawns its animals; the tests count only the mobs a structure places. */
     private static void discardMobs(ServerLevel level, BoundingBox box) {
         for (Mob mob : level.getEntitiesOfClass(Mob.class, AABB.of(box).inflate(1.0D))) {
@@ -439,8 +450,7 @@ public final class LootAndMobGameTests {
                     BoundingBox box =
                             BoundingBox.fromCorners(
                                     at, at.offset(template.getSize()).offset(-1, -1, -1));
-                    List<Mob> mobs =
-                            level.getEntitiesOfClass(Mob.class, AABB.of(box).inflate(1.0D));
+                    List<Mob> mobs = placedMobs(level, AABB.of(box).inflate(1.0D));
                     for (Mob mob : mobs) {
                         helper.assertTrue(
                                 monsters.contains(mob.getType()),
@@ -563,7 +573,7 @@ public final class LootAndMobGameTests {
                                             .size()
                                     == 1,
                             "The chest minecart of the template must stay");
-                    List<Mob> mobs = level.getEntitiesOfClass(Mob.class, around);
+                    List<Mob> mobs = placedMobs(level, around);
                     List<EntityType<?>> monsters = monsters(level, origin);
                     helper.assertTrue(
                             mobs.size() == 1 && monsters.contains(mobs.getFirst().getType()),
@@ -657,7 +667,7 @@ public final class LootAndMobGameTests {
                 for (ChunkPos c : PaletteGameTests.chunks(box)) {
                     PaletteGameTests.place(level, start, c);
                 }
-                for (Mob mob : level.getEntitiesOfClass(Mob.class, AABB.of(box))) {
+                for (Mob mob : placedMobs(level, AABB.of(box))) {
                     found++;
                     helper.assertTrue(
                             !NETHER_MOBS.contains(mob.getType()),
