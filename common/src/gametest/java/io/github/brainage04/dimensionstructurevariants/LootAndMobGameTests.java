@@ -7,7 +7,12 @@ import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
+import net.minecraft.SharedConstants;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.DoubleTag;
+import net.minecraft.nbt.IntTag;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.Identifier;
@@ -457,6 +462,7 @@ public final class LootAndMobGameTests {
                                 mobs.size() == 1,
                                 where + ": " + name + " must place one mob, got " + mobs.size());
                     }
+                    int spawners = 0;
                     for (BlockPos pos :
                             BlockPos.betweenClosed(
                                     box.minX(),
@@ -467,6 +473,7 @@ public final class LootAndMobGameTests {
                                     box.maxZ())) {
                         BlockEntity entity = level.getBlockEntity(pos);
                         if (!(entity instanceof SpawnerBlockEntity spawner)) continue;
+                        spawners++;
                         helper.assertTrue(
                                 !monsters.isEmpty(),
                                 where + " must place no spawner without a monster");
@@ -499,12 +506,110 @@ public final class LootAndMobGameTests {
                                             + monsters);
                         }
                     }
+                    if (name.endsWith("lava_basin")) {
+                        helper.assertTrue(
+                                monsters.isEmpty() ? spawners == 0 : spawners > 0,
+                                where
+                                        + ": the lava basin must keep its spawner exactly when the biome"
+                                        + " has a monster, got "
+                                        + spawners);
+                    }
                 }
             } finally {
                 StructurePalettes.restore(previous);
             }
         }
         helper.succeed();
+    }
+
+    /**
+     * A template's mobs become monsters of the biome and every other entity stays as the template
+     * has it: an item frame or a chest minecart in a template is not a mob.
+     */
+    public static void templateEntitiesThatAreNotMobsStayAsTheyAre(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos origin = new BlockPos(6000, 70, 6000);
+        prepare(helper, level, origin, Biomes.OCEAN);
+        helper.runAfterDelay(
+                CHUNK_PROMOTION_TICKS,
+                () -> {
+                    discardMobs(level, new BoundingBox(origin).inflatedBy(PREPARED_RADIUS));
+                    StructureTemplate template = new StructureTemplate();
+                    template.load(
+                            level.registryAccess().lookupOrThrow(Registries.BLOCK),
+                            mobAndMinecartTemplate());
+                    StructurePalettes.Palette previous =
+                            StructurePalettes.push(
+                                    StructurePalettes.palette(
+                                            DimensionStructureVariants.of("bastion_overworld"),
+                                            biome(level, Biomes.OCEAN)));
+                    try {
+                        template.placeInWorld(
+                                level,
+                                origin,
+                                origin,
+                                new StructurePlaceSettings(),
+                                RandomSource.create(1L),
+                                2);
+                    } finally {
+                        StructurePalettes.restore(previous);
+                    }
+                    AABB around = new AABB(origin).inflate(2.0D);
+                    helper.assertTrue(
+                            level.getEntitiesOfClass(
+                                                    net.minecraft.world.entity.vehicle.minecart
+                                                            .MinecartChest.class,
+                                                    around)
+                                            .size()
+                                    == 1,
+                            "The chest minecart of the template must stay");
+                    List<Mob> mobs = level.getEntitiesOfClass(Mob.class, around);
+                    List<EntityType<?>> monsters = monsters(level, origin);
+                    helper.assertTrue(
+                            mobs.size() == 1 && monsters.contains(mobs.getFirst().getType()),
+                            "The template's piglin must become one monster of the biome, got "
+                                    + mobs);
+                    helper.succeed();
+                });
+    }
+
+    private static CompoundTag mobAndMinecartTemplate() {
+        CompoundTag tag = new CompoundTag();
+        ListTag size = new ListTag();
+        for (int i = 0; i < 3; i++) size.add(IntTag.valueOf(1));
+        tag.put("size", size);
+        CompoundTag air = new CompoundTag();
+        air.putString("Name", "minecraft:air");
+        ListTag palette = new ListTag();
+        palette.add(air);
+        tag.put("palette", palette);
+        CompoundTag block = new CompoundTag();
+        ListTag blockPos = new ListTag();
+        for (int i = 0; i < 3; i++) blockPos.add(IntTag.valueOf(0));
+        block.put("pos", blockPos);
+        block.putInt("state", 0);
+        ListTag blocks = new ListTag();
+        blocks.add(block);
+        tag.put("blocks", blocks);
+        ListTag entities = new ListTag();
+        for (String id : List.of("minecraft:piglin", "minecraft:chest_minecart")) {
+            CompoundTag entity = new CompoundTag();
+            ListTag pos = new ListTag();
+            pos.add(DoubleTag.valueOf(0.5D));
+            pos.add(DoubleTag.valueOf(0.0D));
+            pos.add(DoubleTag.valueOf(0.5D));
+            entity.put("pos", pos);
+            ListTag entityBlockPos = new ListTag();
+            for (int i = 0; i < 3; i++) entityBlockPos.add(IntTag.valueOf(0));
+            entity.put("blockPos", entityBlockPos);
+            CompoundTag nbt = new CompoundTag();
+            nbt.putString("id", id);
+            entity.put("nbt", nbt);
+            entities.add(entity);
+        }
+        tag.put("entities", entities);
+        tag.putInt("DataVersion", SharedConstants.getCurrentVersion().dataVersion().version());
+        return tag;
     }
 
     /**
