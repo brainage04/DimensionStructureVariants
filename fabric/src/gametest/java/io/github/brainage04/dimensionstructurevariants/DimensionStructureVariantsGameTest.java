@@ -153,4 +153,14 @@ public final class DimensionStructureVariantsGameTest {
     public void endIslandStartsSitOnAnIslandThatReachesThem(GameTestHelper helper) {
         SolidGroundGameTests.endIslandStartsSitOnAnIslandThatReachesThem(helper);
     }
+
+    @GameTest(maxTicks = 200)
+    public void templateEntitiesThatAreNotMobsStayAsTheyAre(GameTestHelper helper) {
+        LootAndMobGameTests.templateEntitiesThatAreNotMobsStayAsTheyAre(helper);
+    }
+
+    @GameTest(maxTicks = 200)
+    public void fortressEndTakesItsBiomesFromItsOwnTag(GameTestHelper helper) {
+        VariantRegistrationGameTests.fortressEndTakesItsBiomesFromItsOwnTag(helper);
+    }
 }

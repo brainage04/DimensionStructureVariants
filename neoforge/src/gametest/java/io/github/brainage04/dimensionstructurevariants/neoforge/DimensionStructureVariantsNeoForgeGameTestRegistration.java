@@ -151,5 +151,14 @@ public final class DimensionStructureVariantsNeoForgeGameTestRegistration {
                 DimensionStructureVariants.of(
                         "end_island_starts_sit_on_an_island_that_reaches_them"),
                 () -> SolidGroundGameTests::endIslandStartsSitOnAnIslandThatReachesThem);
+        event.register(
+                BuiltInRegistries.TEST_FUNCTION.key(),
+                DimensionStructureVariants.of(
+                        "template_entities_that_are_not_mobs_stay_as_they_are"),
+                () -> LootAndMobGameTests::templateEntitiesThatAreNotMobsStayAsTheyAre);
+        event.register(
+                BuiltInRegistries.TEST_FUNCTION.key(),
+                DimensionStructureVariants.of("fortress_end_takes_its_biomes_from_its_own_tag"),
+                () -> VariantRegistrationGameTests::fortressEndTakesItsBiomesFromItsOwnTag);
     }
 }

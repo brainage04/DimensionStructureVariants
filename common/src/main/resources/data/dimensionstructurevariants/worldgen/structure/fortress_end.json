@@ -1,10 +1,6 @@
 {
   "type": "minecraft:fortress",
-  "biomes": [
-    "minecraft:end_highlands",
-    "minecraft:end_midlands",
-    "minecraft:end_barrens"
-  ],
+  "biomes": "#dimensionstructurevariants:has_structure/fortress_end",
   "spawn_overrides": {},
   "step": "underground_decoration"
 }
