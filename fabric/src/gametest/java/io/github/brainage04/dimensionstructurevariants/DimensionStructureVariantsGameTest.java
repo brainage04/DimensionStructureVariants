@@ -181,6 +181,26 @@ public final class DimensionStructureVariantsGameTest {
 
     @GameTest(maxTicks = 400)
     public void oceanCitiesMostlyUnderWaterAreRefused(GameTestHelper helper) {
-        EndCityAtSeaGameTests.oceanCitiesMostlyUnderWaterAreRefused(helper);
+        EndCityDepthGameTests.oceanCitiesMostlyUnderWaterAreRefused(helper);
+    }
+
+    @GameTest(maxTicks = 400)
+    public void citiesOverAShelfTooShallowForTheirShipAreRefused(GameTestHelper helper) {
+        EndCityAtSeaGameTests.citiesOverAShelfTooShallowForTheirShipAreRefused(helper);
+    }
+
+    @GameTest(maxTicks = 400)
+    public void citiesOverALavaSeaAreVanillas(GameTestHelper helper) {
+        EndCityAtSeaGameTests.citiesOverALavaSeaAreVanillas(helper);
+    }
+
+    @GameTest(maxTicks = 400)
+    public void citiesInAFrozenOceanHaveNoShipInTheIce(GameTestHelper helper) {
+        EndCityAtSeaGameTests.citiesInAFrozenOceanHaveNoShipInTheIce(helper);
+    }
+
+    @GameTest(maxTicks = 400)
+    public void shipsKeepAnIcebergReachFromAFrozenOcean(GameTestHelper helper) {
+        EndCityAtSeaGameTests.shipsKeepAnIcebergReachFromAFrozenOcean(helper);
     }
 }
