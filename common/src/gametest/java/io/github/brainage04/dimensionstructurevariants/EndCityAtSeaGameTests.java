@@ -17,6 +17,7 @@ import net.minecraft.world.level.biome.FixedBiomeSource;
 import net.minecraft.world.level.dimension.LevelStem;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
+import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
 import net.minecraft.world.level.levelgen.RandomState;
 import net.minecraft.world.level.levelgen.densityfunction.SamplerContext;
 import net.minecraft.world.level.levelgen.structure.Structure;
@@ -78,7 +79,9 @@ public final class EndCityAtSeaGameTests {
             NoiseBasedChunkGenerator generator =
                     new NoiseBasedChunkGenerator(
                             new FixedBiomeSource(ocean),
-                            ((NoiseBasedChunkGenerator) stem.generator()).generatorSettings());
+                            registries
+                                    .lookupOrThrow(Registries.NOISE_SETTINGS)
+                                    .getOrThrow(NoiseGeneratorSettings.OVERWORLD));
             RandomState randomState =
                     RandomState.create(
                             registries.lookupOrThrow(Registries.NOISE),
