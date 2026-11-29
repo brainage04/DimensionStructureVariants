@@ -142,6 +142,23 @@ public final class DimensionStructureVariantsFilm {
     /** Blocks a structure may float above the flat world's ground before it is moved onto it. */
     private static final int FOUNDATION_DEPTH = 8;
 
+    /**
+     * Blocks of water over the sea floor of the Overworld End city's stage: about the median depth
+     * of a vanilla ocean (12 to 16 blocks below the surface for most of its floor, probe of 29 Nov
+     * 2026 on seed 20261129).
+     */
+    private static final int SEA_DEPTH = 16;
+
+    /** Chunks of sea around the start box that are flooded before the structure is placed. */
+    private static final int FLOOD_PADDING = 3;
+
+    /**
+     * Chunks of sea around the start box in all: the flooded chunks and their light are what the
+     * stage's heap holds, and the whole visible ground does not fit (the client test ran out of
+     * Java heap with the ship in view). Beyond it the ground keeps its shallow sea.
+     */
+    private static final int OUTER_FLOOD_PADDING = 8;
+
     private static final int LOAD_TIMEOUT_TICKS = 6000;
 
     /** How far the camera stays from every block of the structure (and the End's islands). */
@@ -739,6 +756,9 @@ public final class DimensionStructureVariantsFilm {
         int groundY;
         ChunkRange padded;
 
+        /** The chunks flooded before the structure was placed, or null. */
+        ChunkRange flooded;
+
         /** Chunks held loaded until the stage is released. */
         final List<ChunkPos> forced = new ArrayList<>();
     }
@@ -808,6 +828,18 @@ public final class DimensionStructureVariantsFilm {
                 minecraftServer -> {
                     fillBiome(
                             build.level, chunkRange(build.startBox, 1), stage.biome(), stage.id());
+                    if (stage.variant().equals("end_city_overworld")) {
+                        build.flooded = chunkRange(build.startBox, FLOOD_PADDING);
+                        int sea = groundHeight(build.level, chunkRange(build.startBox, 1));
+                        floodSea(build.level, chunks(build.flooded), null, sea);
+                        System.out.println(
+                                "[DSV] flooded "
+                                        + build.flooded
+                                        + " over ground "
+                                        + sea
+                                        + " around "
+                                        + build.startBox);
+                    }
                     place(build, stage, halfFov);
                 });
         if (!stage.hasGround()) {
@@ -881,7 +913,17 @@ public final class DimensionStructureVariantsFilm {
                 List<ChunkPos> batch =
                         ground.subList(from, Math.min(ground.size(), from + CHUNK_BATCH));
                 server.runOnServer(
-                        minecraftServer -> convertGround(build.level, stage, build.groundY, batch));
+                        minecraftServer -> {
+                            if (build.flooded != null) {
+                                ChunkRange limit = chunkRange(build.startBox, OUTER_FLOOD_PADDING);
+                                floodSea(
+                                        build.level,
+                                        batch.stream().filter(limit::contains).toList(),
+                                        build.flooded,
+                                        build.groundY);
+                            }
+                            convertGround(build.level, stage, build.groundY, batch);
+                        });
             }
         }
         waitForServerLight(context, server, stage);
@@ -1293,9 +1335,6 @@ public final class DimensionStructureVariantsFilm {
      */
     private static StructureStart start(Build build, Stage stage, ChunkPos chunk) {
         if (stage.variant().equals("end_city_overworld")) {
-            WorldgenRandom random = new WorldgenRandom(new LegacyRandomSource(0L));
-            random.setLargeFeatureSeed(build.level.getSeed(), chunk.x(), chunk.z());
-            Rotation rotation = Rotation.getRandom(random);
             int surface =
                     build.level
                             .getChunkSource()
@@ -1307,13 +1346,36 @@ public final class DimensionStructureVariantsFilm {
                                             .WORLD_SURFACE_WG,
                                     build.level,
                                     build.level.getChunkSource().randomState());
-            List<StructurePiece> pieces = new ArrayList<>();
-            EndCityPieces.startHouseTower(
-                    build.level.getStructureTemplateManager(),
-                    new BlockPos(chunk.getBlockX(7), surface, chunk.getBlockZ(7)),
-                    rotation,
-                    pieces,
-                    random);
+            // The stage is a flat world with a sea of SEA_DEPTH over its ground. Vanilla's End city
+            // stands on the first occupied block, which is the sea's top water block.
+            // The stage films a city with a ship, as about half of the cities have one: the random
+            // is advanced from the chunk's own until a city has one, the same in every build.
+            var ship =
+                    build.level
+                            .getStructureTemplateManager()
+                            .getOrCreate(Identifier.withDefaultNamespace("end_city/ship"));
+            List<StructurePiece> pieces;
+            for (long salt = 0; ; salt++) {
+                WorldgenRandom random = new WorldgenRandom(new LegacyRandomSource(0L));
+                random.setLargeFeatureSeed(build.level.getSeed() + salt, chunk.x(), chunk.z());
+                Rotation rotation = Rotation.getRandom(random);
+                pieces = new ArrayList<>();
+                EndCityPieces.startHouseTower(
+                        build.level.getStructureTemplateManager(),
+                        new BlockPos(chunk.getBlockX(7), surface + SEA_DEPTH, chunk.getBlockZ(7)),
+                        rotation,
+                        pieces,
+                        random);
+                final List<StructurePiece> built = pieces;
+                if (built.stream()
+                        .anyMatch(
+                                piece ->
+                                        piece
+                                                        instanceof
+                                                        net.minecraft.world.level.levelgen.structure
+                                                                .TemplateStructurePiece template
+                                                && template.template() == ship)) break;
+            }
             return new StructureStart(
                     build.structure.value(), chunk, 0, new PiecesContainer(pieces));
         }
@@ -1741,7 +1803,17 @@ public final class DimensionStructureVariantsFilm {
         int dy = ground + 1 - occupied.minY();
         if (-dy <= FOUNDATION_DEPTH) return 0;
         if (-dy <= occupied.getYSpan()) {
-            throw new AssertionError("The structure " + stage.id() + " overlaps its own new place");
+            throw new AssertionError(
+                    "The structure "
+                            + stage.id()
+                            + " overlaps its own new place: ground "
+                            + ground
+                            + " under "
+                            + occupied
+                            + " at "
+                            + x
+                            + ", "
+                            + z);
         }
         int flags = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS;
         // Removing a container without this flag drops its contents (and rolls an unopened loot
@@ -1816,7 +1888,10 @@ public final class DimensionStructureVariantsFilm {
         return dy;
     }
 
-    /** The blocks of a structure in the flat Overworld, without the flat world's own layers. */
+    /**
+     * The blocks of a structure in the flat Overworld, without the flat world's own layers and the
+     * sea and gravel the End city stage floods around it.
+     */
     private static BoundingBox flatOccupied(ServerLevel level, BoundingBox start) {
         BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         int minX = Integer.MAX_VALUE;
@@ -1833,7 +1908,9 @@ public final class DimensionStructureVariantsFilm {
                             || state.is(Blocks.GRASS_BLOCK)
                             || state.is(Blocks.DIRT)
                             || state.is(Blocks.STONE)
-                            || state.is(Blocks.BEDROCK)) continue;
+                            || state.is(Blocks.BEDROCK)
+                            || state.is(Blocks.WATER)
+                            || state.is(Blocks.GRAVEL)) continue;
                     minX = Math.min(minX, x);
                     minY = Math.min(minY, y);
                     minZ = Math.min(minZ, z);
@@ -1907,7 +1984,9 @@ public final class DimensionStructureVariantsFilm {
                             && (state.is(Blocks.GRASS_BLOCK)
                                     || state.is(Blocks.DIRT)
                                     || state.is(Blocks.STONE)
-                                    || state.is(Blocks.BEDROCK))) {
+                                    || state.is(Blocks.BEDROCK)
+                                    || state.is(Blocks.WATER)
+                                    || state.is(Blocks.GRAVEL))) {
                         continue;
                     }
                     solid.set((y - lowest) * width * depth + z * width + x);
@@ -1986,13 +2065,38 @@ public final class DimensionStructureVariantsFilm {
         throw new AssertionError("The server's light engine did not go idle");
     }
 
+    /**
+     * Fills the air over the flat world's ground in {@code chunks} with {@link #SEA_DEPTH} blocks
+     * of water and makes the ground's top gravel, except in {@code skip}.
+     */
+    private static void floodSea(
+            ServerLevel level, List<ChunkPos> chunks, ChunkRange skip, int groundY) {
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+        BlockState water = Blocks.WATER.defaultBlockState();
+        BlockState gravel = Blocks.GRAVEL.defaultBlockState();
+        for (ChunkPos chunk : chunks) {
+            if (skip != null && skip.contains(chunk)) continue;
+            for (int x = chunk.getMinBlockX(); x <= chunk.getMaxBlockX(); x++) {
+                for (int z = chunk.getMinBlockZ(); z <= chunk.getMaxBlockZ(); z++) {
+                    level.setBlock(cursor.set(x, groundY, z), gravel, Block.UPDATE_CLIENTS);
+                    for (int y = groundY + 1; y <= groundY + SEA_DEPTH; y++) {
+                        if (level.getBlockState(cursor.set(x, y, z)).isAir()) {
+                            level.setBlock(cursor, water, Block.UPDATE_CLIENTS);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     /** The top block of the ground at a corner of the padded region, which holds no structure. */
     private static int groundHeight(ServerLevel level, ChunkRange padded) {
         BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         int x = SectionPos.sectionToBlockCoord(padded.minX());
         int z = SectionPos.sectionToBlockCoord(padded.minZ());
         for (int y = level.getMaxY(); y > level.getMinY(); y--) {
-            if (!level.getBlockState(cursor.set(x, y, z)).isAir()) return y;
+            BlockState state = level.getBlockState(cursor.set(x, y, z));
+            if (!state.isAir() && state.getFluidState().isEmpty()) return y;
         }
         throw new AssertionError("Expected ground at " + x + ", " + z);
     }
@@ -2250,7 +2354,8 @@ public final class DimensionStructureVariantsFilm {
     /**
      * Removes the blocks that stand on the stage's ground before the structure is built: a mushroom
      * on the bare bedrock, a stray plant, in the foreground of the shot. Only a stage with a ground
-     * of its own is swept; the End's real terrain is left alone.
+     * of its own is swept; the End's real terrain is left alone, and so is the sea the End city
+     * stage floods before the structure is built.
      */
     private static int clearStrayFeatures(
             ServerLevel level, BoundingBox pieces, int groundY, double halfFov) {
@@ -2280,7 +2385,8 @@ public final class DimensionStructureVariantsFilm {
         for (int x = fromX; x <= toX; x++) {
             for (int z = fromZ; z <= toZ; z++) {
                 for (int y = floor; y <= ceiling; y++) {
-                    if (level.getBlockState(cursor.set(x, y, z)).isAir()) continue;
+                    BlockState state = level.getBlockState(cursor.set(x, y, z));
+                    if (state.isAir() || state.is(Blocks.WATER)) continue;
                     level.setBlock(cursor, Blocks.AIR.defaultBlockState(), flags);
                     removed++;
                 }
