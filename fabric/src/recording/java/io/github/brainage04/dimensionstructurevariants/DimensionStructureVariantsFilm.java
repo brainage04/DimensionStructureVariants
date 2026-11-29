@@ -1373,7 +1373,8 @@ public final class DimensionStructureVariantsFilm {
                                         piece
                                                         instanceof
                                                         net.minecraft.world.level.levelgen.structure
-                                                                .TemplateStructurePiece template
+                                                                        .TemplateStructurePiece
+                                                                template
                                                 && template.template() == ship)) break;
             }
             return new StructureStart(
