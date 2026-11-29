@@ -163,15 +163,22 @@ public final class DimensionStructureVariantsNeoForgeGameTestRegistration {
                 () -> VariantRegistrationGameTests::fortressEndTakesItsBiomesFromItsOwnTag);
         event.register(
                 BuiltInRegistries.TEST_FUNCTION.key(),
-                DimensionStructureVariants.of("template_iron_golems_are_replaced_like_other_mobs"),
-                () -> LootAndMobGameTests::templateIronGolemsAreReplacedLikeOtherMobs);
+                DimensionStructureVariants.of("template_iron_golems_stay_as_the_template_has_them"),
+                () -> LootAndMobGameTests::templateIronGolemsStayAsTheTemplateHasThem);
         event.register(
                 BuiltInRegistries.TEST_FUNCTION.key(),
-                DimensionStructureVariants.of("ocean_cities_stand_on_the_sea_floor_and_their_ship_floats_at_sea_level"),
-                () -> EndCityAtSeaGameTests::oceanCitiesStandOnTheSeaFloorAndTheirShipFloatsAtSeaLevel);
+                DimensionStructureVariants.of(
+                        "ocean_cities_stand_on_the_sea_floor_and_their_ship_floats_at_sea_level"),
+                () ->
+                        EndCityAtSeaGameTests
+                                ::oceanCitiesStandOnTheSeaFloorAndTheirShipFloatsAtSeaLevel);
         event.register(
                 BuiltInRegistries.TEST_FUNCTION.key(),
                 DimensionStructureVariants.of("land_end_cities_are_vanillas"),
                 () -> EndCityAtSeaGameTests::landEndCitiesAreVanillas);
+        event.register(
+                BuiltInRegistries.TEST_FUNCTION.key(),
+                DimensionStructureVariants.of("ocean_cities_mostly_under_water_are_refused"),
+                () -> EndCityAtSeaGameTests::oceanCitiesMostlyUnderWaterAreRefused);
     }
 }

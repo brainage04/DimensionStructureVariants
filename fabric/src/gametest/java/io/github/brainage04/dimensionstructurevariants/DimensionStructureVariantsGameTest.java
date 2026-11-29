@@ -165,8 +165,8 @@ public final class DimensionStructureVariantsGameTest {
     }
 
     @GameTest(maxTicks = 200)
-    public void templateIronGolemsAreReplacedLikeOtherMobs(GameTestHelper helper) {
-        LootAndMobGameTests.templateIronGolemsAreReplacedLikeOtherMobs(helper);
+    public void templateIronGolemsStayAsTheTemplateHasThem(GameTestHelper helper) {
+        LootAndMobGameTests.templateIronGolemsStayAsTheTemplateHasThem(helper);
     }
 
     @GameTest(maxTicks = 400)
@@ -177,5 +177,10 @@ public final class DimensionStructureVariantsGameTest {
     @GameTest(maxTicks = 400)
     public void landEndCitiesAreVanillas(GameTestHelper helper) {
         EndCityAtSeaGameTests.landEndCitiesAreVanillas(helper);
+    }
+
+    @GameTest(maxTicks = 400)
+    public void oceanCitiesMostlyUnderWaterAreRefused(GameTestHelper helper) {
+        EndCityAtSeaGameTests.oceanCitiesMostlyUnderWaterAreRefused(helper);
     }
 }
