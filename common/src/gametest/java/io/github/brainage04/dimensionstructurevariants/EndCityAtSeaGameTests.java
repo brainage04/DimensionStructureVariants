@@ -107,8 +107,7 @@ public final class EndCityAtSeaGameTests {
          * waterDepth} blocks under the topmost block of the default fluid, which fills the rest up
          * to the sea level.
          */
-        // deprecated-api: the record has no copy method, so its deprecated disableMobGeneration is
-        // read
+        // deprecated-api: the settings record has no copy method, so a component is read to pass on
         @SuppressWarnings("deprecation")
         static World flat(
                 GameTestHelper helper, BiomeSource biomes, int waterDepth, BlockState fluid) {
