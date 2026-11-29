@@ -584,12 +584,13 @@ public final class LootAndMobGameTests {
     }
 
     /**
-     * A template's mob is replaced whatever its category: an iron golem is a {@code Mob} in the
-     * {@code MISC} category, and vanilla's template placement tests {@code instanceof Mob} ({@code
-     * StructureTemplate.java:505-506}), so a golem becomes a monster of the biome, or no mob where
-     * the biome has none, and the chest minecart beside it stays.
+     * A template's iron golem stays an iron golem, in a biome with monsters and in one without
+     * (owner, 29 Nov 2026: no monster is a good replacement). It is a {@code Mob} of the {@code
+     * MISC} category, which {@code StructureMobs.isMob} keeps; vanilla's template placement tests
+     * {@code instanceof Mob} ({@code StructureTemplate.java:505-506}). The chest minecart beside it
+     * stays too.
      */
-    public static void templateIronGolemsAreReplacedLikeOtherMobs(GameTestHelper helper) {
+    public static void templateIronGolemsStayAsTheTemplateHasThem(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         List<ResourceKey<Biome>> biomes = List.of(Biomes.OCEAN, Biomes.MUSHROOM_FIELDS);
         for (int row = 0; row < biomes.size(); row++) {
@@ -623,7 +624,12 @@ public final class LootAndMobGameTests {
                                 biome(level, biome)));
         try {
             template.placeInWorld(
-                    level, origin, origin, new StructurePlaceSettings(), RandomSource.create(1L), 2);
+                    level,
+                    origin,
+                    origin,
+                    new StructurePlaceSettings(),
+                    RandomSource.create(1L),
+                    2);
         } finally {
             StructurePalettes.restore(previous);
         }
@@ -638,14 +644,9 @@ public final class LootAndMobGameTests {
                         == 1,
                 where + ": the chest minecart beside it must stay");
         List<Mob> mobs = placedMobs(level, around);
-        List<EntityType<?>> monsters = monsters(level, origin);
-        if (monsters.isEmpty()) {
-            helper.assertTrue(mobs.isEmpty(), where + " must be dropped, got " + mobs);
-        } else {
-            helper.assertTrue(
-                    mobs.size() == 1 && monsters.contains(mobs.getFirst().getType()),
-                    where + " must become one monster of the biome, got " + mobs);
-        }
+        helper.assertTrue(
+                mobs.size() == 1 && mobs.getFirst().getType() == EntityTypes.IRON_GOLEM,
+                where + " must stay an iron golem, got " + mobs);
     }
 
     private static CompoundTag mobAndMinecartTemplate(String mob) {

@@ -94,7 +94,10 @@ public final class StructureMobs {
 
     /**
      * Whether the template entity is a mob: its type has a mob category, which item frames, armor
-     * stands, minecarts and the other things a template holds do not ({@code MobCategory.MISC}).
+     * stands, minecarts and the other things a template holds do not ({@code MobCategory.MISC}). An
+     * iron golem or a villager is a {@code Mob} in that category and stays on purpose: no monster
+     * replaces it well (owner, 29 Nov 2026), though vanilla's template placement would test {@code
+     * instanceof Mob} ({@code StructureTemplate.java:505-506}).
      */
     private static boolean isMob(CompoundTag tag) {
         Identifier id = Identifier.tryParse(tag.getStringOr("id", ""));
