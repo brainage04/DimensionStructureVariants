@@ -107,8 +107,9 @@ public final class EndCityAtSeaGameTests {
          * waterDepth} blocks under the topmost block of the default fluid, which fills the rest up
          * to the sea level.
          */
-        @SuppressWarnings(
-                "deprecation") // the copy must pass on the deprecated disableMobGeneration
+        // deprecated-api: the record has no copy method, so its deprecated disableMobGeneration is
+        // read
+        @SuppressWarnings("deprecation")
         static World flat(
                 GameTestHelper helper, BiomeSource biomes, int waterDepth, BlockState fluid) {
             NoiseGeneratorSettings overworld =
