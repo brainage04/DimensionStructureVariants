@@ -1374,7 +1374,8 @@ public final class DimensionStructureVariantsFilm {
                                         piece
                                                         instanceof
                                                         net.minecraft.world.level.levelgen.structure
-                                                                .TemplateStructurePiece template
+                                                                        .TemplateStructurePiece
+                                                                template
                                                 && template.template() == ship)) break;
             }
             var generator = build.level.getChunkSource().getGenerator();
