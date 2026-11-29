@@ -163,4 +163,24 @@ public final class DimensionStructureVariantsGameTest {
     public void fortressEndTakesItsBiomesFromItsOwnTag(GameTestHelper helper) {
         VariantRegistrationGameTests.fortressEndTakesItsBiomesFromItsOwnTag(helper);
     }
+
+    @GameTest(maxTicks = 200)
+    public void templateIronGolemsStayAsTheTemplateHasThem(GameTestHelper helper) {
+        LootAndMobGameTests.templateIronGolemsStayAsTheTemplateHasThem(helper);
+    }
+
+    @GameTest(maxTicks = 400)
+    public void oceanCitiesStandOnTheSeaFloorAndTheirShipFloatsAtSeaLevel(GameTestHelper helper) {
+        EndCityAtSeaGameTests.oceanCitiesStandOnTheSeaFloorAndTheirShipFloatsAtSeaLevel(helper);
+    }
+
+    @GameTest(maxTicks = 400)
+    public void landEndCitiesAreVanillas(GameTestHelper helper) {
+        EndCityAtSeaGameTests.landEndCitiesAreVanillas(helper);
+    }
+
+    @GameTest(maxTicks = 400)
+    public void oceanCitiesMostlyUnderWaterAreRefused(GameTestHelper helper) {
+        EndCityAtSeaGameTests.oceanCitiesMostlyUnderWaterAreRefused(helper);
+    }
 }

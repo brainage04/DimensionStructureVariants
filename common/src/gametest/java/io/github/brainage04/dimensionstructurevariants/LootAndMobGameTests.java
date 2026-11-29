@@ -547,7 +547,7 @@ public final class LootAndMobGameTests {
                     StructureTemplate template = new StructureTemplate();
                     template.load(
                             level.registryAccess().lookupOrThrow(Registries.BLOCK),
-                            mobAndMinecartTemplate());
+                            mobAndMinecartTemplate("minecraft:piglin"));
                     StructurePalettes.Palette previous =
                             StructurePalettes.push(
                                     StructurePalettes.palette(
@@ -583,7 +583,73 @@ public final class LootAndMobGameTests {
                 });
     }
 
-    private static CompoundTag mobAndMinecartTemplate() {
+    /**
+     * A template's iron golem stays an iron golem, in a biome with monsters and in one without
+     * (owner, 29 Nov 2026: no monster is a good replacement). It is a {@code Mob} of the {@code
+     * MISC} category, which {@code StructureMobs.isMob} keeps; vanilla's template placement tests
+     * {@code instanceof Mob} ({@code StructureTemplate.java:505-506}). The chest minecart beside it
+     * stays too.
+     */
+    public static void templateIronGolemsStayAsTheTemplateHasThem(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        List<ResourceKey<Biome>> biomes = List.of(Biomes.OCEAN, Biomes.MUSHROOM_FIELDS);
+        for (int row = 0; row < biomes.size(); row++) {
+            prepare(helper, level, golemOrigin(row), biomes.get(row));
+        }
+        helper.runAfterDelay(
+                CHUNK_PROMOTION_TICKS,
+                () -> {
+                    for (int row = 0; row < biomes.size(); row++) {
+                        checkIronGolem(helper, level, golemOrigin(row), biomes.get(row));
+                    }
+                    helper.succeed();
+                });
+    }
+
+    private static BlockPos golemOrigin(int row) {
+        return new BlockPos(8000 + row * MOB_ROW_SPACING, 70, 8000);
+    }
+
+    private static void checkIronGolem(
+            GameTestHelper helper, ServerLevel level, BlockPos origin, ResourceKey<Biome> biome) {
+        discardMobs(level, new BoundingBox(origin).inflatedBy(PREPARED_RADIUS));
+        StructureTemplate template = new StructureTemplate();
+        template.load(
+                level.registryAccess().lookupOrThrow(Registries.BLOCK),
+                mobAndMinecartTemplate("minecraft:iron_golem"));
+        StructurePalettes.Palette previous =
+                StructurePalettes.push(
+                        StructurePalettes.palette(
+                                DimensionStructureVariants.of("bastion_overworld"),
+                                biome(level, biome)));
+        try {
+            template.placeInWorld(
+                    level,
+                    origin,
+                    origin,
+                    new StructurePlaceSettings(),
+                    RandomSource.create(1L),
+                    2);
+        } finally {
+            StructurePalettes.restore(previous);
+        }
+        AABB around = new AABB(origin).inflate(2.0D);
+        String where = "the template's iron golem in " + biome.identifier();
+        helper.assertTrue(
+                level.getEntitiesOfClass(
+                                        net.minecraft.world.entity.vehicle.minecart.MinecartChest
+                                                .class,
+                                        around)
+                                .size()
+                        == 1,
+                where + ": the chest minecart beside it must stay");
+        List<Mob> mobs = placedMobs(level, around);
+        helper.assertTrue(
+                mobs.size() == 1 && mobs.getFirst().getType() == EntityTypes.IRON_GOLEM,
+                where + " must stay an iron golem, got " + mobs);
+    }
+
+    private static CompoundTag mobAndMinecartTemplate(String mob) {
         CompoundTag tag = new CompoundTag();
         ListTag size = new ListTag();
         for (int i = 0; i < 3; i++) size.add(IntTag.valueOf(1));
@@ -602,7 +668,7 @@ public final class LootAndMobGameTests {
         blocks.add(block);
         tag.put("blocks", blocks);
         ListTag entities = new ListTag();
-        for (String id : List.of("minecraft:piglin", "minecraft:chest_minecart")) {
+        for (String id : List.of(mob, "minecraft:chest_minecart")) {
             CompoundTag entity = new CompoundTag();
             ListTag pos = new ListTag();
             pos.add(DoubleTag.valueOf(0.5D));

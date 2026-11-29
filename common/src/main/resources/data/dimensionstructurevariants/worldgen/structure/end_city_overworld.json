@@ -1,5 +1,5 @@
 {
-  "type": "minecraft:end_city",
+  "type": "dimensionstructurevariants:end_city_at_sea",
   "biomes": [
     "minecraft:ocean",
     "minecraft:deep_ocean",
