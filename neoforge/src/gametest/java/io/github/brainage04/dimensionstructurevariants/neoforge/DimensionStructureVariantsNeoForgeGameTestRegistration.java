@@ -3,6 +3,7 @@ package io.github.brainage04.dimensionstructurevariants.neoforge;
 import io.github.brainage04.dimensionstructurevariants.BiomeRestrictionGameTests;
 import io.github.brainage04.dimensionstructurevariants.DimensionStructureVariants;
 import io.github.brainage04.dimensionstructurevariants.EndCityAtSeaGameTests;
+import io.github.brainage04.dimensionstructurevariants.EndCityDepthGameTests;
 import io.github.brainage04.dimensionstructurevariants.EndCityNetherGameTests;
 import io.github.brainage04.dimensionstructurevariants.EndVillageGameTests;
 import io.github.brainage04.dimensionstructurevariants.LootAndMobGameTests;
@@ -179,6 +180,23 @@ public final class DimensionStructureVariantsNeoForgeGameTestRegistration {
         event.register(
                 BuiltInRegistries.TEST_FUNCTION.key(),
                 DimensionStructureVariants.of("ocean_cities_mostly_under_water_are_refused"),
-                () -> EndCityAtSeaGameTests::oceanCitiesMostlyUnderWaterAreRefused);
+                () -> EndCityDepthGameTests::oceanCitiesMostlyUnderWaterAreRefused);
+        event.register(
+                BuiltInRegistries.TEST_FUNCTION.key(),
+                DimensionStructureVariants.of(
+                        "cities_over_a_shelf_too_shallow_for_their_ship_are_refused"),
+                () -> EndCityAtSeaGameTests::citiesOverAShelfTooShallowForTheirShipAreRefused);
+        event.register(
+                BuiltInRegistries.TEST_FUNCTION.key(),
+                DimensionStructureVariants.of("cities_over_a_lava_sea_are_vanillas"),
+                () -> EndCityAtSeaGameTests::citiesOverALavaSeaAreVanillas);
+        event.register(
+                BuiltInRegistries.TEST_FUNCTION.key(),
+                DimensionStructureVariants.of("cities_in_a_frozen_ocean_have_no_ship_in_the_ice"),
+                () -> EndCityAtSeaGameTests::citiesInAFrozenOceanHaveNoShipInTheIce);
+        event.register(
+                BuiltInRegistries.TEST_FUNCTION.key(),
+                DimensionStructureVariants.of("ships_keep_an_iceberg_reach_from_a_frozen_ocean"),
+                () -> EndCityAtSeaGameTests::shipsKeepAnIcebergReachFromAFrozenOcean);
     }
 }
