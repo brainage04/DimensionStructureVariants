@@ -255,15 +255,17 @@
       "loot": "dimensionstructurevariants:chests/fortress_snowy",
       "blocks": {
         "brick": {
-          "minecraft:packed_ice": 98,
-          "minecraft:snow_block": 2
+          "minecraft:packed_ice": 90,
+          "minecraft:snow_block": 5,
+          "minecraft:blue_ice": 5
         },
         "brick_stairs": "minecraft:diorite_stairs",
         "brick_slab": "minecraft:diorite_slab",
         "brick_wall": "minecraft:ice",
         "fill": {
-          "minecraft:packed_ice": 98,
-          "minecraft:snow_block": 2
+          "minecraft:packed_ice": 90,
+          "minecraft:snow_block": 5,
+          "minecraft:blue_ice": 5
         },
         "floor": "minecraft:snow_block",
         "plant": "minecraft:snow",
@@ -273,8 +275,8 @@
       "piece_accent": {
         "blocks": {
           "brick": {
-            "minecraft:blue_ice": 98,
-            "minecraft:snow_block": 2
+            "minecraft:blue_ice": 95,
+            "minecraft:snow_block": 5
           },
           "brick_wall": "minecraft:packed_ice"
         },
