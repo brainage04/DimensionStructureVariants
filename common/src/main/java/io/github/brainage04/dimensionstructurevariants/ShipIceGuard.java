@@ -1,7 +1,10 @@
 package io.github.brainage04.dimensionstructurevariants;
 
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import it.unimi.dsi.fastutil.longs.LongSet;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.WorldGenRegion;
@@ -10,10 +13,11 @@ import net.minecraft.world.level.StructureManager;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructurePiece;
 import net.minecraft.world.level.levelgen.structure.StructureStart;
-import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 
 /**
  * Keeps vanilla's ice features out of the box of an End city's ship ({@link EndCityAtSea}). The
@@ -26,12 +30,11 @@ import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemp
  *
  * <p>The ships are found as vanilla finds the structures at a position: from the structure
  * references of the chunks around the feature's origin ({@code StructureManager.java:50-62}), which
- * the feature's region holds, as {@code ChunkGenerator.applyBiomeDecoration} does for its
- * structures ({@code ChunkGenerator.java:361-362,387}).
+ * the feature's region holds ({@code ChunkGenerator.java:361-362,387}).
  */
 public final class ShipIceGuard {
     /** The chunks a feature may write into around its origin's chunk (vanilla's region radius). */
-    private static final int FEATURE_REGION_RADIUS = 1;
+    static final int FEATURE_REGION_RADIUS = 1;
 
     private static final ThreadLocal<Placement> CURRENT = new ThreadLocal<>();
 
@@ -43,14 +46,14 @@ public final class ShipIceGuard {
     public static final class Placement {
         private final WorldGenLevel level;
         private final BlockPos origin;
-        private List<BoundingBox> ships;
+        private BoundingBox[] ships;
 
         private Placement(WorldGenLevel level, BlockPos origin) {
             this.level = level;
             this.origin = origin;
         }
 
-        private List<BoundingBox> ships() {
+        private BoundingBox[] ships() {
             if (ships == null) ships = shipBoxes(level, origin);
             return ships;
         }
@@ -87,38 +90,67 @@ public final class ShipIceGuard {
     public static boolean blocks(BlockPos pos) {
         Placement placement = CURRENT.get();
         if (placement == null) return false;
-        for (BoundingBox ship : placement.ships()) {
-            if (ship.isInside(pos)) return true;
+        BoundingBox[] ships = placement.ships();
+        for (int i = 0; i < ships.length; i++) {
+            if (ships[i].isInside(pos)) return true;
         }
         return false;
     }
 
-    private static List<BoundingBox> shipBoxes(WorldGenLevel level, BlockPos origin) {
+    /**
+     * The boxes of the ships of the starts the references of the chunks around {@code origin} name,
+     * once each. The references of those chunks are readable in a FEATURES region, but a start only
+     * up to {@link ChunkStatus#MAX_STRUCTURE_DISTANCE} chunks from its centre ({@code
+     * ChunkPyramid.java:23-28}), while a reference may name one up to that distance from the
+     * referencing chunk ({@code ChunkGenerator.java:642-649}). A start the region cannot read lies
+     * more than {@link EndShipMooring#SHIP_AREA_CHUNKS} chunks from every chunk of the feature's
+     * reach, which a moored ship never leaves, so it holds no ship the feature can touch.
+     */
+    private static BoundingBox[] shipBoxes(WorldGenLevel level, BlockPos origin) {
         ServerLevel server = level.getLevel();
+        WorldGenRegion region = level instanceof WorldGenRegion generating ? generating : null;
         StructureManager structures =
-                level instanceof WorldGenRegion region
+                region != null
                         ? server.structureManager().forWorldGenRegion(region)
                         : server.structureManager();
-        StructureTemplate ship =
-                server.getServer()
-                        .getStructureTemplateManager()
-                        .getOrCreate(EndShipMooring.SHIP_TEMPLATE);
         List<BoundingBox> boxes = new ArrayList<>();
         ChunkPos.rangeClosed(ChunkPos.containing(origin), FEATURE_REGION_RADIUS)
                 .forEach(
                         chunk -> {
-                            for (StructureStart start :
-                                    structures.startsForStructure(
-                                            chunk.x(),
-                                            chunk.z(),
-                                            structure -> structure instanceof EndCityAtSea)) {
-                                for (StructurePiece piece : start.getPieces()) {
-                                    if (EndShipMooring.isShip(piece, ship)) {
-                                        boxes.add(piece.getBoundingBox());
-                                    }
-                                }
+                            Map<Structure, LongSet> references =
+                                    level.getChunk(
+                                                    chunk.x(),
+                                                    chunk.z(),
+                                                    ChunkStatus.STRUCTURE_REFERENCES)
+                                            .getAllReferences();
+                            for (Map.Entry<Structure, LongSet> entry : references.entrySet()) {
+                                if (!(entry.getKey() instanceof EndCityAtSea)) continue;
+                                LongSet readable =
+                                        region == null
+                                                ? entry.getValue()
+                                                : readable(region, entry.getValue());
+                                structures.fillStartsForStructure(
+                                        entry.getKey(), readable, start -> addShips(start, boxes));
                             }
                         });
-        return boxes;
+        return boxes.toArray(BoundingBox[]::new);
+    }
+
+    /** The start references whose chunk {@code region} gives at the status of structure starts. */
+    private static LongSet readable(WorldGenRegion region, LongSet references) {
+        LongSet readable = new LongOpenHashSet();
+        for (long key : references) {
+            ChunkPos source = ChunkPos.unpack(key);
+            if (region.hasChunk(source.x(), source.z())) readable.add(key);
+        }
+        return readable;
+    }
+
+    private static void addShips(StructureStart start, List<BoundingBox> boxes) {
+        for (StructurePiece piece : start.getPieces()) {
+            if (!EndShipMooring.isShip(piece)) continue;
+            BoundingBox box = piece.getBoundingBox();
+            if (!boxes.contains(box)) boxes.add(box);
+        }
     }
 }

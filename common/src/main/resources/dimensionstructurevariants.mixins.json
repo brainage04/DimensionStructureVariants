@@ -12,7 +12,8 @@
     "StructureMixin",
     "IcebergFeatureMixin",
     "BlueIceFeatureMixin",
-    "EndCityPieceMixin"
+    "EndCityPieceMixin",
+    "TemplateStructurePieceAccess"
   ],
   "injectors": {
     "defaultRequire": 1
