@@ -190,12 +190,27 @@ public final class DimensionStructureVariantsGameTest {
     }
 
     @GameTest(maxTicks = 400)
-    public void citiesInAFrozenOceanHaveNoShipInTheIce(GameTestHelper helper) {
-        EndCityAtSeaGameTests.citiesInAFrozenOceanHaveNoShipInTheIce(helper);
+    public void citiesInAFrozenOceanKeepTheirShip(GameTestHelper helper) {
+        EndCityAtSeaGameTests.citiesInAFrozenOceanKeepTheirShip(helper);
     }
 
     @GameTest(maxTicks = 400)
-    public void shipsKeepAnIcebergReachFromAFrozenOcean(GameTestHelper helper) {
-        EndCityAtSeaGameTests.shipsKeepAnIcebergReachFromAFrozenOcean(helper);
+    public void citiesInDeepWaterAreGenerated(GameTestHelper helper) {
+        EndCityAtSeaGameTests.citiesInDeepWaterAreGenerated(helper);
+    }
+
+    @GameTest(maxTicks = 400)
+    public void icebergsLeaveTheHullOfAnEndCityShipAlone(GameTestHelper helper) {
+        EndShipIceGameTests.icebergsLeaveTheHullOfAnEndCityShipAlone(helper);
+    }
+
+    @GameTest(maxTicks = 400)
+    public void blueIceLeavesTheHullOfAnEndCityShipAlone(GameTestHelper helper) {
+        EndShipIceGameTests.blueIceLeavesTheHullOfAnEndCityShipAlone(helper);
+    }
+
+    @GameTest(maxTicks = 400)
+    public void anEndCityShipPlacementClearsTheSurfaceIceInItsBox(GameTestHelper helper) {
+        EndShipIceGameTests.anEndCityShipPlacementClearsTheSurfaceIceInItsBox(helper);
     }
 }

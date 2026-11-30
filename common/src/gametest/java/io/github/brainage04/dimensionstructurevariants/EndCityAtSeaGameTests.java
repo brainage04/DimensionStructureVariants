@@ -1,13 +1,10 @@
 package io.github.brainage04.dimensionstructurevariants;
 
-import com.mojang.serialization.MapCodec;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.stream.Stream;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
-import net.minecraft.core.QuartPos;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -16,10 +13,8 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.biome.Biome;
-import net.minecraft.world.level.biome.BiomeResolver;
 import net.minecraft.world.level.biome.BiomeSource;
 import net.minecraft.world.level.biome.Biomes;
-import net.minecraft.world.level.biome.Climate;
 import net.minecraft.world.level.biome.FixedBiomeSource;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Rotation;
@@ -77,11 +72,6 @@ public final class EndCityAtSeaGameTests {
     static final int START_OFFSET_IN_CHUNK = 7;
 
     private EndCityAtSeaGameTests() {}
-
-    /**
-     * Horizontal reach of a vanilla iceberg from its origin ({@code IcebergFeature.java:31,42-44}).
-     */
-    static final int ICEBERG_REACH = 11;
 
     record World(
             RegistryAccess registries,
@@ -282,7 +272,7 @@ public final class EndCityAtSeaGameTests {
         }
     }
 
-    private static Holder<Biome> biome(GameTestHelper helper, ResourceKey<Biome> key) {
+    static Holder<Biome> biome(GameTestHelper helper, ResourceKey<Biome> key) {
         return helper.getLevel()
                 .getServer()
                 .registryAccess()
@@ -420,14 +410,14 @@ public final class EndCityAtSeaGameTests {
     private static final int SHALLOW_WATER = SHIP_DRAFT + 1;
 
     /** Water over a flat floor that holds a ship floating at the surface. */
-    private static final int DEEP_ENOUGH_WATER = 8;
+    static final int DEEP_ENOUGH_WATER = 8;
 
     /** Structure seeds tried on the start chunk of a flat sea, each with its own city. */
-    private static final int FLAT_SEEDS = 96;
+    static final int FLAT_SEEDS = 96;
 
-    private static final ChunkPos FLAT_CHUNK = new ChunkPos(0, 0);
+    static final ChunkPos FLAT_CHUNK = new ChunkPos(0, 0);
 
-    private static int flatSeaSurfaceY(World world) {
+    static int flatSeaSurfaceY(World world) {
         return world.seaLevel() - 1;
     }
 
@@ -521,14 +511,11 @@ public final class EndCityAtSeaGameTests {
     private static final int SEEDS_PER_LAVA_CHUNK = 24;
 
     /**
-     * Vanilla's frozen ocean builds icebergs of packed ice into its water and over it, from the
-     * surface rule ({@code MaterialSystem.java:193-194,305-320}), and its iceberg feature before
-     * the city is placed ({@code IcebergFeature}, {@code BiomeDefaultFeatures.java:407-409}). A
-     * ship template overwrites what is in its box, so a hull moored there would stand cut into ice.
-     * The same cities that float in an ocean have no ship in a frozen ocean, where no mooring is
-     * free of ice, and stand on the floor without it.
+     * A frozen ocean keeps no city's ship out: the cities that float in an ocean float in a frozen
+     * ocean too, at the same place, because the ice is kept out of the ship's box instead (see
+     * {@code EndShipIceGameTests}).
      */
-    public static void citiesInAFrozenOceanHaveNoShipInTheIce(GameTestHelper helper) {
+    public static void citiesInAFrozenOceanKeepTheirShip(GameTestHelper helper) {
         World ocean =
                 World.flat(
                         helper,
@@ -542,124 +529,54 @@ public final class EndCityAtSeaGameTests {
                         DEEP_ENOUGH_WATER,
                         Blocks.WATER.defaultBlockState());
         int afloat = 0;
-        int refusedInIce = 0;
-        int shiplessInIce = 0;
         for (long seed = 0; seed < FLAT_SEEDS; seed++) {
-            boolean hasShip = ocean.layout(FLAT_CHUNK, seed).ship(ocean).isPresent();
             Optional<Structure.GenerationStub> inOcean =
                     ocean.city().findValidGenerationPoint(ocean.context(FLAT_CHUNK, seed));
             Optional<Structure.GenerationStub> inIce =
                     frozen.city().findValidGenerationPoint(frozen.context(FLAT_CHUNK, seed));
-            if (hasShip) {
-                helper.assertTrue(
-                        inOcean.isPresent(),
-                        "the city with a ship and structure seed " + seed + " floats in an ocean");
-                afloat++;
-                helper.assertTrue(
-                        inIce.isEmpty(),
-                        "the city with a ship and structure seed "
-                                + seed
-                                + " must be refused in a frozen ocean, where the ship cannot be"
-                                + " moored clear of the ice");
-                refusedInIce++;
-            } else if (inIce.isPresent()) {
-                shiplessInIce++;
-            }
+            helper.assertTrue(
+                    inOcean.isPresent() == inIce.isPresent(),
+                    "the city with structure seed "
+                            + seed
+                            + " must be generated in a frozen ocean exactly where it is in an ocean");
+            if (inIce.isEmpty()) continue;
+            Optional<StructurePiece> ship =
+                    pieces(inIce.get()).stream().filter(frozen::isShip).findFirst();
+            if (ship.isEmpty()) continue;
+            helper.assertValueEqual(
+                    ship.get().getBoundingBox().minY(),
+                    flatSeaSurfaceY(frozen) - SHIP_DRAFT,
+                    "the keel of the frozen ocean ship with structure seed " + seed);
+            afloat++;
         }
-        helper.assertTrue(
-                afloat >= MIN_STARTS && refusedInIce >= MIN_STARTS && shiplessInIce >= MIN_STARTS,
-                "the seeds held "
-                        + afloat
-                        + " ships afloat, "
-                        + refusedInIce
-                        + " refused in the ice and "
-                        + shiplessInIce
-                        + " cities without a ship in it");
+        helper.assertTrue(afloat >= MIN_STARTS, "the seeds held " + afloat + " ships afloat");
         helper.succeed();
     }
 
-    /**
-     * A block x of the flat sea: west of it is frozen ocean, east of it ocean (a quart multiple).
-     */
-    private static final int FROZEN_BEFORE_X = 8;
+    /** Water over the floor, in blocks, deeper than any city is tall. */
+    private static final int DEEP_OCEAN_WATER = 40;
 
     /**
-     * A ship moored in water whose frozen ocean lies to one side keeps an iceberg's reach from it,
-     * because icebergs start in the frozen ocean and reach {@link #ICEBERG_REACH} blocks. The ships
-     * that would lie closer in their generated place move east, or their city is refused.
+     * Every city generates in deep ocean, even where only its tower tops show: no start is refused
+     * for the depth of the water, and the ships still float.
      */
-    public static void shipsKeepAnIcebergReachFromAFrozenOcean(GameTestHelper helper) {
+    public static void citiesInDeepWaterAreGenerated(GameTestHelper helper) {
         World world =
                 World.flat(
                         helper,
-                        new FrozenWestBiomeSource(
-                                biome(helper, Biomes.FROZEN_OCEAN),
-                                biome(helper, Biomes.OCEAN),
-                                QuartPos.fromBlock(FROZEN_BEFORE_X)),
-                        DEEP_ENOUGH_WATER,
+                        new FixedBiomeSource(biome(helper, Biomes.OCEAN)),
+                        DEEP_OCEAN_WATER,
                         Blocks.WATER.defaultBlockState());
-        int clearOfTheIce = FROZEN_BEFORE_X + ICEBERG_REACH;
-        int moored = 0;
-        int moved = 0;
+        int afloat = 0;
         for (long seed = 0; seed < FLAT_SEEDS; seed++) {
             Optional<Structure.GenerationStub> stub =
                     world.city().findValidGenerationPoint(world.context(FLAT_CHUNK, seed));
-            if (stub.isEmpty()) continue;
-            Optional<StructurePiece> ship =
-                    pieces(stub.get()).stream().filter(world::isShip).findFirst();
-            if (ship.isEmpty()) continue;
-            moored++;
             helper.assertTrue(
-                    ship.get().getBoundingBox().minX() >= clearOfTheIce,
-                    "the ship of the city with structure seed "
-                            + seed
-                            + " lies at x "
-                            + ship.get().getBoundingBox().minX()
-                            + ", within "
-                            + ICEBERG_REACH
-                            + " blocks of the frozen ocean that ends at x "
-                            + FROZEN_BEFORE_X);
-            if (world.layout(FLAT_CHUNK, seed).ship(world).orElseThrow().getBoundingBox().minX()
-                    < clearOfTheIce) {
-                moved++;
-            }
+                    stub.isPresent(),
+                    "the city with structure seed " + seed + " must generate in deep water");
+            if (pieces(stub.get()).stream().anyMatch(world::isShip)) afloat++;
         }
-        helper.assertTrue(
-                moved >= 1,
-                "the seeds held " + moored + " moored ships, " + moved + " of them moved");
+        helper.assertTrue(afloat >= MIN_STARTS, "the seeds held " + afloat + " ships afloat");
         helper.succeed();
-    }
-
-    /** Frozen ocean west of a block x, ocean east of it. */
-    private static final class FrozenWestBiomeSource extends BiomeSource implements BiomeResolver {
-        private final Holder<Biome> frozen;
-        private final Holder<Biome> ocean;
-        private final int firstOceanQuartX;
-
-        FrozenWestBiomeSource(Holder<Biome> frozen, Holder<Biome> ocean, int firstOceanQuartX) {
-            this.frozen = frozen;
-            this.ocean = ocean;
-            this.firstOceanQuartX = firstOceanQuartX;
-        }
-
-        @Override
-        protected MapCodec<? extends BiomeSource> codec() {
-            return FixedBiomeSource.CODEC;
-        }
-
-        @Override
-        protected Stream<Holder<Biome>> collectPossibleBiomes() {
-            return Stream.of(frozen, ocean);
-        }
-
-        @Override
-        public BiomeResolver createResolver(Climate.Sampler sampler) {
-            return this;
-        }
-
-        @Override
-        public Holder<Biome> getNoiseBiome(int quartX, int quartY, int quartZ) {
-            return quartX < firstOceanQuartX ? frozen : ocean;
-        }
     }
 }

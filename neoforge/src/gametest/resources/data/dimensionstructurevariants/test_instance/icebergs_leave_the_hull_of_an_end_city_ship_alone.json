@@ -3,5 +3,5 @@
   "structure": "minecraftmodconventions:empty",
   "max_ticks": 400,
   "type": "minecraft:function",
-  "function": "dimensionstructurevariants:ships_keep_an_iceberg_reach_from_a_frozen_ocean"
+  "function": "dimensionstructurevariants:icebergs_leave_the_hull_of_an_end_city_ship_alone"
 }

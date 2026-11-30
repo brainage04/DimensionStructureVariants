@@ -3,5 +3,5 @@
   "structure": "minecraftmodconventions:empty",
   "max_ticks": 400,
   "type": "minecraft:function",
-  "function": "dimensionstructurevariants:cities_in_a_frozen_ocean_have_no_ship_in_the_ice"
+  "function": "dimensionstructurevariants:blue_ice_leaves_the_hull_of_an_end_city_ship_alone"
 }
