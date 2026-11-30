@@ -22,8 +22,7 @@ import net.minecraft.world.level.levelgen.structure.structures.EndCityPieces;
  * over an ocean is the water, so a city there stands on the sea surface. Where the generator's own
  * column over the lowest corner of the placement box ends in water, this city stands on the ocean
  * floor and its ship floats at the water surface ({@link EndShipMooring}); the city is refused when
- * its ship cannot be moored or by the {@link EndCityDepthRule}. Everywhere else it is vanilla's
- * city.
+ * its ship cannot be moored. Everywhere else it is vanilla's city.
  */
 public final class EndCityAtSea extends Structure {
     public static final String NAME = "end_city_at_sea";
@@ -32,8 +31,8 @@ public final class EndCityAtSea extends Structure {
 
     /**
      * Vanilla's placement gate: an End city only generates where the ground reaches this y ({@code
-     * EndCityStructure.java:34-35}). A city with water over its floor is judged by the {@link
-     * EndCityDepthRule} instead, because Overworld ocean floors lie far below it.
+     * EndCityStructure.java:34-35}). A city with water over its floor is not judged by it, because
+     * Overworld ocean floors lie far below it.
      */
     private static final int MINIMUM_GROUND_Y = 60;
 
@@ -67,10 +66,7 @@ public final class EndCityAtSea extends Structure {
         List<StructurePiece> pieces = Lists.newArrayList();
         EndCityPieces.startHouseTower(
                 context.structureTemplateManager(), origin, rotation, pieces, context.random());
-        if (wet
-                && (EndCityDepthRule.refuses(
-                                pieces, context, floor.getY(), waterSurfaceY.getAsInt())
-                        || !EndShipMooring.moor(context, pieces, waterSurfaceY.getAsInt()))) {
+        if (wet && !EndShipMooring.moor(context, pieces, waterSurfaceY.getAsInt())) {
             return Optional.empty();
         }
         return Optional.of(

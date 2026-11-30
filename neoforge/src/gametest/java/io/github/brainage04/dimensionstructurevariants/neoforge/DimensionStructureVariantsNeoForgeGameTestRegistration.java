@@ -3,8 +3,8 @@ package io.github.brainage04.dimensionstructurevariants.neoforge;
 import io.github.brainage04.dimensionstructurevariants.BiomeRestrictionGameTests;
 import io.github.brainage04.dimensionstructurevariants.DimensionStructureVariants;
 import io.github.brainage04.dimensionstructurevariants.EndCityAtSeaGameTests;
-import io.github.brainage04.dimensionstructurevariants.EndCityDepthGameTests;
 import io.github.brainage04.dimensionstructurevariants.EndCityNetherGameTests;
+import io.github.brainage04.dimensionstructurevariants.EndShipIceGameTests;
 import io.github.brainage04.dimensionstructurevariants.EndVillageGameTests;
 import io.github.brainage04.dimensionstructurevariants.LootAndMobGameTests;
 import io.github.brainage04.dimensionstructurevariants.NaturalGenerationGameTests;
@@ -179,10 +179,6 @@ public final class DimensionStructureVariantsNeoForgeGameTestRegistration {
                 () -> EndCityAtSeaGameTests::landEndCitiesAreVanillas);
         event.register(
                 BuiltInRegistries.TEST_FUNCTION.key(),
-                DimensionStructureVariants.of("ocean_cities_mostly_under_water_are_refused"),
-                () -> EndCityDepthGameTests::oceanCitiesMostlyUnderWaterAreRefused);
-        event.register(
-                BuiltInRegistries.TEST_FUNCTION.key(),
                 DimensionStructureVariants.of(
                         "cities_over_a_shelf_too_shallow_for_their_ship_are_refused"),
                 () -> EndCityAtSeaGameTests::citiesOverAShelfTooShallowForTheirShipAreRefused);
@@ -192,11 +188,24 @@ public final class DimensionStructureVariantsNeoForgeGameTestRegistration {
                 () -> EndCityAtSeaGameTests::citiesOverALavaSeaAreVanillas);
         event.register(
                 BuiltInRegistries.TEST_FUNCTION.key(),
-                DimensionStructureVariants.of("cities_in_a_frozen_ocean_have_no_ship_in_the_ice"),
-                () -> EndCityAtSeaGameTests::citiesInAFrozenOceanHaveNoShipInTheIce);
+                DimensionStructureVariants.of("cities_in_a_frozen_ocean_keep_their_ship"),
+                () -> EndCityAtSeaGameTests::citiesInAFrozenOceanKeepTheirShip);
         event.register(
                 BuiltInRegistries.TEST_FUNCTION.key(),
-                DimensionStructureVariants.of("ships_keep_an_iceberg_reach_from_a_frozen_ocean"),
-                () -> EndCityAtSeaGameTests::shipsKeepAnIcebergReachFromAFrozenOcean);
+                DimensionStructureVariants.of("cities_in_deep_water_are_generated"),
+                () -> EndCityAtSeaGameTests::citiesInDeepWaterAreGenerated);
+        event.register(
+                BuiltInRegistries.TEST_FUNCTION.key(),
+                DimensionStructureVariants.of("icebergs_leave_the_hull_of_an_end_city_ship_alone"),
+                () -> EndShipIceGameTests::icebergsLeaveTheHullOfAnEndCityShipAlone);
+        event.register(
+                BuiltInRegistries.TEST_FUNCTION.key(),
+                DimensionStructureVariants.of("blue_ice_leaves_the_hull_of_an_end_city_ship_alone"),
+                () -> EndShipIceGameTests::blueIceLeavesTheHullOfAnEndCityShipAlone);
+        event.register(
+                BuiltInRegistries.TEST_FUNCTION.key(),
+                DimensionStructureVariants.of(
+                        "an_end_city_ship_placement_clears_the_surface_ice_in_its_box"),
+                () -> EndShipIceGameTests::anEndCityShipPlacementClearsTheSurfaceIceInItsBox);
     }
 }

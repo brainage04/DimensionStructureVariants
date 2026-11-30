@@ -3,5 +3,5 @@
   "structure": "minecraftmodconventions:empty",
   "max_ticks": 400,
   "type": "minecraft:function",
-  "function": "dimensionstructurevariants:ships_keep_an_iceberg_reach_from_a_frozen_ocean"
+  "function": "dimensionstructurevariants:cities_in_a_frozen_ocean_keep_their_ship"
 }

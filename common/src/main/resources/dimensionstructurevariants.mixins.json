@@ -9,7 +9,10 @@
     "RandomizableContainerBlockEntityMixin",
     "StructureTemplateMixin",
     "MonsterThroneMixin",
-    "StructureMixin"
+    "StructureMixin",
+    "IcebergFeatureMixin",
+    "BlueIceFeatureMixin",
+    "EndCityPieceMixin"
   ],
   "injectors": {
     "defaultRequire": 1
