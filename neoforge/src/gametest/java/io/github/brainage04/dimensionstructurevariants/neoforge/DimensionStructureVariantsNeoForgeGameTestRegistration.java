@@ -207,5 +207,19 @@ public final class DimensionStructureVariantsNeoForgeGameTestRegistration {
                 DimensionStructureVariants.of(
                         "an_end_city_ship_placement_clears_the_surface_ice_in_its_box"),
                 () -> EndShipIceGameTests::anEndCityShipPlacementClearsTheSurfaceIceInItsBox);
+        event.register(
+                BuiltInRegistries.TEST_FUNCTION.key(),
+                DimensionStructureVariants.of(
+                        "a_features_region_reads_only_the_starts_it_may_read"),
+                () -> EndShipIceGameTests::aFeaturesRegionReadsOnlyTheStartsItMayRead);
+        event.register(
+                BuiltInRegistries.TEST_FUNCTION.key(),
+                DimensionStructureVariants.of("a_ship_stays_guarded_after_a_resource_reload"),
+                () -> EndShipIceGameTests::aShipStaysGuardedAfterAResourceReload);
+        event.register(
+                BuiltInRegistries.TEST_FUNCTION.key(),
+                DimensionStructureVariants.of(
+                        "a_non_ship_end_city_piece_keeps_the_ice_in_its_marker_cells"),
+                () -> EndShipIceGameTests::aNonShipEndCityPieceKeepsTheIceInItsMarkerCells);
     }
 }

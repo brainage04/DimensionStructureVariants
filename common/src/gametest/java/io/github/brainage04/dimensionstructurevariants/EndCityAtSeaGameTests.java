@@ -46,7 +46,7 @@ public final class EndCityAtSeaGameTests {
             ResourceKey.create(
                     Registries.STRUCTURE, DimensionStructureVariants.of("end_city_overworld"));
 
-    private static final Identifier SHIP = Identifier.withDefaultNamespace("end_city/ship");
+    static final Identifier SHIP = Identifier.withDefaultNamespace("end_city/ship");
 
     private static final long SEED = 20261129L;
 

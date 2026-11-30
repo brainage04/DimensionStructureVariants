@@ -1,5 +1,6 @@
 package io.github.brainage04.dimensionstructurevariants;
 
+import io.github.brainage04.dimensionstructurevariants.mixin.TemplateStructurePieceAccess;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import java.util.List;
 import java.util.Optional;
@@ -13,14 +14,13 @@ import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructurePiece;
 import net.minecraft.world.level.levelgen.structure.TemplateStructurePiece;
-import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 
 /**
  * Floats an End city's ship at the water surface instead of at the height of the bridge that
  * carries it, ported from FloodedEnd's {@code EndShipMooring}. A ship that no mooring in reach can
  * float is not left at the bridge's height: the city is refused.
  */
-final class EndShipMooring {
+public final class EndShipMooring {
     static final Identifier SHIP_TEMPLATE = Identifier.withDefaultNamespace("end_city/ship");
 
     /** How far under the topmost water block the ship's lowest layer lies (FloodedEnd's value). */
@@ -40,8 +40,14 @@ final class EndShipMooring {
 
     private EndShipMooring() {}
 
-    static boolean isShip(StructurePiece piece, StructureTemplate ship) {
-        return piece instanceof TemplateStructurePiece template && template.template() == ship;
+    /**
+     * Whether {@code piece} is built from the ship template. The template's id identifies it: a
+     * piece a start kept holds the template object it was made with, which a resource reload
+     * replaces ({@code StructureTemplateManager.java:116-118}).
+     */
+    public static boolean isShip(StructurePiece piece) {
+        return piece instanceof TemplateStructurePieceAccess template
+                && SHIP_TEMPLATE.equals(template.dimensionstructurevariants$templateLocation());
     }
 
     /**
@@ -52,10 +58,9 @@ final class EndShipMooring {
      */
     static boolean moor(
             Structure.GenerationContext context, List<StructurePiece> pieces, int waterSurfaceY) {
-        StructureTemplate ship = context.structureTemplateManager().getOrCreate(SHIP_TEMPLATE);
         int keelY = waterSurfaceY - SHIP_DRAFT;
         for (StructurePiece piece : pieces) {
-            if (!isShip(piece, ship)) continue;
+            if (!isShip(piece)) continue;
             TemplateStructurePiece template = (TemplateStructurePiece) piece;
             BlockPos current = template.templatePosition();
             Optional<BlockPos> mooring = findMooring(context, template, keelY);
@@ -70,13 +75,19 @@ final class EndShipMooring {
     }
 
     /**
-     * Where a moved ship may end up. A chunk only places the pieces of a structure start within
-     * {@link ChunkStatus#MAX_STRUCTURE_DISTANCE} chunks of it, so a ship pushed further than that
-     * would be placed only as far as the radius reaches and stand in the world half built.
+     * How many chunks from its start's chunk a ship may float. A chunk only places the pieces of a
+     * structure start within {@link ChunkStatus#MAX_STRUCTURE_DISTANCE} chunks of it, so a ship
+     * pushed further would be placed only as far as the radius reaches and stand in the world half
+     * built. The area is {@link ShipIceGuard#FEATURE_REGION_RADIUS} chunks smaller: the FEATURES
+     * step of a chunk reads starts only up to that distance and writes into the chunks around it,
+     * so every start with a ship in the reach of a feature lies within what the step can read.
      */
+    static final int SHIP_AREA_CHUNKS =
+            ChunkStatus.MAX_STRUCTURE_DISTANCE - ShipIceGuard.FEATURE_REGION_RADIUS;
+
     private static BoundingBox placeableArea(Structure.GenerationContext context) {
         ChunkPos chunk = context.chunkPos();
-        int distance = SectionPos.sectionToBlockCoord(ChunkStatus.MAX_STRUCTURE_DISTANCE);
+        int distance = SectionPos.sectionToBlockCoord(SHIP_AREA_CHUNKS);
         return new BoundingBox(
                 chunk.getMinBlockX() - distance,
                 context.heightAccessor().getMinY(),
