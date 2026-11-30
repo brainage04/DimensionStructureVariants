@@ -605,15 +605,6 @@ public final class PaletteGameTests {
         helper.succeed();
     }
 
-    /**
-     * Each role that carries a rare block gives it its share: a seeded sample over 16384 positions
-     * stays within one percentage point of {@link #SNOWY_SNOW_PERCENT} for the snowy fortress's
-     * snow (walls, fill and bridge pieces), of {@link #SNOWY_BLUE_PERCENT} for its blue ice in the
-     * walls and fill, of {@link #SNOWY_PACKED_PERCENT} for the packed ice around it, of {@link
-     * #SNOWY_ACCENT_BLUE_PERCENT} for the blue ice of the bridge pieces, and of {@link
-     * #OCEAN_DARK_PERCENT} for the ocean fortress's dark prismarine (blocks, stairs, slabs and
-     * fill).
-     */
     public static void rareBlocksKeepTheirShare(GameTestHelper helper) {
         StructurePalettes.Palette snowy =
                 palette(helper, "fortress_overworld", Biomes.SNOWY_PLAINS);
