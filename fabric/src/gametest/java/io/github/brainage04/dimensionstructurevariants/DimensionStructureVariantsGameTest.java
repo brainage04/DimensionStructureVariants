@@ -213,4 +213,19 @@ public final class DimensionStructureVariantsGameTest {
     public void anEndCityShipPlacementClearsTheSurfaceIceInItsBox(GameTestHelper helper) {
         EndShipIceGameTests.anEndCityShipPlacementClearsTheSurfaceIceInItsBox(helper);
     }
+
+    @GameTest(maxTicks = 400)
+    public void aFeaturesRegionReadsOnlyTheStartsItMayRead(GameTestHelper helper) {
+        EndShipIceGameTests.aFeaturesRegionReadsOnlyTheStartsItMayRead(helper);
+    }
+
+    @GameTest(maxTicks = 400)
+    public void aShipStaysGuardedAfterAResourceReload(GameTestHelper helper) {
+        EndShipIceGameTests.aShipStaysGuardedAfterAResourceReload(helper);
+    }
+
+    @GameTest(maxTicks = 400)
+    public void aNonShipEndCityPieceKeepsTheIceInItsMarkerCells(GameTestHelper helper) {
+        EndShipIceGameTests.aNonShipEndCityPieceKeepsTheIceInItsMarkerCells(helper);
+    }
 }
