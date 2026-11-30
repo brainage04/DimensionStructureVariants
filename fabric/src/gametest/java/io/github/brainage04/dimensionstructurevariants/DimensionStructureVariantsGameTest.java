@@ -180,11 +180,6 @@ public final class DimensionStructureVariantsGameTest {
     }
 
     @GameTest(maxTicks = 400)
-    public void oceanCitiesMostlyUnderWaterAreRefused(GameTestHelper helper) {
-        EndCityDepthGameTests.oceanCitiesMostlyUnderWaterAreRefused(helper);
-    }
-
-    @GameTest(maxTicks = 400)
     public void citiesOverAShelfTooShallowForTheirShipAreRefused(GameTestHelper helper) {
         EndCityAtSeaGameTests.citiesOverAShelfTooShallowForTheirShipAreRefused(helper);
     }

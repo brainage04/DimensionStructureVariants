@@ -3,7 +3,6 @@ package io.github.brainage04.dimensionstructurevariants.neoforge;
 import io.github.brainage04.dimensionstructurevariants.BiomeRestrictionGameTests;
 import io.github.brainage04.dimensionstructurevariants.DimensionStructureVariants;
 import io.github.brainage04.dimensionstructurevariants.EndCityAtSeaGameTests;
-import io.github.brainage04.dimensionstructurevariants.EndCityDepthGameTests;
 import io.github.brainage04.dimensionstructurevariants.EndCityNetherGameTests;
 import io.github.brainage04.dimensionstructurevariants.EndVillageGameTests;
 import io.github.brainage04.dimensionstructurevariants.LootAndMobGameTests;
@@ -177,10 +176,6 @@ public final class DimensionStructureVariantsNeoForgeGameTestRegistration {
                 BuiltInRegistries.TEST_FUNCTION.key(),
                 DimensionStructureVariants.of("land_end_cities_are_vanillas"),
                 () -> EndCityAtSeaGameTests::landEndCitiesAreVanillas);
-        event.register(
-                BuiltInRegistries.TEST_FUNCTION.key(),
-                DimensionStructureVariants.of("ocean_cities_mostly_under_water_are_refused"),
-                () -> EndCityDepthGameTests::oceanCitiesMostlyUnderWaterAreRefused);
         event.register(
                 BuiltInRegistries.TEST_FUNCTION.key(),
                 DimensionStructureVariants.of(

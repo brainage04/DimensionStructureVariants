@@ -419,7 +419,7 @@ public final class EndCityAtSeaGameTests {
      */
     private static final int SHALLOW_WATER = SHIP_DRAFT + 1;
 
-    /** Water over a flat floor that holds a ship and most of the city's height over the water. */
+    /** Water over a flat floor that holds a ship floating at the surface. */
     private static final int DEEP_ENOUGH_WATER = 8;
 
     /** Structure seeds tried on the start chunk of a flat sea, each with its own city. */
