@@ -53,6 +53,7 @@ public final class PaletteGameTests {
 
     /** A bridge piece's wall blocks are mostly blue ice; its rails are packed ice. */
     private static final int ACCENT_PIECE_MIN_BLUE_PERCENT = 50;
+
     private static final int OCEAN_DARK_PERCENT = 3;
 
     /** Fewer vines than this on a whole jungle fortress would not be "here and there". */
@@ -621,8 +622,7 @@ public final class PaletteGameTests {
         BlockState fill = Blocks.NETHERRACK.defaultBlockState();
         assertRareShare(helper, "snowy walls", snowy, brick, Blocks.SNOW_BLOCK, SNOWY_SNOW_PERCENT);
         assertRareShare(helper, "snowy fill", snowy, fill, Blocks.SNOW_BLOCK, SNOWY_SNOW_PERCENT);
-        assertRareShare(
-                helper, "snowy walls", snowy, brick, Blocks.BLUE_ICE, SNOWY_BLUE_PERCENT);
+        assertRareShare(helper, "snowy walls", snowy, brick, Blocks.BLUE_ICE, SNOWY_BLUE_PERCENT);
         assertRareShare(helper, "snowy fill", snowy, fill, Blocks.BLUE_ICE, SNOWY_BLUE_PERCENT);
         assertRareShare(
                 helper, "snowy walls", snowy, brick, Blocks.PACKED_ICE, SNOWY_PACKED_PERCENT);
@@ -691,10 +691,10 @@ public final class PaletteGameTests {
     /**
      * The snowy fortress builds its walls of packed ice, its bridges of blue ice, and puts about
      * {@link #SNOWY_SNOW_PERCENT} blocks in 100 of snow among them (and some blue ice among the
-     * packed ice of its walls); its windows are ice, the one of
-     * the four that the game draws translucent (its texture has an alpha of 190, the others 255;
-     * {@code SpriteContents.java:82}, {@code BakedQuad.java:76}). The counts come from a fortress
-     * placed in a snowy plains, not from the palette alone.
+     * packed ice of its walls); its windows are ice, the one of the four that the game draws
+     * translucent (its texture has an alpha of 190, the others 255; {@code SpriteContents.java:82},
+     * {@code BakedQuad.java:76}). The counts come from a fortress placed in a snowy plains, not
+     * from the palette alone.
      */
     public static void snowyFortressWeightsBlocksByStrength(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
@@ -770,11 +770,10 @@ public final class PaletteGameTests {
     }
 
     /**
-     * A placed snowy fortress wears the accent in the pieces the palette names: blue ice is most
-     * of each named piece's wall blocks, and elsewhere it stays at its {@link
-     * #SNOWY_BLUE_PERCENT} blocks in 100 of the main mix. The test reads the world, not the
-     * palette, so a piece id the game does not know, or a mixin that names the wrong piece, fails
-     * here.
+     * A placed snowy fortress wears the accent in the pieces the palette names: blue ice is most of
+     * each named piece's wall blocks, and elsewhere it stays at its {@link #SNOWY_BLUE_PERCENT}
+     * blocks in 100 of the main mix. The test reads the world, not the palette, so a piece id the
+     * game does not know, or a mixin that names the wrong piece, fails here.
      */
     public static void placedFortressWearsTheAccentInItsPieces(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
