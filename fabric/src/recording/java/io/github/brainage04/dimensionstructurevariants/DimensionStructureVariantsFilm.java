@@ -2232,9 +2232,12 @@ public final class DimensionStructureVariantsFilm {
     /**
      * The camera's height at the end of the shot: the middle of the structure's lowest layer, the
      * level it stands on. Below the ground's surface nothing of the structure shows, so a stage
-     * with ground of its own counts from the layer above it.
+     * with ground of its own counts from the layer above it. The Overworld End city stands on the
+     * floor of a {@link #SEA_DEPTH}-block sea: its shot ends half a block over the water, level
+     * with the ship, and does not dive to the dark floor.
      */
     private static double groundLevel(Stage stage, BoundingBox box, int groundY) {
+        if (stage.variant().equals("end_city_overworld")) return groundY + SEA_DEPTH + 1.5D;
         int lowest = stage.hasGround() ? Math.max(box.minY(), groundY + 1) : box.minY();
         return lowest + 0.5D;
     }
