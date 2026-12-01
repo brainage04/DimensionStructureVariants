@@ -149,6 +149,9 @@ public final class DimensionStructureVariantsFilm {
      */
     private static final int SEA_DEPTH = 16;
 
+    /** Blocks over the sea's surface where the Overworld End city's shot ends. */
+    private static final double SEA_CAMERA_CLEARANCE = 0.5D;
+
     /** Chunks of sea around the start box that are flooded before the structure is placed. */
     private static final int FLOOD_PADDING = 3;
 
@@ -2237,15 +2240,12 @@ public final class DimensionStructureVariantsFilm {
      * with the ship, and does not dive to the dark floor.
      */
     private static double groundLevel(Stage stage, BoundingBox box, int groundY) {
-        if (stage.variant().equals("end_city_overworld")) return groundY + SEA_DEPTH + 1.5D;
+        if (stage.variant().equals("end_city_overworld"))
+            return groundY + SEA_DEPTH + 1 + SEA_CAMERA_CLEARANCE;
         int lowest = stage.hasGround() ? Math.max(box.minY(), groundY + 1) : box.minY();
         return lowest + 0.5D;
     }
 
-    /**
-     * A problem line when the shot's last pose is inside water, or null. Under water the last
-     * frames show only dark blue, and the shot ends on that.
-     */
     private static String submergedEnd(ServerLevel level, ShowcaseCamera.Pose end, String stage) {
         BlockPos eye = BlockPos.containing(end.x(), end.y(), end.z());
         if (level.getFluidState(eye).isEmpty()) return null;
