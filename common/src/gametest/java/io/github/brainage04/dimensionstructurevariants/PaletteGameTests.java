@@ -46,7 +46,14 @@ import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceType;
 
 /** Runs the production palette tables and placement mixins on both loaders. */
 public final class PaletteGameTests {
-    private static final int SNOWY_SNOW_PERCENT = 2;
+    private static final int SNOWY_SNOW_PERCENT = 5;
+    private static final int SNOWY_BLUE_PERCENT = 5;
+    private static final int SNOWY_PACKED_PERCENT = 100 - SNOWY_SNOW_PERCENT - SNOWY_BLUE_PERCENT;
+    private static final int SNOWY_ACCENT_BLUE_PERCENT = 100 - SNOWY_SNOW_PERCENT;
+
+    /** A bridge piece's wall blocks are mostly blue ice; its rails are packed ice. */
+    private static final int ACCENT_PIECE_MIN_BLUE_PERCENT = 50;
+
     private static final int OCEAN_DARK_PERCENT = 3;
 
     /** Fewer vines than this on a whole jungle fortress would not be "here and there". */
@@ -598,12 +605,6 @@ public final class PaletteGameTests {
         helper.succeed();
     }
 
-    /**
-     * Each role that carries a rare block gives it its share: a seeded sample over 16384 positions
-     * stays within one percentage point of {@link #SNOWY_SNOW_PERCENT} for the snowy fortress's
-     * snow (walls, fill and bridge pieces) and of {@link #OCEAN_DARK_PERCENT} for the ocean
-     * fortress's dark prismarine (blocks, stairs, slabs and fill).
-     */
     public static void rareBlocksKeepTheirShare(GameTestHelper helper) {
         StructurePalettes.Palette snowy =
                 palette(helper, "fortress_overworld", Biomes.SNOWY_PLAINS);
@@ -612,10 +613,22 @@ public final class PaletteGameTests {
         BlockState fill = Blocks.NETHERRACK.defaultBlockState();
         assertRareShare(helper, "snowy walls", snowy, brick, Blocks.SNOW_BLOCK, SNOWY_SNOW_PERCENT);
         assertRareShare(helper, "snowy fill", snowy, fill, Blocks.SNOW_BLOCK, SNOWY_SNOW_PERCENT);
+        assertRareShare(helper, "snowy walls", snowy, brick, Blocks.BLUE_ICE, SNOWY_BLUE_PERCENT);
+        assertRareShare(helper, "snowy fill", snowy, fill, Blocks.BLUE_ICE, SNOWY_BLUE_PERCENT);
+        assertRareShare(
+                helper, "snowy walls", snowy, brick, Blocks.PACKED_ICE, SNOWY_PACKED_PERCENT);
+        assertRareShare(helper, "snowy fill", snowy, fill, Blocks.PACKED_ICE, SNOWY_PACKED_PERCENT);
         Identifier previous = StructurePalettes.pushPiece(Identifier.withDefaultNamespace("nebs"));
         try {
             assertRareShare(
                     helper, "snowy bridges", snowy, brick, Blocks.SNOW_BLOCK, SNOWY_SNOW_PERCENT);
+            assertRareShare(
+                    helper,
+                    "snowy bridges",
+                    snowy,
+                    brick,
+                    Blocks.BLUE_ICE,
+                    SNOWY_ACCENT_BLUE_PERCENT);
         } finally {
             StructurePalettes.restorePiece(previous);
         }
@@ -668,10 +681,11 @@ public final class PaletteGameTests {
 
     /**
      * The snowy fortress builds its walls of packed ice, its bridges of blue ice, and puts about
-     * {@link #SNOWY_SNOW_PERCENT} blocks in 100 of snow among them; its windows are ice, the one of
-     * the four that the game draws translucent (its texture has an alpha of 190, the others 255;
-     * {@code SpriteContents.java:82}, {@code BakedQuad.java:76}). The counts come from a fortress
-     * placed in a snowy plains, not from the palette alone.
+     * {@link #SNOWY_SNOW_PERCENT} blocks in 100 of snow among them (and some blue ice among the
+     * packed ice of its walls); its windows are ice, the one of the four that the game draws
+     * translucent (its texture has an alpha of 190, the others 255; {@code SpriteContents.java:82},
+     * {@code BakedQuad.java:76}). The counts come from a fortress placed in a snowy plains, not
+     * from the palette alone.
      */
     public static void snowyFortressWeightsBlocksByStrength(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
@@ -747,9 +761,10 @@ public final class PaletteGameTests {
     }
 
     /**
-     * A placed snowy fortress wears the accent in the pieces the palette names and nowhere else.
-     * The test reads the world, not the palette, so a piece id the game does not know, or a mixin
-     * that names the wrong piece, fails here.
+     * A placed snowy fortress wears the accent in the pieces the palette names: blue ice is most of
+     * each named piece's wall blocks, and elsewhere it stays at its {@link #SNOWY_BLUE_PERCENT}
+     * blocks in 100 of the main mix. The test reads the world, not the palette, so a piece id the
+     * game does not know, or a mixin that names the wrong piece, fails here.
      */
     public static void placedFortressWearsTheAccentInItsPieces(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
@@ -768,8 +783,10 @@ public final class PaletteGameTests {
         StructurePalettes.Accent accent = palette.accent();
         helper.assertTrue(accent != null, "The snowy fortress must name an accent");
         Set<Identifier> named = accent.pieces();
-        Map<Identifier, Integer> accentIn = new LinkedHashMap<>();
-        Map<Identifier, Integer> accentOut = new LinkedHashMap<>();
+        Map<Identifier, Integer> blueIn = new LinkedHashMap<>();
+        Map<Identifier, Integer> wallsIn = new LinkedHashMap<>();
+        int blueOut = 0;
+        int wallsOut = 0;
         for (StructurePiece piece : start.getPieces()) {
             Identifier id = BuiltInRegistries.STRUCTURE_PIECE.getKey(piece.getType());
             BoundingBox pieceBox = piece.getBoundingBox();
@@ -781,28 +798,53 @@ public final class PaletteGameTests {
                             pieceBox.maxX(),
                             pieceBox.maxY(),
                             pieceBox.maxZ())) {
-                if (!level.getBlockState(pos).is(Blocks.BLUE_ICE)) continue;
+                BlockState state = level.getBlockState(pos);
+                boolean blue = state.is(Blocks.BLUE_ICE);
+                if (!blue && !state.is(Blocks.PACKED_ICE) && !state.is(Blocks.SNOW_BLOCK)) {
+                    continue;
+                }
                 if (named.contains(id)) {
-                    accentIn.merge(id, 1, Integer::sum);
+                    wallsIn.merge(id, 1, Integer::sum);
+                    if (blue) blueIn.merge(id, 1, Integer::sum);
                 } else {
-                    accentOut.merge(id, 1, Integer::sum);
+                    wallsOut++;
+                    if (blue) blueOut++;
                 }
             }
         }
         for (ChunkPos each : chunks) level.setChunkForced(each.x(), each.z(), false);
         System.out.println(
-                "[DSV] Snowy fortress accent: blue ice in "
-                        + accentIn
-                        + ", elsewhere "
-                        + accentOut);
+                "[DSV] Snowy fortress accent: blue ice "
+                        + blueIn
+                        + " of "
+                        + wallsIn
+                        + " wall blocks in the named pieces, "
+                        + blueOut
+                        + " of "
+                        + wallsOut
+                        + " elsewhere");
         helper.assertTrue(
-                accentOut.isEmpty(),
-                "The accent must stay in the pieces the palette names, found blue ice in "
-                        + accentOut);
+                wallsOut > 0
+                        && blueOut * 100 >= wallsOut * (SNOWY_BLUE_PERCENT - 1)
+                        && blueOut * 100 <= wallsOut * (SNOWY_BLUE_PERCENT + 1),
+                "Blue ice must stay at about "
+                        + SNOWY_BLUE_PERCENT
+                        + " blocks in 100 outside the pieces the palette names, got "
+                        + blueOut
+                        + " of "
+                        + wallsOut);
         for (Identifier id : named) {
+            int walls = wallsIn.getOrDefault(id, 0);
+            int blue = blueIn.getOrDefault(id, 0);
             helper.assertTrue(
-                    accentIn.containsKey(id),
-                    "The accent piece " + id + " must wear the accent, found " + accentIn);
+                    walls > 0 && blue * 100 >= walls * ACCENT_PIECE_MIN_BLUE_PERCENT,
+                    "The accent piece "
+                            + id
+                            + " must wear the accent, found "
+                            + blue
+                            + " blue ice of "
+                            + walls
+                            + " wall blocks");
         }
         helper.succeed();
     }

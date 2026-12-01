@@ -221,5 +221,25 @@ public final class DimensionStructureVariantsNeoForgeGameTestRegistration {
                 DimensionStructureVariants.of(
                         "a_non_ship_end_city_piece_keeps_the_ice_in_its_marker_cells"),
                 () -> EndShipIceGameTests::aNonShipEndCityPieceKeepsTheIceInItsMarkerCells);
+        event.register(
+                BuiltInRegistries.TEST_FUNCTION.key(),
+                DimensionStructureVariants.of(
+                        "an_iceberg_leaves_a_ship_moored_eight_chunks_from_its_start"),
+                () -> EndShipIceGameTests::anIcebergLeavesAShipMooredEightChunksFromItsStart);
+        event.register(
+                BuiltInRegistries.TEST_FUNCTION.key(),
+                DimensionStructureVariants.of("an_iceberg_leaves_the_ship_of_a_dry_city"),
+                () -> EndShipIceGameTests::anIcebergLeavesTheShipOfADryCity);
+        event.register(
+                BuiltInRegistries.TEST_FUNCTION.key(),
+                DimensionStructureVariants.of("a_ship_box_survives_saving_the_chunk_that_holds_it"),
+                () -> EndShipIceGameTests::aShipBoxSurvivesSavingTheChunkThatHoldsIt);
+        event.register(
+                BuiltInRegistries.TEST_FUNCTION.key(),
+                DimensionStructureVariants.of(
+                        "a_city_whose_only_mooring_lies_in_the_eighth_chunk_ring_keeps_its_ship"),
+                () ->
+                        EndCityAtSeaGameTests
+                                ::aCityWhoseOnlyMooringLiesInTheEighthChunkRingKeepsItsShip);
     }
 }
