@@ -1531,6 +1531,8 @@ public final class DimensionStructureVariantsFilm {
         }
         String blocked = blockedSky(level, samples, stage.id());
         if (blocked != null) PROBLEMS.add(blocked);
+        String submerged = submergedEnd(level, samples[samples.length - 1], stage.id());
+        if (submerged != null) PROBLEMS.add(submerged);
         ChunkRange padded = build.padded;
         int lowestSection =
                 SectionPos.blockToSectionCoord(
@@ -2230,6 +2232,23 @@ public final class DimensionStructureVariantsFilm {
     private static double groundLevel(Stage stage, BoundingBox box, int groundY) {
         int lowest = stage.hasGround() ? Math.max(box.minY(), groundY + 1) : box.minY();
         return lowest + 0.5D;
+    }
+
+    /**
+     * A problem line when the shot's last pose is inside water, or null. Under water the last
+     * frames show only dark blue, and the shot ends on that.
+     */
+    private static String submergedEnd(ServerLevel level, ShowcaseCamera.Pose end, String stage) {
+        BlockPos eye = BlockPos.containing(end.x(), end.y(), end.z());
+        if (level.getFluidState(eye).isEmpty()) return null;
+        return String.format(
+                Locale.ROOT,
+                "%s: the camera ends at (%.1f, %.1f, %.1f), inside %s",
+                stage,
+                end.x(),
+                end.y(),
+                end.z(),
+                level.getBlockState(eye).getBlock());
     }
 
     /**
