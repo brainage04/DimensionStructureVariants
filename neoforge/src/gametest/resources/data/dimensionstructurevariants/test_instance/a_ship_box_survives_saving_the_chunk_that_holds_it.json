@@ -1,0 +1,7 @@
+{
+  "environment": "minecraft:default",
+  "structure": "minecraftmodconventions:empty",
+  "max_ticks": 400,
+  "type": "minecraft:function",
+  "function": "dimensionstructurevariants:a_ship_box_survives_saving_the_chunk_that_holds_it"
+}

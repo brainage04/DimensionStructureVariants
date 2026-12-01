@@ -31,9 +31,9 @@ public final class EndShipMooring {
      * to 14 blocks). A small reach also keeps a moored ship inside the neighbourhood its city's
      * structure start was saved with.
      */
-    private static final int MOORING_REACH = 48;
+    static final int MOORING_REACH = 48;
 
-    private static final int MOORING_STEP = 8;
+    static final int MOORING_STEP = 8;
 
     /** Blocks of water between the seabed and the ship's keel. */
     private static final int MOORING_CLEARANCE = 2;
