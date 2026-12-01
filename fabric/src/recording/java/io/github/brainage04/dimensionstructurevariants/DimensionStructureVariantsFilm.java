@@ -926,6 +926,13 @@ public final class DimensionStructureVariantsFilm {
                         });
             }
         }
+        // The ground is final here, so the water the camera could end in is in place.
+        ShowcaseCamera.Pose end = prepared.orbit().atFrame(CameraPlan.SHOT_FRAMES);
+        server.runOnServer(
+                minecraftServer -> {
+                    String submerged = submergedEnd(build.level, end, stage.id());
+                    if (submerged != null) PROBLEMS.add(submerged);
+                });
         waitForServerLight(context, server, stage);
         Prepared populated = prepared;
         populate(context, server, stage, build, populated);
@@ -1531,8 +1538,6 @@ public final class DimensionStructureVariantsFilm {
         }
         String blocked = blockedSky(level, samples, stage.id());
         if (blocked != null) PROBLEMS.add(blocked);
-        String submerged = submergedEnd(level, samples[samples.length - 1], stage.id());
-        if (submerged != null) PROBLEMS.add(submerged);
         ChunkRange padded = build.padded;
         int lowestSection =
                 SectionPos.blockToSectionCoord(
