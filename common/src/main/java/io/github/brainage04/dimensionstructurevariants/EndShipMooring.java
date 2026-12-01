@@ -75,19 +75,14 @@ public final class EndShipMooring {
     }
 
     /**
-     * How many chunks from its start's chunk a ship may float. A chunk only places the pieces of a
-     * structure start within {@link ChunkStatus#MAX_STRUCTURE_DISTANCE} chunks of it, so a ship
-     * pushed further would be placed only as far as the radius reaches and stand in the world half
-     * built. The area is {@link ShipIceGuard#FEATURE_REGION_RADIUS} chunks smaller: the FEATURES
-     * step of a chunk reads starts only up to that distance and writes into the chunks around it,
-     * so every start with a ship in the reach of a feature lies within what the step can read.
+     * Where a moved ship may end up. A chunk only places the pieces of a structure start within
+     * {@link ChunkStatus#MAX_STRUCTURE_DISTANCE} chunks of it ({@code ChunkPyramid.java:23-28}), so
+     * a ship pushed further than that would be placed only as far as the radius reaches and stand
+     * in the world half built.
      */
-    static final int SHIP_AREA_CHUNKS =
-            ChunkStatus.MAX_STRUCTURE_DISTANCE - ShipIceGuard.FEATURE_REGION_RADIUS;
-
     private static BoundingBox placeableArea(Structure.GenerationContext context) {
         ChunkPos chunk = context.chunkPos();
-        int distance = SectionPos.sectionToBlockCoord(SHIP_AREA_CHUNKS);
+        int distance = SectionPos.sectionToBlockCoord(ChunkStatus.MAX_STRUCTURE_DISTANCE);
         return new BoundingBox(
                 chunk.getMinBlockX() - distance,
                 context.heightAccessor().getMinY(),
