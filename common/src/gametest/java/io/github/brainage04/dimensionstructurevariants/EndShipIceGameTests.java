@@ -2,19 +2,22 @@ package io.github.brainage04.dimensionstructurevariants;
 
 import io.github.brainage04.dimensionstructurevariants.EndCityAtSeaGameTests.World;
 import java.util.ArrayList;
-import java.util.HashSet;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.SectionPos;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.GenerationChunkHolder;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.WorldGenRegion;
 import net.minecraft.util.RandomSource;
 import net.minecraft.util.StaticCache2D;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.biome.FixedBiomeSource;
@@ -22,9 +25,13 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
+import net.minecraft.world.level.chunk.ProtoChunk;
+import net.minecraft.world.level.chunk.UpgradeData;
 import net.minecraft.world.level.chunk.status.ChunkPyramid;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.chunk.status.ChunkStep;
+import net.minecraft.world.level.chunk.storage.RegionStorageInfo;
+import net.minecraft.world.level.chunk.storage.SerializableChunkData;
 import net.minecraft.world.level.levelgen.LegacyRandomSource;
 import net.minecraft.world.level.levelgen.feature.BlueIceFeature;
 import net.minecraft.world.level.levelgen.feature.IcebergFeature;
@@ -51,6 +58,9 @@ public final class EndShipIceGameTests {
     private static final ChunkPos BLUE_ICE_CHUNK = new ChunkPos(4100, 4000);
     private static final ChunkPos SURFACE_ICE_CHUNK = new ChunkPos(4200, 4000);
     private static final ChunkPos REGION_CHUNK = new ChunkPos(4400, 4000);
+    private static final ChunkPos BOUNDARY_CHUNK = new ChunkPos(4700, 4000);
+    private static final ChunkPos DRY_CHUNK = new ChunkPos(4800, 4000);
+    private static final ChunkPos SAVED_CHUNK = new ChunkPos(4900, 4000);
     private static final ChunkPos RELOAD_CHUNK = new ChunkPos(4500, 4000);
     private static final ChunkPos PIECE_CHUNK = new ChunkPos(4600, 4000);
 
@@ -66,6 +76,12 @@ public final class EndShipIceGameTests {
     private static final int POCKET_RADIUS = 4;
 
     private static final int POCKET_HEIGHT = 8;
+
+    /** Chunks around a FEATURES step's centre that the test backs with the level's own chunks. */
+    private static final int FEATURE_READ_CHUNKS = 2;
+
+    /** Blocks a dry city's ship is moved down, so its box reaches the sea level of the icebergs. */
+    private static final int DRY_SHIP_DROP = 2;
 
     private EndShipIceGameTests() {}
 
@@ -83,7 +99,7 @@ public final class EndShipIceGameTests {
                 || state.is(Blocks.ICE);
     }
 
-    private static int countIce(ServerLevel level, BoundingBox box) {
+    private static int countIce(BlockGetter level, BoundingBox box) {
         int ice = 0;
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         for (int y = box.minY(); y <= box.maxY(); y++) {
@@ -118,6 +134,17 @@ public final class EndShipIceGameTests {
     /** As above, with the ship also moved east by {@code dx} blocks before its start is made. */
     private static Ship registerShip(
             GameTestHelper helper, World world, ChunkPos chunk, ShipMove dy, ShipMove dx) {
+        return registerShip(helper, world, chunk, dy, dx, box -> 0);
+    }
+
+    /** As above, with the ship also moved south by {@code dz} blocks. */
+    private static Ship registerShip(
+            GameTestHelper helper,
+            World world,
+            ChunkPos chunk,
+            ShipMove dy,
+            ShipMove dx,
+            ShipMove dz) {
         ServerLevel level = helper.getLevel();
         for (long seed = 0; seed < EndCityAtSeaGameTests.FLAT_SEEDS; seed++) {
             Optional<Structure.GenerationStub> stub =
@@ -128,19 +155,23 @@ public final class EndShipIceGameTests {
                     container.pieces().stream().filter(world::isShip).findFirst();
             if (ship.isEmpty()) continue;
             BoundingBox before = ship.get().getBoundingBox();
-            ship.get().move(dx.by(before), dy.by(before), 0);
+            ship.get().move(dx.by(before), dy.by(before), dz.by(before));
             BoundingBox first = container.pieces().getFirst().getBoundingBox();
             BlockPos pivot =
                     new BlockPos(first.getCenter().getX(), first.minY(), first.getCenter().getZ());
             StructureStart start =
                     new StructureStart(
                             world.city(), chunk, 0, new PiecesContainer(container.pieces()));
-            level.getChunk(chunk.x(), chunk.z()).setStartForStructure(world.city(), start);
+            ChunkAccess startChunk = level.getChunk(chunk.x(), chunk.z());
+            startChunk.setStartForStructure(world.city(), start);
             BoundingBox box = start.getBoundingBox();
             for (int chunkZ = box.minZ() >> 4; chunkZ <= box.maxZ() >> 4; chunkZ++) {
                 for (int chunkX = box.minX() >> 4; chunkX <= box.maxX() >> 4; chunkX++) {
-                    level.getChunk(chunkX, chunkZ)
-                            .addReferenceForStructure(world.city(), chunk.pack());
+                    createReferences(
+                            level,
+                            world,
+                            level.getChunk(chunkX, chunkZ),
+                            Map.of(chunk, startChunk));
                 }
             }
             return new Ship(ship.get(), pivot);
@@ -279,20 +310,18 @@ public final class EndShipIceGameTests {
         helper.succeed();
     }
 
-    /** Hands out the level's chunk at its position, for the positions the test chose to load. */
-    private static final class LoadedHolder extends GenerationChunkHolder {
-        private final ServerLevel level;
-        private final Set<ChunkPos> loaded;
+    /** Hands out one chunk for its position, as a chunk map does for a step's dependencies. */
+    private static final class FixedHolder extends GenerationChunkHolder {
+        private final ChunkAccess chunk;
 
-        LoadedHolder(ServerLevel level, ChunkPos pos, Set<ChunkPos> loaded) {
+        FixedHolder(ChunkPos pos, ChunkAccess chunk) {
             super(pos);
-            this.level = level;
-            this.loaded = loaded;
+            this.chunk = chunk;
         }
 
         @Override
         public ChunkAccess getChunkIfPresentUnchecked(ChunkStatus status) {
-            return loaded.contains(pos) ? level.getChunk(pos.x(), pos.z()) : null;
+            return chunk;
         }
 
         @Override
@@ -310,20 +339,137 @@ public final class EndShipIceGameTests {
     }
 
     /**
-     * The region vanilla gives the FEATURES step of {@code centre}: the step's own dependencies
-     * decide which chunk is readable at which status ({@code ChunkPyramid.java:23-28}). Only the
-     * chunks in {@code loaded} are backed by the level's chunks.
+     * The region vanilla gives the step that makes {@code status} of {@code centre}: the step's own
+     * dependencies decide how far it reaches ({@code ChunkPyramid.java:23-28}). The chunks of
+     * {@code given} back their positions, and a chunk with no start and no block backs every other
+     * position.
      */
-    private static WorldGenRegion featuresRegion(
-            ServerLevel level, ChunkPos centre, Set<ChunkPos> loaded) {
-        ChunkStep step = ChunkPyramid.GENERATION_PYRAMID.getStepTo(ChunkStatus.FEATURES);
+    private static WorldGenRegion region(
+            ServerLevel level,
+            ChunkStatus status,
+            ChunkAccess centre,
+            Map<ChunkPos, ChunkAccess> given) {
+        ChunkStep step = ChunkPyramid.GENERATION_PYRAMID.getStepTo(status);
+        ChunkAccess empty =
+                new ProtoChunk(
+                        centre.getPos(),
+                        UpgradeData.EMPTY,
+                        level,
+                        level.palettedContainerFactory(),
+                        null);
         StaticCache2D<GenerationChunkHolder> cache =
                 StaticCache2D.create(
-                        centre.x(),
-                        centre.z(),
+                        centre.getPos().x(),
+                        centre.getPos().z(),
                         step.directDependencies().getRadius(),
-                        (x, z) -> new LoadedHolder(level, new ChunkPos(x, z), loaded));
-        return new WorldGenRegion(level, cache, step, level.getChunk(centre.x(), centre.z()));
+                        (x, z) -> {
+                            ChunkPos pos = new ChunkPos(x, z);
+                            return new FixedHolder(pos, given.getOrDefault(pos, empty));
+                        });
+        return new WorldGenRegion(level, cache, step, centre);
+    }
+
+    /**
+     * Vanilla's STRUCTURE_REFERENCES step of {@code chunk} ({@code ChunkStatusTasks.java:73-77}),
+     * which reads the starts of the chunks up to eight chunks around it. Only the chunks of {@code
+     * given} hold a start.
+     */
+    private static void createReferences(
+            ServerLevel level, World world, ChunkAccess chunk, Map<ChunkPos, ChunkAccess> given) {
+        Map<ChunkPos, ChunkAccess> chunks = new HashMap<>(given);
+        chunks.put(chunk.getPos(), chunk);
+        WorldGenRegion region = region(level, ChunkStatus.STRUCTURE_REFERENCES, chunk, chunks);
+        world.generator()
+                .createReferences(
+                        region, level.structureManager().forWorldGenRegion(region), chunk);
+    }
+
+    /**
+     * The region vanilla gives the FEATURES step of {@code centre}. The level's chunks back the
+     * {@link #FEATURE_READ_CHUNKS} chunks around the centre, except the ones in {@code replaced}.
+     */
+    private static WorldGenRegion featuresRegion(
+            ServerLevel level, ChunkPos centre, Map<ChunkPos, ChunkAccess> replaced) {
+        Map<ChunkPos, ChunkAccess> chunks = new HashMap<>();
+        ChunkPos.rangeClosed(centre, FEATURE_READ_CHUNKS)
+                .forEach(pos -> chunks.put(pos, level.getChunk(pos.x(), pos.z())));
+        chunks.putAll(replaced);
+        return region(level, ChunkStatus.FEATURES, chunks.get(centre), chunks);
+    }
+
+    /** The chunk as the chunk storage gives it back after it saved it. */
+    private static ProtoChunk saveAndLoad(ServerLevel level, ChunkAccess chunk) {
+        CompoundTag saved = SerializableChunkData.copyOf(level, chunk).write();
+        return SerializableChunkData.parse(level, level.palettedContainerFactory(), saved)
+                .read(
+                        level,
+                        level.getPoiManager(),
+                        new RegionStorageInfo("test", level.dimension(), "chunk"),
+                        chunk.getPos());
+    }
+
+    private static ProtoChunk emptyProtoChunk(ServerLevel level, ChunkPos pos) {
+        ProtoChunk chunk =
+                new ProtoChunk(
+                        pos, UpgradeData.EMPTY, level, level.palettedContainerFactory(), null);
+        chunk.setPersistedStatus(ChunkStatus.STRUCTURE_REFERENCES);
+        return chunk;
+    }
+
+    /**
+     * Runs icebergs of {@link #FEATURE_SEEDS} seeds through the FEATURES region of {@code centre},
+     * from its east edge, and counts the ice in {@code box}.
+     */
+    private static int icebergsThroughRegion(
+            WorldGenRegion region, World world, ChunkPos centre, BoundingBox box) {
+        BlockPos origin =
+                new BlockPos(centre.getMaxBlockX(), world.seaLevel(), centre.getMiddleBlockZ());
+        IcebergFeature iceberg = new IcebergFeature(Blocks.PACKED_ICE.defaultBlockState());
+        for (long seed = 0; seed < FEATURE_SEEDS; seed++) {
+            iceberg.place(region, world.generator(), new LegacyRandomSource(seed), origin);
+        }
+        return countIce(region, box);
+    }
+
+    /**
+     * Runs icebergs through the FEATURES region of {@code centre} and asserts that {@code hull},
+     * the box of a ship in the chunk east of it, stays free of ice, and that the same icebergs fill
+     * the same box {@link #CONTROL_OFFSET} blocks away, where no ship stands.
+     */
+    private static void assertRegionIcebergsLeave(
+            GameTestHelper helper,
+            World world,
+            ChunkPos centre,
+            Map<ChunkPos, ChunkAccess> replaced,
+            Map<ChunkPos, ChunkAccess> controlReplaced,
+            BoundingBox hull) {
+        ServerLevel level = helper.getLevel();
+        ChunkPos control = new ChunkPos(centre.x() + CONTROL_OFFSET / SECTION_BLOCKS, centre.z());
+        int inControl =
+                icebergsThroughRegion(
+                        featuresRegion(level, control, controlReplaced),
+                        world,
+                        control,
+                        hull.moved(CONTROL_OFFSET, 0, 0));
+        helper.assertTrue(
+                inControl > 0,
+                "the icebergs must fill a ship's box where no ship stands, to show they reach it");
+        helper.assertValueEqual(
+                icebergsThroughRegion(featuresRegion(level, centre, replaced), world, centre, hull),
+                0,
+                "ice blocks in the ship's box");
+    }
+
+    /** The ship of {@code start}, with its box in the chunk east of {@code centre}. */
+    private static Ship shipInTheChunkEastOf(
+            GameTestHelper helper, World world, ChunkPos centre, ChunkPos start, ShipMove dy) {
+        return registerShip(
+                helper,
+                world,
+                start,
+                dy,
+                box -> (centre.x() + 1) * SECTION_BLOCKS - box.minX(),
+                box -> centre.getMiddleBlockZ() - box.getCenter().getZ());
     }
 
     /**
@@ -331,8 +477,8 @@ public final class EndShipIceGameTests {
      * start only up to {@link ChunkStatus#MAX_STRUCTURE_DISTANCE} chunks from its centre ({@code
      * StructureManager.java:70-77}, {@code WorldGenRegion.java:131-163}). A reference of the chunk
      * east of the centre names a start nine chunks away, which the region cannot give. The lookup
-     * must not throw, and must find the ship of a start eight chunks away whose ship reaches the
-     * chunk west of the centre.
+     * must not throw, and must guard both the ship of a start eight chunks away whose ship reaches
+     * the chunk west of the centre and the ship of the start nine chunks away.
      */
     public static void aFeaturesRegionReadsOnlyTheStartsItMayRead(GameTestHelper helper) {
         World world = sea(helper);
@@ -347,14 +493,16 @@ public final class EndShipIceGameTests {
                         world,
                         farStart,
                         box -> 0,
-                        box -> (centre.x() + 1) * SECTION_BLOCKS - box.minX());
+                        box -> (centre.x() + 1) * SECTION_BLOCKS - box.minX(),
+                        box -> centre.getMiddleBlockZ() - box.getCenter().getZ());
         Ship near =
                 registerShip(
                         helper,
                         world,
                         nearStart,
                         box -> 0,
-                        box -> centre.getMinBlockX() - 1 - box.maxX());
+                        box -> centre.getMinBlockX() - 1 - box.maxX(),
+                        box -> centre.getMiddleBlockZ() - box.getCenter().getZ());
         BlockPos origin =
                 new BlockPos(centre.getMiddleBlockX(), world.seaLevel(), centre.getMiddleBlockZ());
         helper.assertTrue(
@@ -362,21 +510,105 @@ public final class EndShipIceGameTests {
                         .getReferencesForStructure(world.city())
                         .contains(farStart.pack()),
                 "the chunk east of the centre must reference the start nine chunks away");
-        Set<ChunkPos> loaded = new HashSet<>();
-        ChunkPos.rangeClosed(centre, 1).forEach(loaded::add);
-        loaded.add(nearStart);
-        WorldGenRegion region = featuresRegion(level, centre, loaded);
+        WorldGenRegion region =
+                featuresRegion(
+                        level,
+                        centre,
+                        Map.of(nearStart, level.getChunk(nearStart.x(), nearStart.z())));
         ShipIceGuard.Placement previous = ShipIceGuard.push(region, origin);
         try {
             helper.assertTrue(
                     ShipIceGuard.blocks(near.hull().getCenter()),
                     "the ship of the start eight chunks away must be guarded");
+            helper.assertTrue(
+                    ShipIceGuard.blocks(far.hull().getCenter()),
+                    "the ship of the start nine chunks away must be guarded");
             helper.assertFalse(
                     ShipIceGuard.blocks(origin), "the region's own middle holds no ship");
         } finally {
             ShipIceGuard.restore(previous);
         }
-        helper.assertTrue(far.hull().minX() > centre.getMaxBlockX(), "the far ship lies east");
+        helper.succeed();
+    }
+
+    /**
+     * A ship moored as far from its start as the placement area allows, eight chunks, reaches the
+     * chunk east of a FEATURES step's centre whose start is nine chunks from that centre. The
+     * region cannot give that start, so the icebergs the step places at the east edge of its centre
+     * must still leave the ship's box free.
+     */
+    public static void anIcebergLeavesAShipMooredEightChunksFromItsStart(GameTestHelper helper) {
+        World world = sea(helper);
+        ChunkPos centre = BOUNDARY_CHUNK;
+        ChunkPos start =
+                new ChunkPos(centre.x() + ChunkStatus.MAX_STRUCTURE_DISTANCE + 1, centre.z());
+        BoundingBox hull = shipInTheChunkEastOf(helper, world, centre, start, box -> 0).hull();
+        helper.assertTrue(
+                hull.minX()
+                        >= start.getMinBlockX()
+                                - SectionPos.sectionToBlockCoord(
+                                        ChunkStatus.MAX_STRUCTURE_DISTANCE),
+                "the ship must lie within eight chunks of its start");
+        assertRegionIcebergsLeave(helper, world, centre, Map.of(), Map.of(), hull);
+        helper.succeed();
+    }
+
+    /**
+     * A dry city keeps vanilla's ship position, which no mooring chose, and its ship can stand
+     * beside frozen water as well. The icebergs a FEATURES step places beside it must leave its box
+     * free when the city's start lies nine chunks from the step's centre.
+     */
+    public static void anIcebergLeavesTheShipOfADryCity(GameTestHelper helper) {
+        World world =
+                World.flat(
+                        helper,
+                        new FixedBiomeSource(
+                                EndCityAtSeaGameTests.biome(helper, Biomes.FROZEN_OCEAN)),
+                        0,
+                        Blocks.WATER.defaultBlockState());
+        ChunkPos centre = DRY_CHUNK;
+        ChunkPos start =
+                new ChunkPos(centre.x() + ChunkStatus.MAX_STRUCTURE_DISTANCE + 1, centre.z());
+        helper.assertFalse(world.layout(start, 0).wet(), "the city must stand on dry ground");
+        BoundingBox hull =
+                shipInTheChunkEastOf(
+                                helper,
+                                world,
+                                centre,
+                                start,
+                                box -> world.seaLevel() - DRY_SHIP_DROP - box.minY())
+                        .hull();
+        assertRegionIcebergsLeave(helper, world, centre, Map.of(), Map.of(), hull);
+        helper.succeed();
+    }
+
+    /**
+     * The step that makes the structure references of a chunk is not the step that decorates its
+     * neighbour: the chunk is saved and loaded between them. The ship's box a chunk was given at
+     * the first step must still guard the ship after the chunk comes back from storage.
+     */
+    public static void aShipBoxSurvivesSavingTheChunkThatHoldsIt(GameTestHelper helper) {
+        World world = sea(helper);
+        ServerLevel level = helper.getLevel();
+        ChunkPos centre = SAVED_CHUNK;
+        ChunkPos start =
+                new ChunkPos(centre.x() + ChunkStatus.MAX_STRUCTURE_DISTANCE + 1, centre.z());
+        BoundingBox hull = shipInTheChunkEastOf(helper, world, centre, start, box -> 0).hull();
+        ChunkPos east = new ChunkPos(centre.x() + 1, centre.z());
+        ProtoChunk beforeSave = emptyProtoChunk(level, east);
+        createReferences(
+                level, world, beforeSave, Map.of(start, level.getChunk(start.x(), start.z())));
+        helper.assertTrue(
+                beforeSave.getReferencesForStructure(world.city()).contains(start.pack()),
+                "the chunk east of the centre must reference the start nine chunks away");
+        ChunkPos controlEast = new ChunkPos(east.x() + CONTROL_OFFSET / SECTION_BLOCKS, east.z());
+        assertRegionIcebergsLeave(
+                helper,
+                world,
+                centre,
+                Map.of(east, saveAndLoad(level, beforeSave)),
+                Map.of(controlEast, emptyProtoChunk(level, controlEast)),
+                hull);
         helper.succeed();
     }
 

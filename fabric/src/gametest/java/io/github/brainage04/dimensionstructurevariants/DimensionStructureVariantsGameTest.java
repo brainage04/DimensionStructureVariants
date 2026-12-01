@@ -228,4 +228,24 @@ public final class DimensionStructureVariantsGameTest {
     public void aNonShipEndCityPieceKeepsTheIceInItsMarkerCells(GameTestHelper helper) {
         EndShipIceGameTests.aNonShipEndCityPieceKeepsTheIceInItsMarkerCells(helper);
     }
+
+    @GameTest(maxTicks = 400)
+    public void anIcebergLeavesAShipMooredEightChunksFromItsStart(GameTestHelper helper) {
+        EndShipIceGameTests.anIcebergLeavesAShipMooredEightChunksFromItsStart(helper);
+    }
+
+    @GameTest(maxTicks = 400)
+    public void anIcebergLeavesTheShipOfADryCity(GameTestHelper helper) {
+        EndShipIceGameTests.anIcebergLeavesTheShipOfADryCity(helper);
+    }
+
+    @GameTest(maxTicks = 400)
+    public void aShipBoxSurvivesSavingTheChunkThatHoldsIt(GameTestHelper helper) {
+        EndShipIceGameTests.aShipBoxSurvivesSavingTheChunkThatHoldsIt(helper);
+    }
+
+    @GameTest(maxTicks = 400)
+    public void aCityWhoseOnlyMooringLiesInTheEighthChunkRingKeepsItsShip(GameTestHelper helper) {
+        EndCityAtSeaGameTests.aCityWhoseOnlyMooringLiesInTheEighthChunkRingKeepsItsShip(helper);
+    }
 }

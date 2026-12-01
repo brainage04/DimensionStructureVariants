@@ -3,9 +3,12 @@ package io.github.brainage04.dimensionstructurevariants;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.IntFunction;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.RegistryAccess;
+import net.minecraft.core.SectionPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.Identifier;
@@ -19,14 +22,18 @@ import net.minecraft.world.level.biome.FixedBiomeSource;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.dimension.LevelStem;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
 import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
 import net.minecraft.world.level.levelgen.NoiseRouter;
 import net.minecraft.world.level.levelgen.RandomState;
+import net.minecraft.world.level.levelgen.densityfunction.DensityFunction;
 import net.minecraft.world.level.levelgen.densityfunction.DensityFunctions;
 import net.minecraft.world.level.levelgen.densityfunction.SamplerContext;
+import net.minecraft.world.level.levelgen.densityfunction.TilingMode;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructurePiece;
 import net.minecraft.world.level.levelgen.structure.TemplateStructurePiece;
@@ -97,10 +104,52 @@ public final class EndCityAtSeaGameTests {
          * waterDepth} blocks under the topmost block of the default fluid, which fills the rest up
          * to the sea level.
          */
-        // deprecated-api: the settings record has no copy method, so a component is read to pass on
-        @SuppressWarnings("deprecation")
         static World flat(
                 GameTestHelper helper, BiomeSource biomes, int waterDepth, BlockState fluid) {
+            return flat(helper, biomes, fluid, seaLevel -> solidUpTo(seaLevel - 1 - waterDepth));
+        }
+
+        /**
+         * A flat floor {@code shallowWater} blocks under the sea's top, which is {@code deepWater}
+         * blocks under it beyond the plane at {@code edge} on {@code axis}, on the side of the
+         * higher coordinates when {@code higherSide} and on the other side otherwise.
+         */
+        static World flatWithDeepSide(
+                GameTestHelper helper,
+                BiomeSource biomes,
+                int shallowWater,
+                int deepWater,
+                Direction.Axis axis,
+                int edge,
+                boolean higherSide) {
+            return flat(
+                    helper,
+                    biomes,
+                    Blocks.WATER.defaultBlockState(),
+                    seaLevel ->
+                            DensityFunctions.lerp(
+                                    DensityFunctions.gradient(
+                                            axis,
+                                            TilingMode.CLAMP_TO_EDGE,
+                                            edge,
+                                            higherSide ? edge + 1 : edge - 1,
+                                            0.0F,
+                                            1.0F),
+                                    solidUpTo(seaLevel - 1 - shallowWater),
+                                    solidUpTo(seaLevel - 1 - deepWater)));
+        }
+
+        private static DensityFunction solidUpTo(int topSolidY) {
+            return DensityFunctions.yClampedGradient(topSolidY, topSolidY + 1, 1.0F, -1.0F);
+        }
+
+        // deprecated-api: the settings record has no copy method, so a component is read to pass on
+        @SuppressWarnings("deprecation")
+        private static World flat(
+                GameTestHelper helper,
+                BiomeSource biomes,
+                BlockState fluid,
+                IntFunction<DensityFunction> finalDensity) {
             NoiseGeneratorSettings overworld =
                     helper.getLevel()
                             .getServer()
@@ -108,7 +157,6 @@ public final class EndCityAtSeaGameTests {
                             .lookupOrThrow(Registries.NOISE_SETTINGS)
                             .getOrThrow(NoiseGeneratorSettings.OVERWORLD)
                             .value();
-            int topSolidY = overworld.seaLevel() - 1 - waterDepth;
             NoiseRouter router = overworld.noiseRouter();
             NoiseGeneratorSettings flat =
                     new NoiseGeneratorSettings(
@@ -123,8 +171,7 @@ public final class EndCityAtSeaGameTests {
                                     router.depth(),
                                     router.ridges(),
                                     router.chunkSurfaceLevel(),
-                                    DensityFunctions.yClampedGradient(
-                                            topSolidY, topSolidY + 1, 1.0F, -1.0F)),
+                                    finalDensity.apply(overworld.seaLevel())),
                             overworld.materialRule(),
                             overworld.spawnTarget(),
                             overworld.seaLevel(),
@@ -578,5 +625,103 @@ public final class EndCityAtSeaGameTests {
         }
         helper.assertTrue(afloat >= MIN_STARTS, "the seeds held " + afloat + " ships afloat");
         helper.succeed();
+    }
+
+    /**
+     * Blocks of the deep side's edge over which the floor's slope blends, kept clear of the ship.
+     */
+    private static final int FLOOR_BLEND = 6;
+
+    /** Structure seeds searched for a city whose ship can float only in the outermost ring. */
+    private static final int RING_SEEDS = 4096;
+
+    /** The side of a start where only the outermost chunk ring of the placement area is deep. */
+    private record Ring(Direction.Axis axis, boolean higherSide, int edge) {}
+
+    /**
+     * Where to put a deep floor so that a ship of {@code hull}, moved by the mooring search (up to
+     * {@link EndShipMooring#MOORING_REACH} blocks in steps of {@link EndShipMooring#MOORING_STEP}),
+     * floats only if it lies partly in the outermost chunk ring of the placement area of {@code
+     * start}: the floor is deep only beyond a plane that leaves less room than the hull's length
+     * inside the ring one chunk in.
+     */
+    private static Optional<Ring> outerRingFor(BoundingBox hull, ChunkPos start) {
+        int toHullX = hull.getCenter().getX() - start.getMiddleBlockX();
+        int toHullZ = hull.getCenter().getZ() - start.getMiddleBlockZ();
+        boolean alongX = Math.abs(toHullX) >= Math.abs(toHullZ);
+        boolean higher = (alongX ? toHullX : toHullZ) > 0;
+        int low = alongX ? hull.minX() : hull.minZ();
+        int high = alongX ? hull.maxX() : hull.maxZ();
+        int length = high - low + 1;
+        int innerReach = SectionPos.sectionToBlockCoord(ChunkStatus.MAX_STRUCTURE_DISTANCE - 1);
+        int ring = SectionPos.sectionToBlockCoord(1);
+        Direction.Axis axis = alongX ? Direction.Axis.X : Direction.Axis.Z;
+        if (higher) {
+            int innerEdge = (alongX ? start.getMaxBlockX() : start.getMaxBlockZ()) + innerReach;
+            int edge = innerEdge - length + 2;
+            for (int at = edge + 1 + FLOOR_BLEND; at <= innerEdge + ring - length + 1; at++) {
+                if (reachable(at - low)) return Optional.of(new Ring(axis, true, edge));
+            }
+        } else {
+            int innerEdge = (alongX ? start.getMinBlockX() : start.getMinBlockZ()) - innerReach;
+            int edge = innerEdge + length - 2;
+            for (int at = innerEdge - ring + length - 1; at <= edge - 1 - FLOOR_BLEND; at++) {
+                if (reachable(at - high)) return Optional.of(new Ring(axis, false, edge));
+            }
+        }
+        return Optional.empty();
+    }
+
+    private static boolean reachable(int shift) {
+        return shift % EndShipMooring.MOORING_STEP == 0
+                && Math.abs(shift) <= EndShipMooring.MOORING_REACH;
+    }
+
+    /**
+     * The placement area of a ship reaches {@link ChunkStatus#MAX_STRUCTURE_DISTANCE} chunks from
+     * its start's chunk, as far as a chunk places the pieces of a start. A city over a shelf too
+     * shallow for its ship, whose only floor deep enough lies beyond the inner chunks of that area,
+     * keeps its ship: the mooring may use the outermost ring.
+     */
+    public static void aCityWhoseOnlyMooringLiesInTheEighthChunkRingKeepsItsShip(
+            GameTestHelper helper) {
+        BiomeSource ocean = new FixedBiomeSource(biome(helper, Biomes.OCEAN));
+        World shallow = World.flat(helper, ocean, SHALLOW_WATER, Blocks.WATER.defaultBlockState());
+        for (long seed = 0; seed < RING_SEEDS; seed++) {
+            Optional<StructurePiece> ship = shallow.layout(FLAT_CHUNK, seed).ship(shallow);
+            if (ship.isEmpty()) continue;
+            Optional<Ring> ring = outerRingFor(ship.get().getBoundingBox(), FLAT_CHUNK);
+            if (ring.isEmpty()) continue;
+            World deep =
+                    World.flatWithDeepSide(
+                            helper,
+                            ocean,
+                            SHALLOW_WATER,
+                            DEEP_ENOUGH_WATER,
+                            ring.get().axis(),
+                            ring.get().edge(),
+                            ring.get().higherSide());
+            Optional<Structure.GenerationStub> stub =
+                    deep.city().findValidGenerationPoint(deep.context(FLAT_CHUNK, seed));
+            helper.assertTrue(
+                    stub.isPresent(),
+                    "the city with structure seed "
+                            + seed
+                            + " has deep water only in the outermost chunk ring ("
+                            + ring.get()
+                            + ") and must keep its ship");
+            BoundingBox hull =
+                    pieces(stub.get()).stream()
+                            .filter(deep::isShip)
+                            .findFirst()
+                            .orElseThrow()
+                            .getBoundingBox();
+            helper.assertValueEqual(
+                    hull.minY(), flatSeaSurfaceY(deep) - SHIP_DRAFT, "the keel of the moored ship");
+            helper.succeed();
+            return;
+        }
+        throw new AssertionError(
+                "no city of " + RING_SEEDS + " seeds has a ship that can float only in the ring");
     }
 }

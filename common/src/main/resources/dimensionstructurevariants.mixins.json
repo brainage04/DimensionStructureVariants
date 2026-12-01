@@ -10,6 +10,7 @@
     "StructureTemplateMixin",
     "MonsterThroneMixin",
     "StructureMixin",
+    "ChunkGeneratorMixin",
     "IcebergFeatureMixin",
     "BlueIceFeatureMixin",
     "EndCityPieceMixin",
