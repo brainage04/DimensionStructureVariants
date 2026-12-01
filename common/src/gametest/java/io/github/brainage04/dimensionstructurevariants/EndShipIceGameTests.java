@@ -493,14 +493,16 @@ public final class EndShipIceGameTests {
                         world,
                         farStart,
                         box -> 0,
-                        box -> (centre.x() + 1) * SECTION_BLOCKS - box.minX());
+                        box -> (centre.x() + 1) * SECTION_BLOCKS - box.minX(),
+                        box -> centre.getMiddleBlockZ() - box.getCenter().getZ());
         Ship near =
                 registerShip(
                         helper,
                         world,
                         nearStart,
                         box -> 0,
-                        box -> centre.getMinBlockX() - 1 - box.maxX());
+                        box -> centre.getMinBlockX() - 1 - box.maxX(),
+                        box -> centre.getMiddleBlockZ() - box.getCenter().getZ());
         BlockPos origin =
                 new BlockPos(centre.getMiddleBlockX(), world.seaLevel(), centre.getMiddleBlockZ());
         helper.assertTrue(
