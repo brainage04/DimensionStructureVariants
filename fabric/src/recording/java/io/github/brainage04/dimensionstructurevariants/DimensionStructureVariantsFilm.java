@@ -149,7 +149,6 @@ public final class DimensionStructureVariantsFilm {
      */
     private static final int SEA_DEPTH = 16;
 
-    /** Blocks over the sea's surface where the Overworld End city's shot ends. */
     private static final double SEA_CAMERA_CLEARANCE = 0.5D;
 
     /** Chunks of sea around the start box that are flooded before the structure is placed. */
