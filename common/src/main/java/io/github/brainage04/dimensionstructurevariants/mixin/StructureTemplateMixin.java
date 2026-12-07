@@ -58,7 +58,7 @@ abstract class StructureTemplateMixin {
             StructurePlaceSettings settings,
             List<StructureBlockInfo> infos,
             Operation<List<StructureBlockInfo>> original) {
-        StructurePalettes.prepareTemplateSurfaces(position, settings, infos);
+        StructurePalettes.prepareTemplateSurfaces(level, position, settings, infos);
         return swapSpawners(level, original.call(level, position, referencePos, settings, infos));
     }
 
@@ -79,7 +79,7 @@ abstract class StructureTemplateMixin {
             List<StructureBlockInfo> infos,
             StructureTemplate template,
             Operation<List<StructureBlockInfo>> original) {
-        StructurePalettes.prepareTemplateSurfaces(position, settings, infos);
+        StructurePalettes.prepareTemplateSurfaces(level, position, settings, infos);
         return swapSpawners(
                 level, original.call(level, position, referencePos, settings, infos, template));
     }

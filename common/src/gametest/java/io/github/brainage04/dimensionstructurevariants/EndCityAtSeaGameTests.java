@@ -326,6 +326,49 @@ public final class EndCityAtSeaGameTests {
         return stub.getPiecesBuilder().build().pieces();
     }
 
+    private static final ChunkPos REAL_TERRAIN_SHIP_CHUNK = new ChunkPos(-24, -33);
+
+    public static void oceanCitiesOnRealTerrainKeepTheirShipAndAlignment(GameTestHelper helper) {
+        World world = World.of(helper);
+        List<ChunkPos> chunks = probes();
+        chunks.addFirst(REAL_TERRAIN_SHIP_CHUNK);
+        int oceanStarts = 0;
+        int ships = 0;
+        for (ChunkPos chunk : chunks) {
+            if (oceanStarts >= MIN_STARTS && ships > 0) break;
+            Layout layout = world.layout(chunk, SEED);
+            boolean pinnedShip = chunk.equals(REAL_TERRAIN_SHIP_CHUNK);
+            if (pinnedShip) {
+                helper.assertTrue(
+                        layout.wet() && layout.ship(world).isPresent(),
+                        "the fixed real-terrain fixture must remain an ocean city with a ship");
+            }
+            if (!layout.wet()) continue;
+            Optional<Structure.GenerationStub> stub =
+                    world.city().findValidGenerationPoint(world.context(chunk));
+            helper.assertTrue(
+                    !pinnedShip || stub.isPresent(),
+                    "the fixed sloped-ocean fixture must keep its aligned floating ship");
+            if (stub.isEmpty()) continue;
+            assertAligned(helper, world, layout, stub.get(), "real terrain " + chunk);
+            oceanStarts++;
+            if (layout.ship(world).isPresent()) ships++;
+            System.out.println(
+                    "DSV real-terrain regression: seed="
+                            + SEED
+                            + " chunk="
+                            + chunk
+                            + " hasShip="
+                            + layout.ship(world).isPresent());
+        }
+        helper.assertTrue(
+                oceanStarts >= MIN_STARTS && ships > 0,
+                "real Overworld terrain must accept at least "
+                        + MIN_STARTS
+                        + " ocean cities, including an aligned floating ship");
+        helper.succeed();
+    }
+
     public static void oceanCitiesKeepTheirVanillaAlignmentAndFloatTheirShip(
             GameTestHelper helper) {
         World world =

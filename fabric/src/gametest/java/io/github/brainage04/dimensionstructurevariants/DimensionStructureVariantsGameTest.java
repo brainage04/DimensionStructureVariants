@@ -9,6 +9,11 @@ public final class DimensionStructureVariantsGameTest {
         SeaCityAlignmentRegressionGameTests.aFloatingShipKeepsItsGateArmAligned(helper);
     }
 
+    @GameTest(maxTicks = 400)
+    public void oceanCitiesOnRealTerrainKeepTheirShipAndAlignment(GameTestHelper helper) {
+        EndCityAtSeaGameTests.oceanCitiesOnRealTerrainKeepTheirShipAndAlignment(helper);
+    }
+
     @GameTest
     public void allVariantsAreRegisteredForTheirTargetDimensions(GameTestHelper helper) {
         VariantRegistrationGameTests.allVariantsAreRegisteredForTheirTargetDimensions(helper);

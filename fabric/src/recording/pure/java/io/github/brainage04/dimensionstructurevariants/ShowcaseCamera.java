@@ -167,6 +167,7 @@ public final class ShowcaseCamera {
     public static void release() {
         orbit = null;
         poses = null;
+        heldPose = null;
         running = false;
     }
 

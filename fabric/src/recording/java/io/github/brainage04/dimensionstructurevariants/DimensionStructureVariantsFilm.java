@@ -21,7 +21,9 @@ import java.util.Properties;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
+import java.util.stream.Stream;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestDedicatedServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.screenshot.TestScreenshotOptions;
@@ -34,19 +36,27 @@ import net.minecraft.client.Options;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.QuartPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.protocol.game.ClientboundSetChunkCacheCenterPacket;
+import net.minecraft.network.protocol.game.ClientboundSetChunkCacheRadiusPacket;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.commands.FillBiomeCommand;
+import net.minecraft.server.level.ChunkHolder;
+import net.minecraft.server.level.ChunkLevel;
+import net.minecraft.server.level.ChunkMap;
 import net.minecraft.server.level.ChunkTrackingView;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.Ticket;
+import net.minecraft.server.level.TicketType;
 import net.minecraft.server.permissions.PermissionSet;
 import net.minecraft.tags.BiomeTags;
 import net.minecraft.tags.TagKey;
@@ -64,8 +74,10 @@ import net.minecraft.world.entity.monster.piglin.AbstractPiglin;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.TicketStorage;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.BiomeResolver;
 import net.minecraft.world.level.block.Block;
@@ -77,6 +89,7 @@ import net.minecraft.world.level.block.entity.SpawnerBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
+import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.levelgen.LegacyRandomSource;
 import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
 import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
@@ -93,6 +106,10 @@ import net.minecraft.world.level.levelgen.structure.pieces.PiecesContainer;
 import net.minecraft.world.level.levelgen.structure.structures.EndCityPieces;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
 
 /**
  * Films every structure variant the mod adds in each group of biomes that looks different, one
@@ -137,7 +154,6 @@ public final class DimensionStructureVariantsFilm {
 
     private static final int STAGE_PADDING = 2;
     private static final int START_DISTANCE = STAGE_PADDING;
-    private static final int DISTANCE_STEP = 4;
     private static final int MIN_RENDER_DISTANCE = STAGE_PADDING;
     private static final int SIMULATION_DISTANCE = STAGE_PADDING;
 
@@ -156,6 +172,12 @@ public final class DimensionStructureVariantsFilm {
     private static final double SEA_CAMERA_CLEARANCE = 0.5D;
     private static final int FLOOD_PADDING = STAGE_PADDING;
 
+    /**
+     * The ticket radius of the padding chunks: level FULL - 1 is block-ticking, the lowest level at
+     * which a chunk is sent to the client. The chunks one ring further out load as FULL for it.
+     */
+    private static final int PADDING_TICKET_RADIUS = 1;
+
     private static final int LOAD_TIMEOUT_TICKS = 6000;
 
     /** How far the camera stays from every block of the structure (and the End's islands). */
@@ -163,8 +185,8 @@ public final class DimensionStructureVariantsFilm {
 
     private static final double DETAIL_DISTANCE_BLOCKS = 12.0D;
     private static final double DETAIL_EYE_HEIGHT = 1.5D;
-    private static final float DETAIL_YAW_DEGREES = -90.0F;
-    private static final float DETAIL_PITCH_DEGREES = 4.0F;
+    private static final double DETAIL_MIN_DISTANCE_BLOCKS = 2.0D;
+    private static final double DETAIL_DISTANCE_STEP_BLOCKS = 2.0D;
 
     /** Chunks loaded and fed to the GameTest server in one task, so no task blocks for long. */
     private static final int CHUNK_BATCH = 96;
@@ -233,6 +255,16 @@ public final class DimensionStructureVariantsFilm {
 
     public static ChunkTrackingView trackingWindow() {
         return trackingWindow;
+    }
+
+    public interface StageChunkTracking {
+        void dimensionstructurevariants$updateTracking(ServerPlayer player);
+
+        Stream<ChunkHolder> dimensionstructurevariants$fullChunks(ChunkStatus status);
+    }
+
+    public interface StageTickets {
+        void dimensionstructurevariants$forEachTicket(BiConsumer<ChunkPos, Ticket> consumer);
     }
 
     private record StageTrackingView(ChunkRange range, List<ChunkPos> positions)
@@ -463,6 +495,7 @@ public final class DimensionStructureVariantsFilm {
                                                     // reach the player's chat on camera.
                                                     "gamerule send_command_feedback false",
                                                     "gamerule show_advancement_messages false",
+                                                    "gamerule spectators_generate_chunks false",
                                                     "weather clear",
                                                     "gamerule max_block_modifications 2147483647",
                                                     // The client GameTest world starts with
@@ -508,6 +541,10 @@ public final class DimensionStructureVariantsFilm {
                             minecraftServer -> {
                                 ServerPlayer player = player(minecraftServer);
                                 player.setGameMode(GameType.SPECTATOR);
+                                trackingWindow = ChunkTrackingView.EMPTY;
+                                ((StageChunkTracking)
+                                                (Object) player.level().getChunkSource().chunkMap)
+                                        .dimensionstructurevariants$updateTracking(player);
                                 player.addEffect(
                                         new MobEffectInstance(
                                                 MobEffects.NIGHT_VISION,
@@ -764,7 +801,7 @@ public final class DimensionStructureVariantsFilm {
             ShowcaseCamera.Orbit orbit,
             ShowcaseCamera.Pose[] samples,
             int renderDistance,
-            int viewDistance,
+            int cacheRadius,
             BlockPos watch,
             Swap swap) {}
 
@@ -793,6 +830,9 @@ public final class DimensionStructureVariantsFilm {
 
         /** The chunks flooded before the structure was placed, or null. */
         ChunkRange flooded;
+
+        /** The sea level of the flooded chunks. */
+        int seaY;
 
         /** Chunks held loaded until the stage is released. */
         final List<ChunkPos> forced = new ArrayList<>();
@@ -855,7 +895,7 @@ public final class DimensionStructureVariantsFilm {
                                     .orElseThrow();
                 });
         setStageWindow(chunkRange(build.startBox, STAGE_PADDING));
-        loadChunks(server, build, chunks(stageWindow));
+        loadChunks(context, server, build, chunks(stageWindow));
         // The palette follows the biome at the structure start, so the stage's biome goes in before
         // the structure is placed and not only for the camera afterwards.
         server.runOnServer(
@@ -864,18 +904,26 @@ public final class DimensionStructureVariantsFilm {
                             build.level, chunkRange(build.startBox, 1), stage.biome(), stage.id());
                     if (stage.variant().equals("end_city_overworld")) {
                         build.flooded = chunkRange(build.startBox, FLOOD_PADDING);
-                        int sea = groundHeight(build.level, chunkRange(build.startBox, 1));
-                        floodSea(build.level, chunks(build.flooded), null, sea);
-                        System.out.println(
-                                "[DSV] flooded "
-                                        + build.flooded
-                                        + " over ground "
-                                        + sea
-                                        + " around "
-                                        + build.startBox);
+                        build.seaY = groundHeight(build.level, chunkRange(build.startBox, 1));
                     }
-                    place(build, stage, halfFov);
                 });
+        if (build.flooded != null) {
+            List<ChunkPos> sea = chunks(build.flooded);
+            for (int from = 0; from < sea.size(); from += CHUNK_BATCH) {
+                List<ChunkPos> batch = sea.subList(from, Math.min(sea.size(), from + CHUNK_BATCH));
+                server.runOnServer(
+                        minecraftServer -> floodSea(build.level, batch, null, build.seaY));
+                context.waitTick();
+            }
+            System.out.println(
+                    "[DSV] flooded "
+                            + build.flooded
+                            + " over ground "
+                            + build.seaY
+                            + " around "
+                            + build.startBox);
+        }
+        server.runOnServer(minecraftServer -> place(build, stage, halfFov));
 
         Prepared[] plan = new Prepared[1];
         int maxRenderDistance =
@@ -894,15 +942,40 @@ public final class DimensionStructureVariantsFilm {
         for (ChunkPos chunk : chunks(filled)) {
             if (!build.forced.contains(chunk)) held.add(chunk);
         }
-        loadChunks(server, build, held);
+        loadChunks(context, server, build, held);
         server.runOnServer(
-                minecraftServer ->
-                        build.forced.removeIf(
-                                chunk -> {
-                                    if (filled.contains(chunk.x(), chunk.z())) return false;
-                                    build.level.setChunkForced(chunk.x(), chunk.z(), false);
-                                    return true;
-                                }));
+                minecraftServer -> {
+                    build.forced.removeIf(
+                            chunk -> {
+                                if (filled.contains(chunk.x(), chunk.z())) return false;
+                                releaseLease(build.level, chunk);
+                                return true;
+                            });
+                    int tickingHalo =
+                            ChunkLevel.byStatus(ChunkStatus.FULL) - ChunkMap.FORCED_TICKET_LEVEL;
+                    if (tickingHalo > STAGE_PADDING) {
+                        throw new AssertionError(
+                                "The platform's ticking halo exceeds stage padding");
+                    }
+                    ChunkRange occupied = chunkRange(build.occupied, 0);
+                    for (ChunkPos chunk : build.forced) {
+                        if (occupied.contains(chunk.x(), chunk.z())) {
+                            build.level.setChunkForced(chunk.x(), chunk.z(), true);
+                            build.level
+                                    .getChunkSource()
+                                    .removeTicketWithRadius(TicketType.FORCED, chunk, 0);
+                        } else {
+                            // Only a block-ticking chunk is sent to a player (ChunkHolder.java:90-92).
+                            build.level
+                                    .getChunkSource()
+                                    .addTicketWithRadius(
+                                            TicketType.FORCED, chunk, PADDING_TICKET_RADIUS);
+                            build.level
+                                    .getChunkSource()
+                                    .removeTicketWithRadius(TicketType.FORCED, chunk, 0);
+                        }
+                    }
+                });
         prepared = withForced(prepared, build.forced);
         server.runOnServer(
                 minecraftServer -> fillBiome(build.level, filled, stage.biome(), stage.id()));
@@ -918,6 +991,7 @@ public final class DimensionStructureVariantsFilm {
                             }
                             convertGround(build.level, stage, build.groundY, batch);
                         });
+                context.waitTick();
             }
         }
         // The ground is final here, so the water the camera could end in is in place.
@@ -952,7 +1026,7 @@ public final class DimensionStructureVariantsFilm {
                 prepared.orbit(),
                 prepared.samples(),
                 prepared.renderDistance(),
-                prepared.viewDistance(),
+                prepared.cacheRadius(),
                 prepared.watch(),
                 prepared.swap());
     }
@@ -967,7 +1041,7 @@ public final class DimensionStructureVariantsFilm {
                 prepared.orbit(),
                 prepared.samples(),
                 prepared.renderDistance(),
-                prepared.viewDistance(),
+                prepared.cacheRadius(),
                 prepared.watch(),
                 swap);
     }
@@ -1611,8 +1685,11 @@ public final class DimensionStructureVariantsFilm {
         BlockPos watch = BlockPos.containing(orbit.centreX(), watchY, orbit.centreZ());
         ShowcaseCamera.Pose watchPose =
                 new ShowcaseCamera.Pose(watch.getX(), watchY, watch.getZ(), 0, 0);
-        int viewDistance = requiredDistance(padded, new ShowcaseCamera.Pose[] {watchPose});
-        if (renderDistance > maxRenderDistance || viewDistance > maxRenderDistance)
+        int cacheRadius =
+                Math.max(
+                        renderDistance,
+                        requiredDistance(padded, new ShowcaseCamera.Pose[] {watchPose}));
+        if (cacheRadius > maxRenderDistance)
             throw new AssertionError(
                     "The whole structure exceeds the client's supported chunk range "
                             + maxRenderDistance
@@ -1623,7 +1700,7 @@ public final class DimensionStructureVariantsFilm {
                         Locale.ROOT,
                         "[DSV] %s camera: centre=(%.1f, %.1f, %.1f) radius %.1f, height"
                                 + " %.1f -> %.1f, final up angle %.1f, final pitch %.1f, render %d,"
-                                + " view %d",
+                                + " cache %d",
                         stage.id(),
                         orbit.centreX(),
                         orbit.centreY(),
@@ -1634,7 +1711,7 @@ public final class DimensionStructureVariantsFilm {
                         orbit.finalUpAngle(),
                         orbit.finalPitch(),
                         renderDistance,
-                        viewDistance));
+                        cacheRadius));
         return new Prepared(
                 build.occupied,
                 build.groundY,
@@ -1644,17 +1721,22 @@ public final class DimensionStructureVariantsFilm {
                 orbit,
                 samples,
                 renderDistance,
-                viewDistance,
+                cacheRadius,
                 watch,
                 null);
     }
 
     /**
      * Loads the chunks and keeps them loaded until the stage is released, a batch per server task
-     * so no task keeps the server (and the client's connection) waiting for long.
+     * so no task keeps the server (and the client's connection) waiting for long. A tick between
+     * batches lets the server send its keepalive, because a connection silent for 30 seconds times
+     * out on the client (Connection.java:433).
      */
     private static void loadChunks(
-            TestDedicatedServerContext server, Build build, List<ChunkPos> chunks) {
+            ClientGameTestContext context,
+            TestDedicatedServerContext server,
+            Build build,
+            List<ChunkPos> chunks) {
         for (int from = 0; from < chunks.size(); from += CHUNK_BATCH) {
             List<ChunkPos> batch =
                     chunks.subList(from, Math.min(chunks.size(), from + CHUNK_BATCH));
@@ -1662,14 +1744,24 @@ public final class DimensionStructureVariantsFilm {
                     minecraftServer -> {
                         // Forcing a whole batch first lets the workers generate it in parallel.
                         for (ChunkPos chunk : batch) {
-                            build.level.setChunkForced(chunk.x(), chunk.z(), true);
+                            build.level
+                                    .getChunkSource()
+                                    .addTicketWithRadius(TicketType.FORCED, chunk, 0);
                         }
                         for (ChunkPos chunk : batch) {
                             build.level.getChunk(chunk.x(), chunk.z());
                         }
                     });
             build.forced.addAll(batch);
+            context.waitTick();
         }
+    }
+
+    private static void releaseLease(ServerLevel level, ChunkPos chunk) {
+        level.setChunkForced(chunk.x(), chunk.z(), false);
+        level.getChunkSource().removeTicketWithRadius(TicketType.FORCED, chunk, 0);
+        level.getChunkSource()
+                .removeTicketWithRadius(TicketType.FORCED, chunk, PADDING_TICKET_RADIUS);
     }
 
     private static List<ChunkPos> chunks(ChunkRange range) {
@@ -1724,6 +1816,17 @@ public final class DimensionStructureVariantsFilm {
             Prepared prepared) {
         List<BlockPos> spawners =
                 server.computeOnServer(minecraftServer -> spawners(build.level, prepared.padded()));
+        assertPopulationWindow(prepared.padded(), prepared.watch(), stage.id());
+        for (BlockPos spawner : spawners) {
+            assertPopulationWindow(prepared.padded(), spawner.above(), stage.id());
+        }
+        server.runOnServer(
+                minecraftServer -> {
+                    if (minecraftServer.getPlayerList().getViewDistance() != START_DISTANCE) {
+                        throw new AssertionError(
+                                "Population loading distance changed: " + stage.id());
+                    }
+                });
         server.runOnServer(
                 minecraftServer -> {
                     ServerPlayer player = player(minecraftServer);
@@ -1761,6 +1864,7 @@ public final class DimensionStructureVariantsFilm {
                     ServerPlayer player = player(minecraftServer);
                     player.setGameMode(GameType.SPECTATOR);
                     watch(player, build.level, prepared.watch());
+                    build.level.getChunkSource().move(player);
                     setDayTime(minecraftServer, NOON);
                     System.out.println(
                             "[DSV] "
@@ -2208,12 +2312,11 @@ public final class DimensionStructureVariantsFilm {
                 minecraftServer -> {
                     ServerLevel level = minecraftServer.getLevel(stage.dimension().level);
                     for (ChunkPos chunk : prepared.forced()) {
-                        level.setChunkForced(chunk.x(), chunk.z(), false);
+                        releaseLease(level, chunk);
                     }
-                    // The next stage opens small again, or the player's arrival there would
-                    // generate the whole of the last stage's window at once.
-                    minecraftServer.getPlayerList().setViewDistance(START_DISTANCE);
-                    trackingWindow = null;
+                    trackingWindow = ChunkTrackingView.EMPTY;
+                    ((StageChunkTracking) (Object) level.getChunkSource().chunkMap)
+                            .dimensionstructurevariants$updateTracking(player(minecraftServer));
                 });
     }
 
@@ -2221,7 +2324,6 @@ public final class DimensionStructureVariantsFilm {
     // The camera
     // ------------------------------------------------------------------------------------------
 
-    /** Frames the complete occupied box and keeps a fixed target throughout the slow orbit. */
     private static ShowcaseCamera.Orbit planOrbit(
             ServerLevel level, Stage stage, BoundingBox box, int groundY, double halfFov) {
         double centreX = (box.minX() + box.maxX() + 1) / 2.0D;
@@ -2260,6 +2362,9 @@ public final class DimensionStructureVariantsFilm {
 
     private static String submergedEnd(ServerLevel level, ShowcaseCamera.Pose end, String stage) {
         BlockPos eye = BlockPos.containing(end.x(), end.y(), end.z());
+        if (!stageWindow.contains(
+                SectionPos.blockToSectionCoord(eye.getX()),
+                SectionPos.blockToSectionCoord(eye.getZ()))) return null;
         if (level.getFluidState(eye).isEmpty()) return null;
         return String.format(
                 Locale.ROOT,
@@ -2477,7 +2582,6 @@ public final class DimensionStructureVariantsFilm {
             TestDedicatedServerContext server,
             Stage stage,
             Prepared prepared) {
-        trackingWindow = new StageTrackingView(stageWindow, List.copyOf(chunks(stageWindow)));
         ShowcaseCamera.Orbit orbit = prepared.orbit();
         context.runOnClient(
                 client -> {
@@ -2489,34 +2593,66 @@ public final class DimensionStructureVariantsFilm {
                     StageCaptionPanel.clear();
                     ShowcaseCamera.hold(orbit, 0);
                 });
-        server.runOnServer(
-                minecraftServer ->
-                        minecraftServer.getPlayerList().setSimulationDistance(SIMULATION_DISTANCE));
         context.waitForScreen(null);
-        // The server's view distance grows in steps, each complete on the client before the
-        // next. The client asks for that distance but renders only renderDistance around the
-        // camera, so it keeps chunks the server sent beyond what the camera sees.
-        int distance = Math.min(START_DISTANCE, prepared.viewDistance());
-        while (true) {
-            int step = distance;
-            context.runOnClient(
-                    client -> {
-                        client.options.renderDistance().set(step);
-                        client.options.broadcastOptions();
-                        client.options
-                                .renderDistance()
-                                .set(Math.min(step, prepared.renderDistance()));
-                    });
-            server.runOnServer(
-                    minecraftServer -> minecraftServer.getPlayerList().setViewDistance(step));
-            waitForWindow(context, stage, prepared.watch(), step);
-            if (distance >= prepared.viewDistance()) break;
-            distance = Math.min(distance + DISTANCE_STEP, prepared.viewDistance());
-        }
+        context.runOnClient(
+                client -> {
+                    client.options.renderDistance().set(prepared.cacheRadius());
+                    client.options.broadcastOptions();
+                });
+        server.runOnServer(
+                minecraftServer -> {
+                    minecraftServer.getPlayerList().setSimulationDistance(SIMULATION_DISTANCE);
+                    ServerPlayer player = player(minecraftServer);
+                    player.connection.send(
+                            new ClientboundSetChunkCacheCenterPacket(
+                                    player.chunkPosition().x(), player.chunkPosition().z()));
+                    player.connection.send(
+                            new ClientboundSetChunkCacheRadiusPacket(prepared.cacheRadius()));
+                });
+        context.waitFor(
+                client ->
+                        client.level != null
+                                && client.level.dimension().equals(stage.dimension().level)
+                                && client.options.getEffectiveRenderDistance()
+                                        == prepared.cacheRadius(),
+                LOAD_TIMEOUT_TICKS);
+        context.runOnClient(
+                client -> {
+                    // ClientPacketListener.java:2431-2435 updates the cap and cache in one client
+                    // task.
+                    if (client.options.getEffectiveRenderDistance() != prepared.cacheRadius()) {
+                        throw new AssertionError(
+                                "The final chunk cache radius is not ready: " + stage.id());
+                    }
+                    client.options.renderDistance().set(prepared.renderDistance());
+                    if (client.options.getEffectiveRenderDistance() < prepared.renderDistance()) {
+                        throw new AssertionError(
+                                "The orbit render distance is capped: " + stage.id());
+                    }
+                });
+        waitForBoundedLoading(context, server, stage, prepared);
+        server.runOnServer(
+                minecraftServer -> {
+                    trackingWindow =
+                            new StageTrackingView(stageWindow, List.copyOf(chunks(stageWindow)));
+                    ServerPlayer player = player(minecraftServer);
+                    ((StageChunkTracking) (Object) player.level().getChunkSource().chunkMap)
+                            .dimensionstructurevariants$updateTracking(player);
+                });
         waitForRegionLoaded(context, stage, prepared);
+        System.out.println(
+                "[DSV] "
+                        + stage.id()
+                        + " cache ready at "
+                        + prepared.cacheRadius()
+                        + ", effective render "
+                        + prepared.renderDistance()
+                        + ", bounded lease sources "
+                        + prepared.forced().size());
 
         // Rehearsal: the same shot, off camera, until a whole pass builds nothing new.
         BitSet baseline = settle(context, stage, prepared);
+        context.runOnClient(client -> assertRenderRadius(client, stage, prepared));
         double framesPerSecond = 0.0D;
         for (int pass = 1; pass <= MAX_REHEARSALS; pass++) {
             long beganFrames = context.computeOnClient(client -> ShowcaseCamera.frames());
@@ -2525,10 +2661,13 @@ public final class DimensionStructureVariantsFilm {
             // client builds what that frame sees.
             for (int frame = 0; frame <= CameraPlan.SHOT_FRAMES; frame++) {
                 int shown = frame;
-                context.runOnClient(client -> ShowcaseCamera.hold(orbit, shown));
+                context.runOnClient(
+                        client -> {
+                            assertRenderRadius(client, stage, prepared);
+                            ShowcaseCamera.hold(orbit, shown);
+                        });
                 context.waitTick();
             }
-            // The camera advances by rendered frame rather than by game tick.
             double seconds = (System.nanoTime() - began) / 1.0E9D;
             long rendered =
                     context.computeOnClient(client -> ShowcaseCamera.frames()) - beganFrames;
@@ -2829,7 +2968,7 @@ public final class DimensionStructureVariantsFilm {
         Path output = Path.of("build", "dsv-gallery");
         Swap swap = prepared.swap();
         if (!swap.windows().isEmpty() && structureOf(stage).equals("fortress")) {
-            ShowcaseCamera.Pose pose = detailPose(swap.windows());
+            ShowcaseCamera.Pose pose = detailPose(server, stage, swap.windows());
             WindowOptionsGallery.capture(
                     context,
                     server,
@@ -2840,36 +2979,95 @@ public final class DimensionStructureVariantsFilm {
                     output.resolve("window-options"));
         }
         if (!swap.endRods().isEmpty())
-            captureDetail(context, stage, prepared, swap.endRods(), "end-rods", output);
+            captureDetail(context, server, stage, prepared, swap.endRods(), "end-rods", output);
         if (stage.dimension() == Dimension.OVERWORLD && !swap.ladders().isEmpty())
-            captureDetail(context, stage, prepared, swap.ladders(), "ocean-ladders", output);
+            captureDetail(
+                    context, server, stage, prepared, swap.ladders(), "ocean-ladders", output);
         if (stage.variant().equals("end_city_overworld"))
             captureRejectedShallows(context, server, stage, prepared, output);
     }
 
-    private static ShowcaseCamera.Pose detailPose(List<BlockPos> positions) {
-        BlockPos target =
-                positions.stream()
-                        .min(
-                                Comparator.<BlockPos>comparingInt(BlockPos::getX)
-                                        .thenComparingInt(BlockPos::getZ))
-                        .orElseThrow();
-        return new ShowcaseCamera.Pose(
-                target.getX() - DETAIL_DISTANCE_BLOCKS,
-                target.getY() + DETAIL_EYE_HEIGHT,
-                target.getZ() + 0.5D,
-                DETAIL_YAW_DEGREES,
-                DETAIL_PITCH_DEGREES);
+    private static ShowcaseCamera.Pose detailPose(
+            TestDedicatedServerContext server, Stage stage, List<BlockPos> positions) {
+        ShowcaseCamera.Pose[] result = new ShowcaseCamera.Pose[1];
+        server.runOnServer(
+                minecraftServer ->
+                        result[0] =
+                                findDetailPose(
+                                        minecraftServer.getLevel(stage.dimension().level),
+                                        stage.id(),
+                                        positions));
+        return result[0];
+    }
+
+    private static ShowcaseCamera.Pose findDetailPose(
+            ServerLevel level, String stage, List<BlockPos> positions) {
+        for (double distance = DETAIL_DISTANCE_BLOCKS;
+                distance >= DETAIL_MIN_DISTANCE_BLOCKS;
+                distance -= DETAIL_DISTANCE_STEP_BLOCKS) {
+            for (BlockPos target : positions) {
+                Vec3 aim =
+                        level.getBlockState(target)
+                                .getShape(level, target)
+                                .bounds()
+                                .getCenter()
+                                .add(target.getX(), target.getY(), target.getZ());
+                for (Direction side : Direction.Plane.HORIZONTAL) {
+                    Vec3 eye =
+                            new Vec3(
+                                    aim.x + side.getStepX() * distance,
+                                    target.getY() + DETAIL_EYE_HEIGHT,
+                                    aim.z + side.getStepZ() * distance);
+                    BlockPos eyeBlock = BlockPos.containing(eye);
+                    if (!stageWindow.contains(
+                            SectionPos.blockToSectionCoord(eyeBlock.getX()),
+                            SectionPos.blockToSectionCoord(eyeBlock.getZ()))) continue;
+                    if (!level.getBlockState(eyeBlock).getCollisionShape(level, eyeBlock).isEmpty())
+                        continue;
+                    BlockHitResult hit =
+                            level.clip(
+                                    new ClipContext(
+                                            eye,
+                                            aim,
+                                            ClipContext.Block.COLLIDER,
+                                            ClipContext.Fluid.NONE,
+                                            CollisionContext.empty()));
+                    if (hit.getType() != HitResult.Type.MISS && !hit.getBlockPos().equals(target))
+                        continue;
+                    double dx = aim.x - eye.x;
+                    double dz = aim.z - eye.z;
+                    DimensionStructureVariants.LOGGER.info(
+                            "[DSV] detail-view {} target={} distance={} eye={}",
+                            stage,
+                            target,
+                            distance,
+                            eye);
+                    return new ShowcaseCamera.Pose(
+                            eye.x,
+                            eye.y,
+                            eye.z,
+                            (float) Math.toDegrees(Math.atan2(-dx, dz)),
+                            (float) Math.toDegrees(Math.atan2(eye.y - aim.y, Math.hypot(dx, dz))));
+                }
+            }
+        }
+        throw new IllegalStateException(
+                "No unobstructed detail view for "
+                        + stage
+                        + " among "
+                        + positions.size()
+                        + " fixtures");
     }
 
     private static void captureDetail(
             ClientGameTestContext context,
+            TestDedicatedServerContext server,
             Stage stage,
             Prepared prepared,
             List<BlockPos> positions,
             String name,
             Path output) {
-        ShowcaseCamera.Pose pose = detailPose(positions);
+        ShowcaseCamera.Pose pose = detailPose(server, stage, positions);
         context.runOnClient(client -> ShowcaseCamera.hold(pose));
         settle(context, stage, prepared);
         context.takeScreenshot(
@@ -3382,48 +3580,144 @@ public final class DimensionStructureVariantsFilm {
                 LOAD_TIMEOUT_TICKS);
     }
 
-    /**
-     * The first chunk around the player out to {@code radius} the client lacks: the server sends
-     * them in a circle, so a chunk counts when its distance is two chunks inside the radius.
-     */
-    private static String missingInWindow(Minecraft client, BlockPos centre, int radius) {
-        int centreX = SectionPos.blockToSectionCoord(centre.getX());
-        int centreZ = SectionPos.blockToSectionCoord(centre.getZ());
-        ChunkRange window = stageWindow;
-        if (window == null) throw new IllegalStateException("No recording stage chunk window");
-        for (int x = window.minX(); x <= window.maxX(); x++) {
-            for (int z = window.minZ(); z <= window.maxZ(); z++) {
-                if (Math.hypot(x - centreX, z - centreZ) > Math.max(1, radius - 2)) continue;
-                if (!chunkLoaded(client, x, z)) return x + ", " + z;
+    private static void assertPopulationWindow(ChunkRange range, BlockPos position, String stage) {
+        int x = SectionPos.blockToSectionCoord(position.getX());
+        int z = SectionPos.blockToSectionCoord(position.getZ());
+        if (!range.contains(x - START_DISTANCE, z - START_DISTANCE)
+                || !range.contains(x + START_DISTANCE, z + START_DISTANCE)) {
+            throw new AssertionError(
+                    "Population's player-loading window leaves the stage at "
+                            + position
+                            + ": "
+                            + stage);
+        }
+    }
+
+    private static void assertRenderRadius(Minecraft client, Stage stage, Prepared prepared) {
+        if (client.options.getEffectiveRenderDistance() < prepared.renderDistance()
+                || client.levelRenderer.viewArea() == null
+                || client.levelRenderer.viewArea().getViewDistance() < prepared.renderDistance()) {
+            throw new AssertionError(
+                    "The effective renderer cannot cover the orbit: " + stage.id());
+        }
+        int radius = client.levelRenderer.viewArea().getViewDistance();
+        int centreX = client.levelRenderer.viewArea().getCameraSectionPos().x();
+        int centreZ = client.levelRenderer.viewArea().getCameraSectionPos().z();
+        ChunkRange range = prepared.padded();
+        if (range.minX() < centreX - radius
+                || range.maxX() > centreX + radius
+                || range.minZ() < centreZ - radius
+                || range.maxZ() > centreZ + radius) {
+            throw new AssertionError("The actual renderer grid clips the stage: " + stage.id());
+        }
+    }
+
+    private static void waitForBoundedLoading(
+            ClientGameTestContext context,
+            TestDedicatedServerContext server,
+            Stage stage,
+            Prepared prepared) {
+        String failure = null;
+        for (int tick = 0; tick < LOAD_TIMEOUT_TICKS; tick++) {
+            failure =
+                    server.computeOnServer(
+                            minecraftServer ->
+                                    loadingPolicyFailure(minecraftServer, stage, prepared));
+            if (failure == null) return;
+            context.waitTick();
+        }
+        throw new AssertionError("Unbounded stage loading at " + stage.id() + ": " + failure);
+    }
+
+    private static String loadingPolicyFailure(
+            MinecraftServer server, Stage stage, Prepared prepared) {
+        if (!player(server).isSpectator()) return "the observer is not a spectator";
+        if (server.getPlayerList().getViewDistance() != START_DISTANCE) {
+            return "the server loading distance is not " + START_DISTANCE;
+        }
+        ChunkRange range = prepared.padded();
+        ChunkRange loaded = chunkRange(prepared.occupied(), STAGE_PADDING + PADDING_TICKET_RADIUS);
+        ChunkRange occupied = chunkRange(prepared.occupied(), 0);
+        for (ServerLevel level : server.getAllLevels()) {
+            if (level.getGameRules().get(GameRules.SPECTATORS_GENERATE_CHUNKS)) {
+                return "spectators generate chunks in " + level.dimension().identifier();
+            }
+            boolean current = level.dimension().equals(stage.dimension().level);
+            int expected = current ? range.width() * range.depth() : 0;
+            if (level.getChunkSource().getForceLoadedChunks().size() != expected) {
+                return "unexpected lease count in " + level.dimension().identifier();
+            }
+            String[] violation = new String[1];
+            TicketStorage tickets = level.getDataStorage().computeIfAbsent(TicketStorage.TYPE);
+            ((StageTickets) (Object) tickets)
+                    .dimensionstructurevariants$forEachTicket(
+                            (position, ticket) -> {
+                                if (violation[0] != null) return;
+                                TicketType type = ticket.getType();
+                                if (type == TicketType.PLAYER_LOADING
+                                        || type == TicketType.PLAYER_SIMULATION) {
+                                    violation[0] =
+                                            "observer ticket "
+                                                    + ticket
+                                                    + " at "
+                                                    + position
+                                                    + " in "
+                                                    + level.dimension().identifier();
+                                } else if (type == TicketType.FORCED
+                                        && (!current
+                                                || !range.contains(position.x(), position.z()))) {
+                                    violation[0] =
+                                            "lease outside the stage at "
+                                                    + position
+                                                    + " in "
+                                                    + level.dimension().identifier();
+                                } else if (type == TicketType.FORCED) {
+                                    int expectedLevel =
+                                            occupied.contains(position.x(), position.z())
+                                                    ? ChunkMap.FORCED_TICKET_LEVEL
+                                                    : ChunkLevel.byStatus(ChunkStatus.FULL)
+                                                            - PADDING_TICKET_RADIUS;
+                                    if (ticket.getTicketLevel() != expectedLevel) {
+                                        violation[0] =
+                                                "incorrect lease level "
+                                                        + ticket
+                                                        + " at "
+                                                        + position;
+                                    }
+                                }
+                            });
+            if (violation[0] != null) return violation[0];
+            if (current) {
+                for (ChunkPos position : prepared.forced()) {
+                    if (!range.contains(position.x(), position.z())
+                            || !level.getChunkSource()
+                                    .getForceLoadedChunks()
+                                    .contains(position.pack())) {
+                        return "missing stage lease at " + position;
+                    }
+                }
+            }
+            try (Stream<ChunkHolder> full =
+                    ((StageChunkTracking) (Object) level.getChunkSource().chunkMap)
+                            .dimensionstructurevariants$fullChunks(ChunkStatus.FULL)) {
+                ChunkHolder outside =
+                        full.filter(
+                                        holder ->
+                                                !current
+                                                        || !loaded.contains(
+                                                                holder.getPos().x(),
+                                                                holder.getPos().z()))
+                                .findFirst()
+                                .orElse(null);
+                if (outside != null) {
+                    return "FULL loading outside the stage at "
+                            + outside.getPos()
+                            + " in "
+                            + level.dimension().identifier();
+                }
             }
         }
         return null;
-    }
-
-    /** Waits for the window and fails with what is missing instead of a bare timeout. */
-    private static void waitForWindow(
-            ClientGameTestContext context, Stage stage, BlockPos centre, int radius) {
-        String missing = null;
-        for (int tick = 0; tick < LOAD_TIMEOUT_TICKS; tick++) {
-            missing =
-                    context.computeOnClient(
-                            client ->
-                                    client.level == null
-                                                    || !client.level
-                                                            .dimension()
-                                                            .equals(stage.dimension().level)
-                                            ? "not in " + stage.dimension()
-                                            : missingInWindow(client, centre, radius));
-            if (missing == null) return;
-            context.waitTick();
-        }
-        throw new AssertionError(
-                "The client never received the chunks within "
-                        + radius
-                        + " of the player at "
-                        + stage.id()
-                        + "; first missing chunk "
-                        + missing);
     }
 
     /** Whether the client holds the chunk's data. */

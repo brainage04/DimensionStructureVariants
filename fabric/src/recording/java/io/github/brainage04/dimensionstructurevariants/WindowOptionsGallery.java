@@ -76,6 +76,25 @@ public enum WindowOptionsGallery {
                     candidate[index] = block.withPropertiesOf(original[index]);
                 }
                 replace(context, server, dimension, positions, candidate);
+                for (int start = 0; start < positions.size(); start += BLOCK_BATCH_SIZE) {
+                    final int first = start;
+                    final int end = Math.min(start + BLOCK_BATCH_SIZE, positions.size());
+                    server.runOnServer(
+                            minecraftServer -> {
+                                final ServerLevel level =
+                                        Objects.requireNonNull(
+                                                minecraftServer.getLevel(dimension),
+                                                "Missing window gallery dimension " + dimension);
+                                for (int index = first; index < end; index++) {
+                                    final BlockPos position = positions.get(index);
+                                    candidate[index] =
+                                            Block.updateFromNeighbourShapes(
+                                                    level.getBlockState(position), level, position);
+                                }
+                            });
+                    context.waitTick();
+                }
+                replace(context, server, dimension, positions, candidate);
                 settle(context, server, dimension, positions, candidate, palette + "/" + material);
                 context.takeScreenshot(
                         TestScreenshotOptions.of("fortress-window_" + material)

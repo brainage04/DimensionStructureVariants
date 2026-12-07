@@ -11,6 +11,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.SectionPos;
+import net.minecraft.core.Vec3i;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -618,6 +619,7 @@ public final class PaletteGameTests {
     }
 
     public static void rareBlocksKeepTheirShare(GameTestHelper helper) {
+        wallCornicesNeedOpenNeighbors(helper);
         StructurePalettes.Palette snowy =
                 palette(helper, "fortress_overworld", Biomes.SNOWY_PLAINS);
         StructurePalettes.Palette ocean = palette(helper, "fortress_overworld", Biomes.OCEAN);
@@ -666,6 +668,102 @@ public final class PaletteGameTests {
         fortressSurfacesFollowSourceGeometry(helper);
         bastionSurfacesRespectRoofTemplates(helper);
         helper.succeed();
+    }
+
+    private static void wallCornicesNeedOpenNeighbors(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos source = helper.absolutePos(new BlockPos(160, 2, 1));
+        ChunkPos first = ChunkPos.containing(source.offset(16, 0, 0));
+        BlockPos destination =
+                new BlockPos(first.getMinBlockX() + 15, source.getY(), first.getMinBlockZ() + 1);
+        Vec3i size = new Vec3i(6, 4, 4);
+        BlockState topStair =
+                Blocks.PURPUR_STAIRS
+                        .defaultBlockState()
+                        .setValue(BlockStateProperties.HALF, Half.TOP)
+                        .setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.EAST);
+        helper.assertTrue(
+                topStair.isFaceSturdy(level, source, Direction.UP),
+                "A top-half stair has a full supporting top face");
+        for (BlockState cornice : List.of(Blocks.PURPUR_BLOCK.defaultBlockState(), topStair)) {
+            for (BlockPos pos : BlockPos.betweenClosed(source, source.offset(5, 3, 3))) {
+                level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
+            }
+            for (int z = 0; z < size.getZ(); z++) {
+                level.setBlock(source.offset(0, 0, z), cornice, 2);
+                for (int y = 0; y < size.getY(); y++) {
+                    level.setBlock(
+                            source.offset(1, y, z), Blocks.PURPUR_BLOCK.defaultBlockState(), 2);
+                }
+            }
+            for (BlockPos pos :
+                    BlockPos.betweenClosed(source.offset(4, 0, 0), source.offset(5, 0, 1))) {
+                level.setBlock(pos, topStair, 2);
+            }
+            StructureTemplate template = new StructureTemplate();
+            template.fillFromWorld(level, source, size, false, List.of());
+            BoundingBox area = BoundingBox.fromCorners(destination, destination.offset(5, 3, 3));
+            for (ChunkPos chunk : chunks(area)) level.getChunk(chunk.x(), chunk.z());
+            List<BlockState> forward = null;
+            for (boolean reverse : List.of(false, true)) {
+                for (BlockPos pos :
+                        BlockPos.betweenClosed(destination, destination.offset(5, 3, 3))) {
+                    level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
+                }
+                List<ChunkPos> order = new ArrayList<>(chunks(area));
+                if (reverse) java.util.Collections.reverse(order);
+                for (ChunkPos chunk : order) {
+                    StructurePalettes.Palette palette =
+                            palette(helper, "end_city_overworld", Biomes.OCEAN);
+                    StructurePalettes.Palette previous = StructurePalettes.push(palette);
+                    StructurePalettes.SurfaceWrites previousSurfaces =
+                            StructurePalettes.pushSurfaceWrites(palette);
+                    try {
+                        BoundingBox bounds =
+                                new BoundingBox(
+                                        chunk.getMinBlockX(),
+                                        area.minY(),
+                                        chunk.getMinBlockZ(),
+                                        chunk.getMaxBlockX(),
+                                        area.maxY(),
+                                        chunk.getMaxBlockZ());
+                        helper.assertTrue(
+                                template.placeInWorld(
+                                        level,
+                                        destination,
+                                        destination,
+                                        new StructurePlaceSettings().setBoundingBox(bounds),
+                                        RandomSource.create(0),
+                                        2),
+                                "The wall-cornice template must place");
+                        palette.finishSurfaces(level);
+                    } finally {
+                        StructurePalettes.restoreSurfaceWrites(previousSurfaces);
+                        StructurePalettes.restore(previous);
+                    }
+                }
+                BlockState ledge = level.getBlockState(destination.offset(0, 0, 1));
+                helper.assertTrue(
+                        !ledge.is(Blocks.DARK_PRISMARINE)
+                                && !ledge.is(Blocks.DARK_PRISMARINE_STAIRS),
+                        "A one-block-wide cornice must not borrow buried wall blocks as walkable floor area");
+                BlockState terrace = level.getBlockState(destination.offset(4, 0, 0));
+                helper.assertTrue(
+                        terrace.is(Blocks.DARK_PRISMARINE_STAIRS)
+                                && terrace.getValue(BlockStateProperties.HALF) == Half.TOP,
+                        "An open two-by-two top-stair terrace must remain an eligible floor");
+                List<BlockState> result = new ArrayList<>();
+                for (BlockPos pos :
+                        BlockPos.betweenClosed(destination, destination.offset(5, 3, 3))) {
+                    result.add(level.getBlockState(pos));
+                }
+                if (forward == null) forward = result;
+                else
+                    helper.assertTrue(
+                            forward.equals(result),
+                            "Cornices and terraces must not depend on chunk order");
+            }
+        }
     }
 
     private static void oceanFloorsFollowGeometry(GameTestHelper helper) {

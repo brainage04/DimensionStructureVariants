@@ -10,6 +10,7 @@ import io.github.brainage04.dimensionstructurevariants.LootAndMobGameTests;
 import io.github.brainage04.dimensionstructurevariants.NaturalGenerationGameTests;
 import io.github.brainage04.dimensionstructurevariants.NetherVillageGameTests;
 import io.github.brainage04.dimensionstructurevariants.PaletteGameTests;
+import io.github.brainage04.dimensionstructurevariants.SeaCityAlignmentRegressionGameTests;
 import io.github.brainage04.dimensionstructurevariants.SolidGroundGameTests;
 import io.github.brainage04.dimensionstructurevariants.VariantRegistrationGameTests;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -166,6 +167,15 @@ public final class DimensionStructureVariantsNeoForgeGameTestRegistration {
                 BuiltInRegistries.TEST_FUNCTION.key(),
                 DimensionStructureVariants.of("template_iron_golems_stay_as_the_template_has_them"),
                 () -> LootAndMobGameTests::templateIronGolemsStayAsTheTemplateHasThem);
+        event.register(
+                BuiltInRegistries.TEST_FUNCTION.key(),
+                DimensionStructureVariants.of("a_floating_ship_keeps_its_gate_arm_aligned"),
+                () -> SeaCityAlignmentRegressionGameTests::aFloatingShipKeepsItsGateArmAligned);
+        event.register(
+                BuiltInRegistries.TEST_FUNCTION.key(),
+                DimensionStructureVariants.of(
+                        "ocean_cities_on_real_terrain_keep_their_ship_and_alignment"),
+                () -> EndCityAtSeaGameTests::oceanCitiesOnRealTerrainKeepTheirShipAndAlignment);
         event.register(
                 BuiltInRegistries.TEST_FUNCTION.key(),
                 DimensionStructureVariants.of(

@@ -8,7 +8,8 @@
     "FramerateLimiterMixin",
     "ChunkMapMixin",
     "ConnectionMixin",
-    "ServerCommonPacketListenerImplMixin"
+    "ServerCommonPacketListenerImplMixin",
+    "TicketStorageMixin"
   ],
   "injectors": {
     "defaultRequire": 1

@@ -3,6 +3,8 @@ package io.github.brainage04.dimensionstructurevariants;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongIterator;
 import it.unimi.dsi.fastutil.longs.LongLinkedOpenHashSet;
 import it.unimi.dsi.fastutil.longs.LongSet;
@@ -29,6 +31,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.TagKey;
+import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Block;
@@ -42,7 +45,9 @@ import net.minecraft.world.level.block.state.properties.Property;
 import net.minecraft.world.level.block.state.properties.WallSide;
 import net.minecraft.world.level.levelgen.feature.Feature;
 import net.minecraft.world.level.levelgen.structure.Structure;
+import net.minecraft.world.level.levelgen.structure.templatesystem.BlockIgnoreProcessor;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessor;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import net.minecraft.world.level.storage.loot.LootTable;
 import org.jspecify.annotations.Nullable;
@@ -194,6 +199,7 @@ public final class StructurePalettes {
         BlockState result = palette.remap(state, pos);
         SurfaceWrites writes = SURFACE_WRITES.get();
         if (writes != null) {
+            writes.geometry().put(pos.asLong(), result);
             if (!Boolean.TRUE.equals(ROOF_TEMPLATE.get())
                     && palette.walkSurfaces.containsKey(result)) {
                 writes.placed().add(pos.asLong());
@@ -212,7 +218,10 @@ public final class StructurePalettes {
             SURFACE_WRITES.remove();
         } else {
             SURFACE_WRITES.set(
-                    new SurfaceWrites(new LongLinkedOpenHashSet(), new LongLinkedOpenHashSet()));
+                    new SurfaceWrites(
+                            new LongLinkedOpenHashSet(),
+                            new LongLinkedOpenHashSet(),
+                            new Long2ObjectOpenHashMap<>()));
         }
         return previous;
     }
@@ -225,7 +234,8 @@ public final class StructurePalettes {
         }
     }
 
-    public record SurfaceWrites(LongSet placed, LongSet supports) {}
+    public record SurfaceWrites(
+            LongSet placed, LongSet supports, Long2ObjectMap<BlockState> geometry) {}
 
     public static boolean collectingSurfaces() {
         return SURFACE_WRITES.get() != null;
@@ -245,26 +255,45 @@ public final class StructurePalettes {
     public static void recordSurfaceSupport(BlockState state, BlockPos pos) {
         SurfaceWrites writes = SURFACE_WRITES.get();
         Palette palette = ACTIVE.get();
-        if (writes == null || palette == null || Boolean.TRUE.equals(ROOF_TEMPLATE.get())) return;
+        if (writes == null || palette == null) return;
         BlockState mapped = palette.remap(state, pos);
-        if (palette.walkSurfaces.containsKey(mapped)) writes.supports().add(pos.asLong());
-        else writes.supports().remove(pos.asLong());
+        writes.geometry().put(pos.asLong(), mapped);
+        if (!Boolean.TRUE.equals(ROOF_TEMPLATE.get()) && palette.walkSurfaces.containsKey(mapped)) {
+            writes.supports().add(pos.asLong());
+        } else {
+            writes.supports().remove(pos.asLong());
+        }
     }
 
     public static void prepareTemplateSurfaces(
+            ServerLevelAccessor level,
             BlockPos origin,
             StructurePlaceSettings settings,
             List<StructureTemplate.StructureBlockInfo> infos) {
         SurfaceWrites writes = SURFACE_WRITES.get();
         Palette palette = ACTIVE.get();
-        if (writes == null || palette == null || Boolean.TRUE.equals(ROOF_TEMPLATE.get())) return;
+        if (writes == null || palette == null) return;
+        boolean roof = Boolean.TRUE.equals(ROOF_TEMPLATE.get());
         for (StructureTemplate.StructureBlockInfo info : infos) {
-            if (palette.choiceFor(info.state()) == null) continue;
+            boolean ignored = false;
+            for (StructureProcessor processor : settings.getProcessors()) {
+                if (processor instanceof BlockIgnoreProcessor ignore
+                        && ignore.processBlock(level, origin, origin, info.pos(), info, settings)
+                                == null) {
+                    ignored = true;
+                    break;
+                }
+            }
+            if (ignored) continue;
             BlockPos pos =
                     StructureTemplate.calculateRelativePosition(settings, info.pos())
                             .offset(origin);
-            if (palette.walkSurfaces.containsKey(palette.remap(info.state(), pos))) {
+            BlockState mapped = palette.remap(info.state(), pos);
+            writes.geometry().put(pos.asLong(), mapped);
+            if (!roof && palette.walkSurfaces.containsKey(mapped)) {
                 writes.supports().add(pos.asLong());
+            } else {
+                writes.supports().remove(pos.asLong());
             }
         }
     }
@@ -316,6 +345,7 @@ public final class StructurePalettes {
             if (writes == null)
                 throw new IllegalStateException("Missing structure surface placement context");
             BlockPos.MutableBlockPos neighbor = new BlockPos.MutableBlockPos();
+            BlockPos.MutableBlockPos clearance = new BlockPos.MutableBlockPos();
             BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
             SURFACE_WRITES.remove();
             try {
@@ -323,12 +353,15 @@ public final class StructurePalettes {
                     pos.set(iterator.nextLong());
                     BlockState state = level.getBlockState(pos);
                     BlockState floor = walkSurfaces.get(state);
-                    if (floor == null || state == floor || !hasHeadroom(level, pos, neighbor))
-                        continue;
+                    if (floor == null
+                            || state == floor
+                            || !hasHeadroom(level, writes, pos, neighbor)) continue;
                     if (hasFloorArea(
-                            writes.supports(),
+                            level,
+                            writes,
                             pos,
                             neighbor,
+                            clearance,
                             state.getBlock() instanceof StairBlock)) {
                         level.setBlock(pos, floor, Block.UPDATE_CLIENTS);
                     }
@@ -339,12 +372,18 @@ public final class StructurePalettes {
         }
 
         private static boolean hasFloorArea(
-                LongSet writes, BlockPos pos, BlockPos.MutableBlockPos neighbor, boolean steps) {
+                WorldGenLevel level,
+                SurfaceWrites writes,
+                BlockPos pos,
+                BlockPos.MutableBlockPos neighbor,
+                BlockPos.MutableBlockPos clearance,
+                boolean steps) {
             for (int x = -1; x <= 1; x += 2) {
                 for (int z = -1; z <= 1; z += 2) {
-                    if (supportsFloor(writes, pos, neighbor, x, 0, steps)
-                            && supportsFloor(writes, pos, neighbor, 0, z, steps)
-                            && supportsFloor(writes, pos, neighbor, x, z, steps)) {
+                    if (supportsFloor(level, writes, pos, neighbor, clearance, x, 0, steps)
+                            && supportsFloor(level, writes, pos, neighbor, clearance, 0, z, steps)
+                            && supportsFloor(
+                                    level, writes, pos, neighbor, clearance, x, z, steps)) {
                         return true;
                     }
                 }
@@ -353,25 +392,41 @@ public final class StructurePalettes {
         }
 
         private static boolean supportsFloor(
-                LongSet writes,
+                WorldGenLevel level,
+                SurfaceWrites writes,
                 BlockPos pos,
                 BlockPos.MutableBlockPos neighbor,
+                BlockPos.MutableBlockPos clearance,
                 int x,
                 int z,
                 boolean steps) {
             for (int y = steps ? -1 : 0; y <= (steps ? 1 : 0); y++) {
-                if (writes.contains(neighbor.setWithOffset(pos, x, y, z).asLong())) return true;
+                neighbor.setWithOffset(pos, x, y, z);
+                if (writes.supports().contains(neighbor.asLong())
+                        && hasHeadroom(level, writes, neighbor, clearance)) return true;
             }
             return false;
         }
 
         private static boolean hasHeadroom(
-                WorldGenLevel level, BlockPos pos, BlockPos.MutableBlockPos neighbor) {
+                WorldGenLevel level,
+                SurfaceWrites writes,
+                BlockPos pos,
+                BlockPos.MutableBlockPos neighbor) {
             neighbor.setWithOffset(pos, 0, 1, 0);
-            if (!level.getBlockState(neighbor).getCollisionShape(level, neighbor).isEmpty())
-                return false;
+            if (!geometryState(level, writes, neighbor)
+                    .getCollisionShape(level, neighbor)
+                    .isEmpty()) return false;
             neighbor.setWithOffset(pos, 0, 2, 0);
-            return level.getBlockState(neighbor).getCollisionShape(level, neighbor).isEmpty();
+            return geometryState(level, writes, neighbor)
+                    .getCollisionShape(level, neighbor)
+                    .isEmpty();
+        }
+
+        private static BlockState geometryState(
+                WorldGenLevel level, SurfaceWrites writes, BlockPos pos) {
+            BlockState planned = writes.geometry().get(pos.asLong());
+            return planned == null ? level.getBlockState(pos) : planned;
         }
 
         /**
