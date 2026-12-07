@@ -13,6 +13,8 @@ import com.google.gson.JsonParser;
 import com.mojang.serialization.Lifecycle;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -20,11 +22,13 @@ import net.jqwik.api.Example;
 import net.minecraft.ReportedException;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.MappedRegistry;
 import net.minecraft.core.QuartPos;
 import net.minecraft.core.RegistrationInfo;
 import net.minecraft.core.RegistryAccess;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
@@ -35,9 +39,15 @@ import net.minecraft.tags.BiomeTags;
 import net.minecraft.util.StaticCache2D;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.BiomeResolver;
 import net.minecraft.world.level.biome.Biomes;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.Mirror;
+import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.ProtoChunk;
 import net.minecraft.world.level.chunk.status.ChunkPyramid;
@@ -46,6 +56,8 @@ import net.minecraft.world.level.chunk.status.ChunkStep;
 import net.minecraft.world.level.levelgen.structure.BuiltinStructures;
 import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.structures.NetherFortressStructure;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 
 /**
  * The palette table and the palette lookup, against the bundled {@code palettes.json} and the
@@ -212,6 +224,234 @@ class StructurePalettesTest {
         assertEquals("fortress_test names no default palette", failure.getMessage());
     }
 
+    /** A vine chance of 0 or less, or above 1, is no chance. */
+    @Example
+    void aVinesChanceOutsideZeroToOneFailsTheTable() {
+        for (String chance : List.of("0", "-0.5", "1.5")) {
+            assertThrows(
+                    IllegalStateException.class,
+                    () -> StructurePalettes.parse(paletteWith("\"vines\": " + chance)));
+        }
+        assertNotNull(StructurePalettes.parse(paletteWith("\"vines\": 0.03")));
+    }
+
+    @Example
+    void aMalformedLootTableIdFailsTheTable() {
+        assertThrows(
+                RuntimeException.class,
+                () -> StructurePalettes.parse(paletteWith("\"loot\": \"Not An Id\"")));
+        assertNotNull(StructurePalettes.parse(paletteWith("\"loot\": \"dsvtest:chests/stone\"")));
+    }
+
+    /** A biome that takes the default palette takes its loot table with it. */
+    @Example
+    void aDatapackNetherBiomeGetsTheDefaultPalettesLootTable() {
+        assertEquals(
+                DimensionStructureVariants.of("chests/village_nether"),
+                palette("village_nether", DATAPACK_NETHER_BIOME).lootTable().identifier());
+        assertEquals(
+                DimensionStructureVariants.of("chests/village_nether_crimson"),
+                palette("village_nether", Biomes.CRIMSON_FOREST).lootTable().identifier());
+    }
+
+    @Example
+    void lamppostCapUsesTheStrippedTimberRole() {
+        for (ResourceKey<Biome> biome :
+                List.of(Biomes.NETHER_WASTES, Biomes.CRIMSON_FOREST, Biomes.WARPED_FOREST)) {
+            StructurePalettes.Palette palette = palette("village_nether", biome);
+            BlockState cap = Blocks.STRIPPED_OAK_WOOD.defaultBlockState();
+            assertEquals(
+                    palette.remap(Blocks.STRIPPED_OAK_LOG.defaultBlockState(), BlockPos.ZERO),
+                    palette.remap(cap, BlockPos.ZERO));
+            assertFalse(palette.remap(cap, BlockPos.ZERO).is(Blocks.STRIPPED_OAK_WOOD));
+        }
+    }
+
+    @Example
+    void frozenOceansContainNoPrismarine() {
+        for (String variant :
+                List.of("fortress_overworld", "bastion_overworld", "end_city_overworld")) {
+            for (BlockState target : palette(variant, Biomes.FROZEN_OCEAN).targets()) {
+                assertFalse(
+                        BuiltInRegistries.BLOCK
+                                .getKey(target.getBlock())
+                                .getPath()
+                                .contains("prismarine"),
+                        variant + " must not use prismarine in a frozen ocean");
+            }
+        }
+    }
+
+    @Example
+    void oceanWallChoicesNeverContainDarkPrismarine() {
+        for (Map.Entry<String, BlockState> entry :
+                Map.of(
+                                "fortress_overworld", Blocks.NETHER_BRICKS.defaultBlockState(),
+                                "bastion_overworld", Blocks.POLISHED_BLACKSTONE.defaultBlockState(),
+                                "end_city_overworld", Blocks.PURPUR_BLOCK.defaultBlockState())
+                        .entrySet()) {
+            StructurePalettes.Choice choice =
+                    palette(entry.getKey(), Biomes.OCEAN).choiceFor(entry.getValue());
+            assertNotNull(choice);
+            for (BlockState target : choice.states()) {
+                assertTrue(target.is(Blocks.PRISMARINE) || target.is(Blocks.PRISMARINE_BRICKS));
+            }
+        }
+    }
+
+    @Example
+    void fortressWindowsUseNonflammableBars() {
+        for (ResourceKey<Biome> biome : List.of(Biomes.BADLANDS, Biomes.JUNGLE, Biomes.SWAMP)) {
+            assertTrue(
+                    palette("fortress_overworld", biome)
+                            .remap(Blocks.NETHER_BRICK_FENCE.defaultBlockState(), BlockPos.ZERO)
+                            .is(Blocks.IRON_BARS));
+        }
+    }
+
+    @Example
+    void endCityBannersFollowThePaletteAndKeepTheirFacing() {
+        BlockState source =
+                BuiltInRegistries.BLOCK
+                        .getValue(Identifier.withDefaultNamespace("magenta_wall_banner"))
+                        .defaultBlockState()
+                        .setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.WEST);
+        for (Map.Entry<ResourceKey<Biome>, String> entry :
+                Map.of(
+                                Biomes.OCEAN, "light_blue_wall_banner",
+                                Biomes.FROZEN_OCEAN, "cyan_wall_banner",
+                                Biomes.NETHER_WASTES, "red_wall_banner",
+                                Biomes.WARPED_FOREST, "cyan_wall_banner")
+                        .entrySet()) {
+            BlockState target =
+                    palette(
+                                    entry.getKey() == Biomes.NETHER_WASTES
+                                                    || entry.getKey() == Biomes.WARPED_FOREST
+                                            ? "end_city_nether"
+                                            : "end_city_overworld",
+                                    entry.getKey())
+                            .remap(source, BlockPos.ZERO);
+            assertEquals(
+                    Identifier.withDefaultNamespace(entry.getValue()),
+                    BuiltInRegistries.BLOCK.getKey(target.getBlock()));
+            assertEquals(Direction.WEST, target.getValue(BlockStateProperties.HORIZONTAL_FACING));
+        }
+    }
+
+    private static JsonObject paletteWith(String member) {
+        return JsonParser.parseString(
+                        """
+                        {
+                          "role_sets": {"fortress": {"minecraft:nether_bricks": "wall"}},
+                          "palettes": {"stone": {%s, "blocks": {"wall": "minecraft:stone_bricks"}}},
+                          "structures": {
+                            "fortress_test": {"roles": "fortress", "default": "stone", "biomes": []}
+                          }
+                        }
+                        """
+                                .formatted(member))
+                .getAsJsonObject();
+    }
+
+    /**
+     * A floor on the east edge of a chunk, half of it a template that reaches into the next chunk,
+     * converts the same whether or not that chunk has generated, so the blocks the neighbouring
+     * chunk holds never decide a floor.
+     */
+    @Example
+    void anOceanFloorAtAChunkEdgeIgnoresTheNeighbouringChunk() {
+        assertEquals(
+                floorAtChunkEdge(false),
+                floorAtChunkEdge(true),
+                "The floor must not depend on which chunk generated first");
+        assertEquals(Blocks.DARK_PRISMARINE.defaultBlockState(), floorAtChunkEdge(true));
+    }
+
+    /** The allocation-free placed position equals the vanilla one for every rotation and mirror. */
+    @Example
+    void aTemplateBlockLandsWhereVanillaPutsIt() {
+        BlockPos origin = new BlockPos(-37, 70, 101);
+        BlockPos block = new BlockPos(3, 5, -7);
+        BlockPos.MutableBlockPos out = new BlockPos.MutableBlockPos();
+        for (Rotation rotation : Rotation.values()) {
+            for (Mirror mirror : Mirror.values()) {
+                StructurePlaceSettings settings =
+                        new StructurePlaceSettings()
+                                .setRotation(rotation)
+                                .setMirror(mirror)
+                                .setRotationPivot(new BlockPos(2, 0, 4));
+                StructurePalettes.placedPosition(settings, block, origin, out);
+                assertEquals(
+                        StructureTemplate.calculateRelativePosition(settings, block).offset(origin),
+                        out.immutable(),
+                        rotation + " " + mirror);
+            }
+        }
+    }
+
+    private static final BlockPos EDGE_FLOOR = new BlockPos(15, 64, 5);
+
+    /**
+     * The block at the chunk's east edge after chunk 0 places a 2x2 purpur floor that straddles x
+     * 15..16, when the world holds a ceiling above the other chunk's half or does not.
+     */
+    private static BlockState floorAtChunkEdge(boolean neighbourGenerated) {
+        StructurePalettes.Palette palette = palette("end_city_overworld", Biomes.OCEAN);
+        Map<Long, BlockState> world = new HashMap<>();
+        WorldGenLevel level = worldOver(world);
+        BlockState purpur = Blocks.PURPUR_BLOCK.defaultBlockState();
+        List<StructureTemplate.StructureBlockInfo> infos = new ArrayList<>();
+        for (int x = 0; x <= 1; x++) {
+            for (int z = 0; z <= 1; z++) {
+                infos.add(
+                        new StructureTemplate.StructureBlockInfo(
+                                new BlockPos(x, 0, z), purpur, null));
+            }
+        }
+        if (neighbourGenerated) {
+            for (int z = 0; z <= 1; z++) {
+                world.put(EDGE_FLOOR.offset(1, 1, z).asLong(), Blocks.STONE.defaultBlockState());
+            }
+        }
+        StructurePalettes.Palette previous = StructurePalettes.push(palette);
+        StructurePalettes.SurfaceWrites previousSurfaces =
+                StructurePalettes.pushSurfaceWrites(palette, ChunkPos.containing(EDGE_FLOOR));
+        try {
+            StructurePalettes.prepareTemplateSurfaces(
+                    level, EDGE_FLOOR, new StructurePlaceSettings(), infos);
+            for (int z = 0; z <= 1; z++) {
+                BlockPos pos = EDGE_FLOOR.offset(0, 0, z);
+                world.put(pos.asLong(), StructurePalettes.remap(purpur, pos));
+            }
+            palette.finishSurfaces(level);
+        } finally {
+            StructurePalettes.restoreSurfaceWrites(previousSurfaces);
+            StructurePalettes.restore(previous);
+        }
+        return world.get(EDGE_FLOOR.asLong());
+    }
+
+    /** A level that answers {@code getBlockState} and {@code setBlock} from {@code world}. */
+    private static WorldGenLevel worldOver(Map<Long, BlockState> world) {
+        return (WorldGenLevel)
+                Proxy.newProxyInstance(
+                        StructurePalettesTest.class.getClassLoader(),
+                        new Class<?>[] {WorldGenLevel.class},
+                        (proxy, method, args) -> {
+                            switch (method.getName()) {
+                                case "getBlockState":
+                                    return world.getOrDefault(
+                                            ((BlockPos) args[0]).asLong(),
+                                            Blocks.AIR.defaultBlockState());
+                                case "setBlock":
+                                    world.put(((BlockPos) args[0]).asLong(), (BlockState) args[1]);
+                                    return true;
+                                default:
+                                    throw new UnsupportedOperationException(method.toString());
+                            }
+                        });
+    }
+
     private static StructurePalettes.Palette palette(String variant, ResourceKey<Biome> biome) {
         return StructurePalettes.palette(DimensionStructureVariants.of(variant), BIOMES.get(biome));
     }
@@ -245,7 +485,13 @@ class StructurePalettesTest {
                         Biomes.BEACH,
                         Biomes.OCEAN,
                         Biomes.WARM_OCEAN,
+                        Biomes.FROZEN_OCEAN,
+                        Biomes.BADLANDS,
+                        Biomes.JUNGLE,
+                        Biomes.SWAMP,
+                        Biomes.WARPED_FOREST,
                         Biomes.NETHER_WASTES,
+                        Biomes.CRIMSON_FOREST,
                         DATAPACK_NETHER_BIOME)) {
             holders.put(
                     key, registry.register(key, allocate(Biome.class), RegistrationInfo.BUILT_IN));

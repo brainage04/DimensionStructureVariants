@@ -11,6 +11,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.SectionPos;
+import net.minecraft.core.Vec3i;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -19,7 +20,9 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.commands.FillBiomeCommand;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.StructureManager;
 import net.minecraft.world.level.WorldGenLevel;
@@ -27,7 +30,9 @@ import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.WallBlock;
+import net.minecraft.world.level.block.entity.BannerBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.Half;
@@ -36,17 +41,36 @@ import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.levelgen.densityfunction.SamplerContext;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.level.levelgen.structure.PoolElementStructurePiece;
 import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructurePiece;
 import net.minecraft.world.level.levelgen.structure.StructureStart;
 import net.minecraft.world.level.levelgen.structure.pieces.PiecesContainer;
 import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceSerializationContext;
 import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceType;
+import net.minecraft.world.level.levelgen.structure.pools.SinglePoolElement;
+import net.minecraft.world.level.levelgen.structure.pools.StructurePoolElement;
+import net.minecraft.world.level.levelgen.structure.pools.StructureTemplatePool;
+import net.minecraft.world.level.levelgen.structure.structures.EndCityPieces;
+import net.minecraft.world.level.levelgen.structure.structures.NetherFortressPieces;
+import net.minecraft.world.level.levelgen.structure.templatesystem.LiquidSettings;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 
 /** Runs the production palette tables and placement mixins on both loaders. */
 public final class PaletteGameTests {
-    private static final int SNOWY_SNOW_PERCENT = 2;
-    private static final int OCEAN_DARK_PERCENT = 3;
+    private static final int SNOWY_SNOW_PERCENT = 5;
+    private static final int SNOWY_BLUE_PERCENT = 5;
+    private static final int SNOWY_PACKED_PERCENT = 100 - SNOWY_SNOW_PERCENT - SNOWY_BLUE_PERCENT;
+    private static final int SNOWY_ACCENT_BLUE_PERCENT = 100 - SNOWY_SNOW_PERCENT;
+
+    /** A bridge piece's wall blocks are mostly blue ice; its rails are packed ice. */
+    private static final int ACCENT_PIECE_MIN_BLUE_PERCENT = 50;
+
+    private static final int MIN_FORTRESS_WALL_VARIANTS = 3;
+
+    /** Fewer vines than this on a whole jungle fortress would not be "here and there". */
+    private static final int MIN_JUNGLE_VINES = 20;
 
     private PaletteGameTests() {}
 
@@ -483,10 +507,10 @@ public final class PaletteGameTests {
                 walls.add(block);
             }
             helper.assertTrue(
-                    walls.size() >= 3,
+                    walls.size() >= (biome == Biomes.OCEAN ? 2 : MIN_FORTRESS_WALL_VARIANTS),
                     "fortress_overworld in "
                             + biome.identifier()
-                            + " must texture its walls with at least 3 blocks, got "
+                            + " must texture its walls with multiple blocks, got "
                             + walls);
         }
         for (ResourceKey<Biome> biome : FORTRESS_BIOMES) {
@@ -594,13 +618,8 @@ public final class PaletteGameTests {
         helper.succeed();
     }
 
-    /**
-     * Each role that carries a rare block gives it its share: a seeded sample over 16384 positions
-     * stays within one percentage point of {@link #SNOWY_SNOW_PERCENT} for the snowy fortress's
-     * snow (walls, fill and bridge pieces) and of {@link #OCEAN_DARK_PERCENT} for the ocean
-     * fortress's dark prismarine (blocks, stairs, slabs and fill).
-     */
     public static void rareBlocksKeepTheirShare(GameTestHelper helper) {
+        wallCornicesNeedOpenNeighbors(helper);
         StructurePalettes.Palette snowy =
                 palette(helper, "fortress_overworld", Biomes.SNOWY_PLAINS);
         StructurePalettes.Palette ocean = palette(helper, "fortress_overworld", Biomes.OCEAN);
@@ -608,32 +627,460 @@ public final class PaletteGameTests {
         BlockState fill = Blocks.NETHERRACK.defaultBlockState();
         assertRareShare(helper, "snowy walls", snowy, brick, Blocks.SNOW_BLOCK, SNOWY_SNOW_PERCENT);
         assertRareShare(helper, "snowy fill", snowy, fill, Blocks.SNOW_BLOCK, SNOWY_SNOW_PERCENT);
+        assertRareShare(helper, "snowy walls", snowy, brick, Blocks.BLUE_ICE, SNOWY_BLUE_PERCENT);
+        assertRareShare(helper, "snowy fill", snowy, fill, Blocks.BLUE_ICE, SNOWY_BLUE_PERCENT);
+        assertRareShare(
+                helper, "snowy walls", snowy, brick, Blocks.PACKED_ICE, SNOWY_PACKED_PERCENT);
+        assertRareShare(helper, "snowy fill", snowy, fill, Blocks.PACKED_ICE, SNOWY_PACKED_PERCENT);
         Identifier previous = StructurePalettes.pushPiece(Identifier.withDefaultNamespace("nebs"));
         try {
             assertRareShare(
                     helper, "snowy bridges", snowy, brick, Blocks.SNOW_BLOCK, SNOWY_SNOW_PERCENT);
+            assertRareShare(
+                    helper,
+                    "snowy bridges",
+                    snowy,
+                    brick,
+                    Blocks.BLUE_ICE,
+                    SNOWY_ACCENT_BLUE_PERCENT);
         } finally {
             StructurePalettes.restorePiece(previous);
         }
-        assertRareShare(
-                helper, "ocean walls", ocean, brick, Blocks.DARK_PRISMARINE, OCEAN_DARK_PERCENT);
+        assertRareShare(helper, "ocean walls", ocean, brick, Blocks.DARK_PRISMARINE, 0);
         assertRareShare(
                 helper,
                 "ocean stairs",
                 ocean,
                 Blocks.NETHER_BRICK_STAIRS.defaultBlockState(),
                 Blocks.DARK_PRISMARINE_STAIRS,
-                OCEAN_DARK_PERCENT);
+                0);
         assertRareShare(
                 helper,
                 "ocean slabs",
                 ocean,
                 Blocks.NETHER_BRICK_SLAB.defaultBlockState(),
                 Blocks.DARK_PRISMARINE_SLAB,
-                OCEAN_DARK_PERCENT);
-        assertRareShare(
-                helper, "ocean fill", ocean, fill, Blocks.DARK_PRISMARINE, OCEAN_DARK_PERCENT);
+                0);
+        assertRareShare(helper, "ocean fill", ocean, fill, Blocks.DARK_PRISMARINE, 0);
+        oceanFloorsFollowGeometry(helper);
+        templateDetailsFollowPalettes(helper);
+        templateSurfacesRespectRoofsAndChunkOrder(helper);
+        fortressSurfacesFollowSourceGeometry(helper);
+        bastionSurfacesRespectRoofTemplates(helper);
         helper.succeed();
+    }
+
+    private static void wallCornicesNeedOpenNeighbors(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos source = helper.absolutePos(new BlockPos(160, 2, 1));
+        ChunkPos first = ChunkPos.containing(source.offset(16, 0, 0));
+        BlockPos destination =
+                new BlockPos(first.getMinBlockX() + 15, source.getY(), first.getMinBlockZ() + 1);
+        Vec3i size = new Vec3i(6, 4, 4);
+        BlockState topStair =
+                Blocks.PURPUR_STAIRS
+                        .defaultBlockState()
+                        .setValue(BlockStateProperties.HALF, Half.TOP)
+                        .setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.EAST);
+        helper.assertTrue(
+                topStair.isFaceSturdy(level, source, Direction.UP),
+                "A top-half stair has a full supporting top face");
+        for (BlockState cornice : List.of(Blocks.PURPUR_BLOCK.defaultBlockState(), topStair)) {
+            for (BlockPos pos : BlockPos.betweenClosed(source, source.offset(5, 3, 3))) {
+                level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
+            }
+            for (int z = 0; z < size.getZ(); z++) {
+                level.setBlock(source.offset(0, 0, z), cornice, 2);
+                for (int y = 0; y < size.getY(); y++) {
+                    level.setBlock(
+                            source.offset(1, y, z), Blocks.PURPUR_BLOCK.defaultBlockState(), 2);
+                }
+            }
+            for (BlockPos pos :
+                    BlockPos.betweenClosed(source.offset(4, 0, 0), source.offset(5, 0, 1))) {
+                level.setBlock(pos, topStair, 2);
+            }
+            StructureTemplate template = new StructureTemplate();
+            template.fillFromWorld(level, source, size, false, List.of());
+            BoundingBox area = BoundingBox.fromCorners(destination, destination.offset(5, 3, 3));
+            for (ChunkPos chunk : chunks(area)) level.getChunk(chunk.x(), chunk.z());
+            List<BlockState> forward = null;
+            for (boolean reverse : List.of(false, true)) {
+                for (BlockPos pos :
+                        BlockPos.betweenClosed(destination, destination.offset(5, 3, 3))) {
+                    level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
+                }
+                List<ChunkPos> order = new ArrayList<>(chunks(area));
+                if (reverse) java.util.Collections.reverse(order);
+                for (ChunkPos chunk : order) {
+                    StructurePalettes.Palette palette =
+                            palette(helper, "end_city_overworld", Biomes.OCEAN);
+                    StructurePalettes.Palette previous = StructurePalettes.push(palette);
+                    StructurePalettes.SurfaceWrites previousSurfaces =
+                            StructurePalettes.pushSurfaceWrites(palette, chunk);
+                    try {
+                        BoundingBox bounds =
+                                new BoundingBox(
+                                        chunk.getMinBlockX(),
+                                        area.minY(),
+                                        chunk.getMinBlockZ(),
+                                        chunk.getMaxBlockX(),
+                                        area.maxY(),
+                                        chunk.getMaxBlockZ());
+                        helper.assertTrue(
+                                template.placeInWorld(
+                                        level,
+                                        destination,
+                                        destination,
+                                        new StructurePlaceSettings().setBoundingBox(bounds),
+                                        RandomSource.create(0),
+                                        2),
+                                "The wall-cornice template must place");
+                        palette.finishSurfaces(level);
+                    } finally {
+                        StructurePalettes.restoreSurfaceWrites(previousSurfaces);
+                        StructurePalettes.restore(previous);
+                    }
+                }
+                BlockState ledge = level.getBlockState(destination.offset(0, 0, 1));
+                helper.assertTrue(
+                        !ledge.is(Blocks.DARK_PRISMARINE)
+                                && !ledge.is(Blocks.DARK_PRISMARINE_STAIRS),
+                        "A one-block-wide cornice must not borrow buried wall blocks as walkable floor area");
+                BlockState terrace = level.getBlockState(destination.offset(4, 0, 0));
+                helper.assertTrue(
+                        terrace.is(Blocks.DARK_PRISMARINE_STAIRS)
+                                && terrace.getValue(BlockStateProperties.HALF) == Half.TOP,
+                        "An open two-by-two top-stair terrace must remain an eligible floor");
+                List<BlockState> result = new ArrayList<>();
+                for (BlockPos pos :
+                        BlockPos.betweenClosed(destination, destination.offset(5, 3, 3))) {
+                    result.add(level.getBlockState(pos));
+                }
+                if (forward == null) forward = result;
+                else
+                    helper.assertTrue(
+                            forward.equals(result),
+                            "Cornices and terraces must not depend on chunk order");
+            }
+        }
+    }
+
+    private static void oceanFloorsFollowGeometry(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos origin = helper.absolutePos(new BlockPos(1, 2, 1));
+        for (String variant :
+                List.of("fortress_overworld", "bastion_overworld", "end_city_overworld")) {
+            StructurePalettes.Palette palette = palette(helper, variant, Biomes.OCEAN);
+            StructurePalettes.Palette previous = StructurePalettes.push(palette);
+            StructurePalettes.SurfaceWrites previousSurfaces =
+                    StructurePalettes.pushSurfaceWrites(palette, ChunkPos.containing(origin));
+            try {
+                for (BlockPos pos : BlockPos.betweenClosed(origin, origin.offset(5, 5, 5))) {
+                    level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
+                }
+                for (BlockPos pos : BlockPos.betweenClosed(origin, origin.offset(5, 0, 5))) {
+                    level.setBlock(pos, Blocks.PRISMARINE_BRICKS.defaultBlockState(), 2);
+                }
+                for (BlockPos pos :
+                        BlockPos.betweenClosed(origin.offset(0, 1, 0), origin.offset(0, 3, 5))) {
+                    level.setBlock(pos, Blocks.PRISMARINE.defaultBlockState(), 2);
+                }
+                BlockState slab =
+                        Blocks.PRISMARINE_SLAB
+                                .defaultBlockState()
+                                .setValue(BlockStateProperties.WATERLOGGED, true);
+                for (BlockPos pos :
+                        BlockPos.betweenClosed(origin.offset(3, 0, 3), origin.offset(4, 0, 4))) {
+                    level.setBlock(pos, slab, 2);
+                }
+                BlockState stair =
+                        Blocks.PRISMARINE_STAIRS
+                                .defaultBlockState()
+                                .setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.EAST);
+                for (BlockPos pos :
+                        BlockPos.betweenClosed(origin.offset(3, 0, 1), origin.offset(4, 0, 2))) {
+                    level.setBlock(pos, stair, 2);
+                }
+                palette.finishSurfaces(level);
+                helper.assertTrue(
+                        level.getBlockState(origin.offset(2, 0, 2)).is(Blocks.DARK_PRISMARINE),
+                        variant + " must use dark prismarine for the geometric floor");
+                helper.assertTrue(
+                        level.getBlockState(origin.offset(0, 2, 2)).is(Blocks.PRISMARINE),
+                        variant + " must keep walls light");
+                helper.assertTrue(
+                        level.getBlockState(origin.offset(0, 3, 2)).is(Blocks.PRISMARINE),
+                        variant + " must not treat a narrow wall top as a floor");
+                helper.assertTrue(
+                        level.getBlockState(origin.offset(3, 0, 3))
+                                == Blocks.DARK_PRISMARINE_SLAB.withPropertiesOf(slab),
+                        variant + " must preserve floor slab height and waterlogging");
+                helper.assertTrue(
+                        level.getBlockState(origin.offset(3, 0, 1))
+                                == Blocks.DARK_PRISMARINE_STAIRS.withPropertiesOf(stair),
+                        variant + " must preserve floor stair facing");
+                helper.assertTrue(
+                        level.getBlockState(origin.offset(0, 0, 2)).is(Blocks.PRISMARINE_BRICKS),
+                        variant + " must keep buried support blocks light");
+            } finally {
+                StructurePalettes.restoreSurfaceWrites(previousSurfaces);
+                StructurePalettes.restore(previous);
+            }
+        }
+    }
+
+    private static void templateDetailsFollowPalettes(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos lampPos = helper.absolutePos(new BlockPos(12, 2, 1));
+        StructureTemplate lamp =
+                level.getServer()
+                        .getStructureTemplateManager()
+                        .get(Identifier.withDefaultNamespace("village/plains/plains_lamp_1"))
+                        .orElseThrow();
+        StructurePalettes.Palette previous =
+                StructurePalettes.push(palette(helper, "village_end", Biomes.END_HIGHLANDS));
+        try {
+            helper.assertTrue(
+                    lamp.placeInWorld(
+                            level,
+                            lampPos,
+                            lampPos,
+                            new StructurePlaceSettings(),
+                            RandomSource.create(0),
+                            2),
+                    "The vanilla village lamp template must place");
+        } finally {
+            StructurePalettes.restore(previous);
+        }
+        helper.assertTrue(
+                level.getBlockState(lampPos.offset(1, 3, 1)).is(Blocks.PURPUR_PILLAR),
+                "The vanilla lamp's stripped oak wood cap must use the village palette");
+
+        BlockPos towerPos = helper.absolutePos(new BlockPos(20, 2, 1));
+        StructureTemplate tower =
+                level.getServer()
+                        .getStructureTemplateManager()
+                        .get(Identifier.withDefaultNamespace("end_city/tower_top"))
+                        .orElseThrow();
+        previous = StructurePalettes.push(palette(helper, "end_city_overworld", Biomes.OCEAN));
+        try {
+            helper.assertTrue(
+                    tower.placeInWorld(
+                            level,
+                            towerPos,
+                            towerPos,
+                            new StructurePlaceSettings(),
+                            RandomSource.create(0),
+                            2),
+                    "The vanilla End-city tower template must place");
+        } finally {
+            StructurePalettes.restore(previous);
+        }
+        BlockPos bannerPos = towerPos.offset(0, 0, 2);
+        helper.assertTrue(
+                level.getBlockEntity(bannerPos) instanceof BannerBlockEntity,
+                "The palette banner must retain its block entity");
+        BannerBlockEntity banner = (BannerBlockEntity) level.getBlockEntity(bannerPos);
+        helper.assertTrue(
+                banner.getBaseColor() == DyeColor.LIGHT_BLUE,
+                "The End-city banner base must follow the ocean palette");
+        helper.assertTrue(
+                banner.getPatterns().layers().size() == 2
+                        && banner.getPatterns().layers().stream()
+                                .allMatch(layer -> layer.color() == DyeColor.BLACK),
+                "The End-city banner must retain its two neutral black patterns");
+    }
+
+    private static void templateSurfacesRespectRoofsAndChunkOrder(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ChunkPos chunk = ChunkPos.containing(helper.absolutePos(new BlockPos(40, 2, 1)));
+        BlockPos origin =
+                new BlockPos(
+                        chunk.getMinBlockX() + 15,
+                        helper.absolutePos(new BlockPos(0, 2, 0)).getY(),
+                        chunk.getMinBlockZ() + 1);
+        for (String name : List.of("bridge_piece", "base_roof")) {
+            List<BlockState> forward = null;
+            for (boolean reverse : List.of(false, true)) {
+                EndCityPieces.EndCityPiece piece =
+                        new EndCityPieces.EndCityPiece(
+                                level.getServer().getStructureTemplateManager(),
+                                name,
+                                origin,
+                                Rotation.NONE,
+                                true);
+                BoundingBox box = piece.getBoundingBox();
+                for (BlockPos pos :
+                        BlockPos.betweenClosed(
+                                box.minX(),
+                                box.minY(),
+                                box.minZ(),
+                                box.maxX(),
+                                box.maxY() + 2,
+                                box.maxZ())) {
+                    level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
+                }
+                fillBiome(helper, level, box, Biomes.OCEAN);
+                StructureStart start =
+                        new StructureStart(
+                                structure(
+                                        helper,
+                                        DimensionStructureVariants.of("end_city_overworld")),
+                                chunk,
+                                0,
+                                new PiecesContainer(List.of(piece)));
+                List<ChunkPos> order = new ArrayList<>(chunks(box));
+                if (reverse) java.util.Collections.reverse(order);
+                for (ChunkPos each : order) place(level, start, each);
+                List<BlockState> result = new ArrayList<>();
+                for (BlockPos pos :
+                        BlockPos.betweenClosed(
+                                box.minX(),
+                                box.minY(),
+                                box.minZ(),
+                                box.maxX(),
+                                box.maxY(),
+                                box.maxZ())) {
+                    result.add(level.getBlockState(pos));
+                }
+                if (forward == null) forward = result;
+                else
+                    helper.assertTrue(
+                            forward.equals(result),
+                            name + " must not depend on chunk placement order");
+                if (name.equals("base_roof")) {
+                    helper.assertTrue(
+                            result.stream()
+                                    .noneMatch(
+                                            state ->
+                                                    state.is(Blocks.DARK_PRISMARINE)
+                                                            || state.is(
+                                                                    Blocks.DARK_PRISMARINE_STAIRS)
+                                                            || state.is(
+                                                                    Blocks.DARK_PRISMARINE_SLAB)),
+                            "An explicit roof template must stay light");
+                } else {
+                    helper.assertTrue(
+                            level.getBlockState(origin.offset(1, 1, 1)).is(Blocks.DARK_PRISMARINE),
+                            "The source bridge deck must use dark prismarine across a chunk boundary");
+                }
+            }
+        }
+    }
+
+    private static void fortressSurfacesFollowSourceGeometry(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos origin = helper.absolutePos(new BlockPos(64, 2, 1));
+        BoundingBox box = BoundingBox.fromCorners(origin, origin.offset(4, 9, 18));
+        for (ChunkPos chunk : chunks(box)) level.getChunk(chunk.x(), chunk.z());
+        fillBiome(helper, level, box, Biomes.OCEAN);
+        List<BlockState> forward = null;
+        for (boolean reverse : List.of(false, true)) {
+            for (BlockPos pos :
+                    BlockPos.betweenClosed(
+                            box.minX(),
+                            box.minY(),
+                            box.minZ(),
+                            box.maxX(),
+                            box.maxY(),
+                            box.maxZ())) {
+                level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
+            }
+            NetherFortressPieces.BridgeStraight piece =
+                    new NetherFortressPieces.BridgeStraight(
+                            0, RandomSource.create(0), box, Direction.SOUTH);
+            StructureStart start =
+                    new StructureStart(
+                            structure(helper, DimensionStructureVariants.of("fortress_overworld")),
+                            ChunkPos.containing(origin),
+                            0,
+                            new PiecesContainer(List.of(piece)));
+            List<ChunkPos> order = new ArrayList<>(chunks(box));
+            if (reverse) java.util.Collections.reverse(order);
+            for (ChunkPos each : order) place(level, start, each);
+            List<BlockState> result = new ArrayList<>();
+            for (BlockPos pos :
+                    BlockPos.betweenClosed(
+                            box.minX(),
+                            box.minY(),
+                            box.minZ(),
+                            box.maxX(),
+                            box.maxY(),
+                            box.maxZ())) {
+                result.add(level.getBlockState(pos));
+            }
+            if (forward == null) forward = result;
+            else
+                helper.assertTrue(
+                        forward.equals(result), "Fortress floors must not depend on chunk order");
+            helper.assertTrue(
+                    level.getBlockState(origin.offset(2, 4, 8)).is(Blocks.DARK_PRISMARINE),
+                    "The fortress bridge's actual nether-brick deck must become dark prismarine");
+            helper.assertTrue(
+                    !level.getBlockState(origin.offset(0, 5, 8)).is(Blocks.DARK_PRISMARINE),
+                    "The fortress bridge's raised rail must stay light");
+            helper.assertTrue(
+                    !level.getBlockState(origin.offset(2, 3, 8)).is(Blocks.DARK_PRISMARINE),
+                    "The fortress bridge's buried supports must stay light");
+        }
+    }
+
+    private static void bastionSurfacesRespectRoofTemplates(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos origin = helper.absolutePos(new BlockPos(96, 2, 1));
+        for (String path :
+                List.of(
+                        "bastion/treasure/extensions/large_bridge_0",
+                        "bastion/treasure/roofs/center_roof")) {
+            SinglePoolElement element =
+                    StructurePoolElement.single("minecraft:" + path)
+                            .apply(StructureTemplatePool.Projection.RIGID);
+            BoundingBox box =
+                    element.getBoundingBox(
+                            level.getServer().getStructureTemplateManager(), origin, Rotation.NONE);
+            for (BlockPos pos :
+                    BlockPos.betweenClosed(
+                            box.minX(),
+                            box.minY(),
+                            box.minZ(),
+                            box.maxX(),
+                            box.maxY() + 2,
+                            box.maxZ())) {
+                level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
+            }
+            fillBiome(helper, level, box, Biomes.OCEAN);
+            PoolElementStructurePiece piece =
+                    new PoolElementStructurePiece(
+                            level.getServer().getStructureTemplateManager(),
+                            element,
+                            origin,
+                            0,
+                            Rotation.NONE,
+                            box,
+                            LiquidSettings.IGNORE_WATERLOGGING);
+            StructureStart start =
+                    new StructureStart(
+                            structure(helper, DimensionStructureVariants.of("bastion_overworld")),
+                            ChunkPos.containing(origin),
+                            0,
+                            new PiecesContainer(List.of(piece)));
+            for (ChunkPos each : chunks(box)) place(level, start, each);
+            boolean darkFloor = false;
+            for (BlockPos pos :
+                    BlockPos.betweenClosed(
+                            box.minX(),
+                            box.minY(),
+                            box.minZ(),
+                            box.maxX(),
+                            box.maxY(),
+                            box.maxZ())) {
+                darkFloor |= level.getBlockState(pos).is(Blocks.DARK_PRISMARINE);
+            }
+            helper.assertTrue(
+                    darkFloor == path.contains("/extensions/"),
+                    path + " must distinguish the bastion's walk deck from its explicit roof");
+        }
     }
 
     private static void assertRareShare(
@@ -648,6 +1095,10 @@ public final class PaletteGameTests {
         for (BlockPos pos : BlockPos.betweenClosed(0, 64, 0, 63, 67, 63)) {
             sampled++;
             if (palette.remap(source, pos).is(rare)) hits++;
+        }
+        if (percent == 0) {
+            helper.assertTrue(hits == 0, what + " must never contain " + rare);
+            return;
         }
         helper.assertTrue(
                 hits * 100 >= sampled * (percent - 1) && hits * 100 <= sampled * (percent + 1),
@@ -664,15 +1115,16 @@ public final class PaletteGameTests {
 
     /**
      * The snowy fortress builds its walls of packed ice, its bridges of blue ice, and puts about
-     * {@link #SNOWY_SNOW_PERCENT} blocks in 100 of snow among them; its windows are ice, the one of
-     * the four that the game draws translucent (its texture has an alpha of 190, the others 255;
-     * {@code SpriteContents.java:82}, {@code BakedQuad.java:76}). The counts come from a fortress
-     * placed in a snowy plains, not from the palette alone.
+     * {@link #SNOWY_SNOW_PERCENT} blocks in 100 of snow among them (and some blue ice among the
+     * packed ice of its walls); its windows are ice, the one of the four that the game draws
+     * translucent (its texture has an alpha of 190, the others 255; {@code SpriteContents.java:82},
+     * {@code BakedQuad.java:76}). The counts come from a fortress placed in a snowy plains, not
+     * from the palette alone.
      */
     public static void snowyFortressWeightsBlocksByStrength(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         ChunkPos chunk = new ChunkPos(1200, 1200);
-        StructureStart start = fortressStart(helper, level, chunk);
+        StructureStart start = start(helper, level, "fortress_overworld", chunk);
         BoundingBox box = start.getBoundingBox();
         List<ChunkPos> chunks = chunks(box);
         for (ChunkPos each : chunks) {
@@ -743,14 +1195,15 @@ public final class PaletteGameTests {
     }
 
     /**
-     * A placed snowy fortress wears the accent in the pieces the palette names and nowhere else.
-     * The test reads the world, not the palette, so a piece id the game does not know, or a mixin
-     * that names the wrong piece, fails here.
+     * A placed snowy fortress wears the accent in the pieces the palette names: blue ice is most of
+     * each named piece's wall blocks, and elsewhere it stays at its {@link #SNOWY_BLUE_PERCENT}
+     * blocks in 100 of the main mix. The test reads the world, not the palette, so a piece id the
+     * game does not know, or a mixin that names the wrong piece, fails here.
      */
     public static void placedFortressWearsTheAccentInItsPieces(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         ChunkPos chunk = new ChunkPos(1300, 1300);
-        StructureStart start = fortressStart(helper, level, chunk);
+        StructureStart start = start(helper, level, "fortress_overworld", chunk);
         BoundingBox box = start.getBoundingBox();
         List<ChunkPos> chunks = chunks(box);
         for (ChunkPos each : chunks) {
@@ -764,8 +1217,10 @@ public final class PaletteGameTests {
         StructurePalettes.Accent accent = palette.accent();
         helper.assertTrue(accent != null, "The snowy fortress must name an accent");
         Set<Identifier> named = accent.pieces();
-        Map<Identifier, Integer> accentIn = new LinkedHashMap<>();
-        Map<Identifier, Integer> accentOut = new LinkedHashMap<>();
+        Map<Identifier, Integer> blueIn = new LinkedHashMap<>();
+        Map<Identifier, Integer> wallsIn = new LinkedHashMap<>();
+        int blueOut = 0;
+        int wallsOut = 0;
         for (StructurePiece piece : start.getPieces()) {
             Identifier id = BuiltInRegistries.STRUCTURE_PIECE.getKey(piece.getType());
             BoundingBox pieceBox = piece.getBoundingBox();
@@ -777,63 +1232,217 @@ public final class PaletteGameTests {
                             pieceBox.maxX(),
                             pieceBox.maxY(),
                             pieceBox.maxZ())) {
-                if (!level.getBlockState(pos).is(Blocks.BLUE_ICE)) continue;
+                BlockState state = level.getBlockState(pos);
+                boolean blue = state.is(Blocks.BLUE_ICE);
+                if (!blue && !state.is(Blocks.PACKED_ICE) && !state.is(Blocks.SNOW_BLOCK)) {
+                    continue;
+                }
                 if (named.contains(id)) {
-                    accentIn.merge(id, 1, Integer::sum);
+                    wallsIn.merge(id, 1, Integer::sum);
+                    if (blue) blueIn.merge(id, 1, Integer::sum);
                 } else {
-                    accentOut.merge(id, 1, Integer::sum);
+                    wallsOut++;
+                    if (blue) blueOut++;
                 }
             }
         }
         for (ChunkPos each : chunks) level.setChunkForced(each.x(), each.z(), false);
         System.out.println(
-                "[DSV] Snowy fortress accent: blue ice in "
-                        + accentIn
-                        + ", elsewhere "
-                        + accentOut);
+                "[DSV] Snowy fortress accent: blue ice "
+                        + blueIn
+                        + " of "
+                        + wallsIn
+                        + " wall blocks in the named pieces, "
+                        + blueOut
+                        + " of "
+                        + wallsOut
+                        + " elsewhere");
         helper.assertTrue(
-                accentOut.isEmpty(),
-                "The accent must stay in the pieces the palette names, found blue ice in "
-                        + accentOut);
+                wallsOut > 0
+                        && blueOut * 100 >= wallsOut * (SNOWY_BLUE_PERCENT - 1)
+                        && blueOut * 100 <= wallsOut * (SNOWY_BLUE_PERCENT + 1),
+                "Blue ice must stay at about "
+                        + SNOWY_BLUE_PERCENT
+                        + " blocks in 100 outside the pieces the palette names, got "
+                        + blueOut
+                        + " of "
+                        + wallsOut);
         for (Identifier id : named) {
+            int walls = wallsIn.getOrDefault(id, 0);
+            int blue = blueIn.getOrDefault(id, 0);
             helper.assertTrue(
-                    accentIn.containsKey(id),
-                    "The accent piece " + id + " must wear the accent, found " + accentIn);
+                    walls > 0 && blue * 100 >= walls * ACCENT_PIECE_MIN_BLUE_PERCENT,
+                    "The accent piece "
+                            + id
+                            + " must wear the accent, found "
+                            + blue
+                            + " blue ice of "
+                            + walls
+                            + " wall blocks");
         }
         helper.succeed();
     }
 
-    /** A fortress_overworld start in {@code chunk}, generated as natural generation does. */
-    private static StructureStart fortressStart(
-            GameTestHelper helper, ServerLevel level, ChunkPos chunk) {
-        Holder<Structure> structure =
+    /**
+     * The badlands fortress builds of the red sandstone family alone, as the desert fortress builds
+     * of sandstone: terracotta of any colour would add a second colour to the walls (owner, 28 Nov
+     * 2026).
+     */
+    public static void badlandsFortressUsesNoTerracotta(GameTestHelper helper) {
+        StructurePalettes.Palette palette = palette(helper, "fortress_overworld", Biomes.BADLANDS);
+        for (BlockState target : palette.targets()) {
+            helper.assertTrue(
+                    !target.is(BlockTags.TERRACOTTA),
+                    "The badlands fortress must place no terracotta, found " + target);
+        }
+        StructurePalettes.Choice walls =
+                palette.choiceFor(Blocks.NETHER_BRICKS.defaultBlockState());
+        for (BlockState wall : walls.states()) {
+            helper.assertTrue(
+                    BuiltInRegistries.BLOCK.getKey(wall.getBlock()).getPath().contains("sandstone"),
+                    "The badlands fortress must build its walls of sandstone, found " + wall);
+        }
+        helper.succeed();
+    }
+
+    /**
+     * The soul sand valley village lays soul soil and soul sand and no bone block, and the basalt
+     * deltas village lays no gilded blackstone, among the blocks its ground still mixes (owner, 28
+     * Nov 2026).
+     */
+    public static void villageGroundHoldsNoBoneOrGildedBlocks(GameTestHelper helper) {
+        assertGroundBlocks(
+                helper,
+                Biomes.SOUL_SAND_VALLEY,
+                List.of(Blocks.SOUL_SOIL, Blocks.SOUL_SAND),
+                List.of(Blocks.BONE_BLOCK));
+        assertGroundBlocks(
+                helper,
+                Biomes.BASALT_DELTAS,
+                List.of(Blocks.BLACKSTONE, Blocks.BASALT),
+                List.of(Blocks.GILDED_BLACKSTONE));
+        helper.succeed();
+    }
+
+    private static void assertGroundBlocks(
+            GameTestHelper helper,
+            ResourceKey<Biome> biome,
+            List<Block> expected,
+            List<Block> forbidden) {
+        StructurePalettes.Palette palette = palette(helper, "village_nether", biome);
+        Set<BlockState> placed = new HashSet<>(palette.targets());
+        placed.addAll(palette.ground().states());
+        for (Block block : expected) {
+            helper.assertTrue(
+                    palette.ground().states().contains(block.defaultBlockState()),
+                    "The village in " + biome.identifier() + " must lay " + block);
+        }
+        for (Block block : forbidden) {
+            helper.assertTrue(
+                    placed.stream().noneMatch(state -> state.is(block)),
+                    "The village in " + biome.identifier() + " must place no " + block);
+        }
+    }
+
+    /**
+     * A fortress placed in a jungle grows vines on its walls, each one supported where the game's
+     * own vine rule keeps it; the swamp and plains fortresses grow none (owner, 28 Nov 2026: "just
+     * for the jungle ones").
+     */
+    public static void jungleFortressesGrowVines(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        int x = 1500;
+        for (ResourceKey<Biome> biome :
+                List.<ResourceKey<Biome>>of(
+                        Biomes.JUNGLE, Biomes.SWAMP, Biomes.PLAINS, Biomes.BADLANDS)) {
+            ChunkPos chunk = new ChunkPos(x, 1500);
+            x += 40;
+            StructureStart start = start(helper, level, "fortress_overworld", chunk);
+            BoundingBox box = start.getBoundingBox().inflatedBy(1);
+            List<ChunkPos> chunks = chunks(box);
+            for (ChunkPos each : chunks) {
+                level.setChunkForced(each.x(), each.z(), true);
+                level.getChunk(each.x(), each.z());
+            }
+            fillBiome(helper, level, box, biome);
+            for (ChunkPos each : chunks) place(level, start, each);
+            int vines = 0;
+            for (BlockPos pos :
+                    BlockPos.betweenClosed(
+                            box.minX(),
+                            box.minY(),
+                            box.minZ(),
+                            box.maxX(),
+                            box.maxY(),
+                            box.maxZ())) {
+                BlockState state = level.getBlockState(pos);
+                if (!state.is(Blocks.VINE)) continue;
+                vines++;
+                helper.assertTrue(
+                        state.canSurvive(level, pos), "The vine at " + pos + " must stay attached");
+            }
+            for (ChunkPos each : chunks) level.setChunkForced(each.x(), each.z(), false);
+            System.out.println("[DSV] Fortress vines in " + biome.identifier() + ": " + vines);
+            if (biome == Biomes.JUNGLE) {
+                helper.assertTrue(
+                        vines >= MIN_JUNGLE_VINES,
+                        "The jungle fortress must grow at least "
+                                + MIN_JUNGLE_VINES
+                                + " vines, got "
+                                + vines);
+            } else {
+                helper.assertTrue(
+                        vines == 0,
+                        "The fortress in "
+                                + biome.identifier()
+                                + " must grow no vines, got "
+                                + vines);
+            }
+        }
+        helper.succeed();
+    }
+
+    /**
+     * A start of variant {@code id} in {@code chunk}, assembled as {@code Structure.generate} does
+     * ({@code Structure.java:99-107}) without the island check of {@link SolidGround}, which a flat
+     * test world cannot satisfy.
+     */
+    static StructureStart start(
+            GameTestHelper helper, ServerLevel level, String id, ChunkPos chunk) {
+        Structure structure =
                 level.registryAccess()
                         .lookupOrThrow(Registries.STRUCTURE)
                         .getOrThrow(
                                 ResourceKey.create(
-                                        Registries.STRUCTURE,
-                                        DimensionStructureVariants.of("fortress_overworld")));
+                                        Registries.STRUCTURE, DimensionStructureVariants.of(id)))
+                        .value();
         ChunkGenerator generator = level.getChunkSource().getGenerator();
         var randomState = level.getChunkSource().randomState();
+        Structure.GenerationContext context =
+                new Structure.GenerationContext(
+                        level.registryAccess(),
+                        generator,
+                        generator.getBiomeSource(),
+                        randomState.createClimateSampler(
+                                SamplerContext.builder().enableCaches().build()),
+                        randomState,
+                        level.getStructureTemplateManager(),
+                        level.getSeed(),
+                        chunk,
+                        level,
+                        biome -> true);
         StructureStart start =
                 structure
-                        .value()
-                        .generate(
-                                structure,
-                                level.dimension(),
-                                level.registryAccess(),
-                                generator,
-                                generator.getBiomeSource(),
-                                randomState.createClimateSampler(
-                                        SamplerContext.builder().enableCaches().build()),
-                                randomState,
-                                level.getStructureTemplateManager(),
-                                level.getSeed(),
-                                chunk,
-                                0,
-                                level,
-                                biome -> true);
-        helper.assertTrue(start.isValid(), "fortress_overworld generated no pieces");
+                        .findValidGenerationPoint(context)
+                        .map(
+                                stub ->
+                                        new StructureStart(
+                                                structure,
+                                                chunk,
+                                                0,
+                                                stub.getPiecesBuilder().build()))
+                        .orElse(StructureStart.INVALID_START);
+        helper.assertTrue(start.isValid(), id + " generated no pieces");
         return start;
     }
 
@@ -843,7 +1452,7 @@ public final class PaletteGameTests {
      * FillBiomeCommand.java:127-130}) and rounds each corner down to a quart boundary ({@code
      * :83-89}), so the box goes in cubes small enough to stay under the limit once rounded.
      */
-    private static void fillBiome(
+    static void fillBiome(
             GameTestHelper helper, ServerLevel level, BoundingBox box, ResourceKey<Biome> biome) {
         Holder<Biome> holder =
                 level.registryAccess().lookupOrThrow(Registries.BIOME).getOrThrow(biome);
@@ -875,7 +1484,7 @@ public final class PaletteGameTests {
         }
     }
 
-    private static List<ChunkPos> chunks(BoundingBox box) {
+    static List<ChunkPos> chunks(BoundingBox box) {
         List<ChunkPos> chunks = new ArrayList<>();
         ChunkPos.rangeClosed(
                         ChunkPos.containing(new BlockPos(box.minX(), 0, box.minZ())),
@@ -884,7 +1493,7 @@ public final class PaletteGameTests {
         return chunks;
     }
 
-    private static void place(ServerLevel level, StructureStart start, ChunkPos chunk) {
+    static void place(ServerLevel level, StructureStart start, ChunkPos chunk) {
         start.placeInChunk(
                 level,
                 level.structureManager(),

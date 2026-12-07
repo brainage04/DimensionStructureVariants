@@ -5,7 +5,18 @@
   "mixins": [
     "StructureStartMixin",
     "JigsawStructureMixin",
-    "StructureBlockMixin"
+    "StructureBlockMixin",
+    "StructurePieceMixin",
+    "SinglePoolElementAccess",
+    "RandomizableContainerBlockEntityMixin",
+    "StructureTemplateMixin",
+    "MonsterThroneMixin",
+    "StructureMixin",
+    "ChunkGeneratorMixin",
+    "IcebergFeatureMixin",
+    "BlueIceFeatureMixin",
+    "EndCityPieceMixin",
+    "TemplateStructurePieceAccess"
   ],
   "injectors": {
     "defaultRequire": 1

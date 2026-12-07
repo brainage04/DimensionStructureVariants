@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Measures a cut film the way the review does: stills at every cut, pitch per stage, audio at joins.
+"""Measures a cut film the way the review does: stills at every cut and join, pitch per stage.
 
 usage: measure_film.py FILM.mp4 SIDECAR.json [--json OUT.json]
 
-Streams the film through ffmpeg once for the per-frame difference in the world region and once for
-the 20 ms RMS envelope, so nothing holds a film's frames in memory.
+Streams the film through ffmpeg for the per-frame difference in the world region, so nothing holds
+a film's frames in memory. The film has no sound.
 """
 import json
 import re
@@ -12,6 +12,8 @@ import statistics
 import subprocess
 import sys
 from pathlib import Path
+
+from step_check import repeated
 
 film, sidecar_path = Path(sys.argv[1]), Path(sys.argv[2])
 out_json = None
@@ -44,21 +46,6 @@ def differences():
             current = int(m.group(1))
         elif "YAVG=" in line:
             values[current] = float(line.split("=")[1])
-    return values
-
-
-def rms_envelope():
-    """20 ms RMS in dBFS, one value per 20 ms window."""
-    out = subprocess.run(
-        ["ffmpeg", "-v", "error", "-i", str(film), "-af",
-         "asetnsamples=n=960:p=0,astats=metadata=1:reset=1,"
-         "ametadata=print:key=lavfi.astats.Overall.RMS_level:file=-",
-         "-f", "null", "-"], check=True, capture_output=True, text=True).stdout
-    values = []
-    for line in out.splitlines():
-        if "RMS_level=" in line:
-            text = line.split("=", 1)[1]
-            values.append(float(text) if text not in ("-inf", "inf") else -120.0)
     return values
 
 
@@ -107,50 +94,99 @@ def run_at(frame, limit):
 start_still = run_at(0, 0.05 * medians[0])
 end_still = run_at(frames - 1, 0.05 * medians[-1])
 
-# Frame hashes in the world region, so a repeated picture is named as one.
-hashes = subprocess.run(
-    ["ffmpeg", "-v", "error", "-i", str(film), "-vf", f"{WORLD}", "-f", "framemd5", "-"],
-    check=True, capture_output=True, text=True).stdout
-digests = [line.rsplit(",", 1)[1].strip() for line in hashes.splitlines()
-           if line and not line.startswith("#")]
-repeats = [i for i in range(1, len(digests)) if digests[i] == digests[i - 1]]
-
-# Audio: the 20 ms RMS at each palette join and at each stage cut, against the stage's own median.
-rms = rms_envelope()
-window = 0.25
-
-
-def dip(at):
-    lo = max(0, int((at - window) / 0.02))
-    hi = min(len(rms), int((at + window) / 0.02) + 1)
-    return min(rms[lo:hi]) if hi > lo else None
-
-
-joins = []
+# A repeated picture: inside each half of a stage, a pair of frames whose step is under FRACTION of the
+# median of the steps next to it (step_check.py). Frame hashes cannot do this, because the encoder
+# never gives two copies of a picture the same bytes. The pair across the palette join is left out:
+# the blocks change there, so its step is not the camera's.
+repeats = []
 for shot in shots:
-    at = shot["palette_at_s"]
-    lo = max(0, int((shot["video_start_s"]) / 0.02))
-    hi = min(len(rms), int(shot["video_end_s"] / 0.02))
-    stage_median = statistics.median(rms[lo:hi]) if hi > lo else None
-    joins.append({
-        "join_s": at,
-        "stage_median_db": round(stage_median, 1) if stage_median is not None else None,
-        "join_min_db": round(dip(at), 1) if dip(at) is not None else None,
-        "dip_db": round(stage_median - dip(at), 1) if stage_median is not None and dip(at) is not None else None,
+    first = int(round(shot["video_start_s"] * RATE))
+    join = int(round(shot["palette_at_s"] * RATE))
+    last = int(round(shot["video_end_s"] * RATE))
+    for lo, hi in ((first, join - 1), (join, last - 1)):
+        pairs = [k for k in range(lo, hi) if k in steps]
+        for i in repeated([steps[k] for k in pairs]):
+            repeats.append(pairs[i] + 1)
+
+# The largest flat region of each frame: a block or a roof that fills the frame is one big area of
+# nearly one colour. The world region is scaled to FLAT_WIDTH x FLAT_HEIGHT and a pixel is flat when
+# it differs from the pixel right of it and below it by FLAT_TOLERANCE grey levels or less; the share
+# is the largest 4-connected flat area over the whole region. The sky and the Nether's fog are flat
+# too, so a frame over the limit is looked at, not failed by the number alone.
+FLAT_WIDTH, FLAT_HEIGHT = 128, 72
+FLAT_TOLERANCE = 3
+FLAT_LIMIT = 0.25
+
+
+def flat_shares():
+    proc = subprocess.Popen(
+        ["ffmpeg", "-v", "error", "-i", str(film), "-vf",
+         f"{WORLD},scale={FLAT_WIDTH}:{FLAT_HEIGHT},format=gray", "-f", "rawvideo", "-"],
+        stdout=subprocess.PIPE)
+    size = FLAT_WIDTH * FLAT_HEIGHT
+    shares = []
+    while True:
+        data = proc.stdout.read(size)
+        if len(data) < size:
+            break
+        flat = bytearray(size)
+        for y in range(FLAT_HEIGHT - 1):
+            row = y * FLAT_WIDTH
+            for x in range(FLAT_WIDTH - 1):
+                i = row + x
+                if abs(data[i] - data[i + 1]) <= FLAT_TOLERANCE \
+                        and abs(data[i] - data[i + FLAT_WIDTH]) <= FLAT_TOLERANCE:
+                    flat[i] = 1
+        best = 0
+        for start in range(size):
+            if flat[start] != 1:
+                continue
+            flat[start] = 2
+            stack = [start]
+            area = 0
+            while stack:
+                i = stack.pop()
+                area += 1
+                x = i % FLAT_WIDTH
+                for j in (i - 1 if x else -1, i + 1 if x < FLAT_WIDTH - 1 else -1,
+                          i - FLAT_WIDTH, i + FLAT_WIDTH):
+                    if 0 <= j < size and flat[j] == 1:
+                        flat[j] = 2
+                        stack.append(j)
+            best = max(best, area)
+        shares.append(best / size)
+    proc.wait()
+    return shares
+
+
+shares = flat_shares()
+flat_per_stage = []
+for shot in shots:
+    a = int(round(shot["video_start_s"] * RATE))
+    b = int(round(shot["video_end_s"] * RATE))
+    window = shares[a:b]
+    over = [a + i for i, v in enumerate(window) if v > FLAT_LIMIT]
+    flat_per_stage.append({
+        "stage": shot["stage"],
+        "max_flat_share": round(max(window), 3) if window else None,
+        "frames_over_limit": over,
     })
 
-stage_cuts = []
-for i in range(len(shots) - 1):
-    at = shots[i]["video_end_s"]
-    lo = max(0, int(shots[i]["video_start_s"] / 0.02))
-    hi = min(len(rms), int(shots[i + 1]["video_end_s"] / 0.02))
-    stage_median = statistics.median(rms[lo:hi]) if hi > lo else None
-    stage_cuts.append({
-        "cut_s": at,
-        "stage_median_db": round(stage_median, 1) if stage_median is not None else None,
-        "cut_min_db": round(dip(at), 1) if dip(at) is not None else None,
-        "dip_db": round(stage_median - dip(at), 1) if stage_median is not None and dip(at) is not None else None,
-    })
+# The longest run of frames the world region does not move in, by the review's rule, anywhere in
+# the film: a still the viewer sees. The film's first and last frames count, as in run_at.
+longest_still = 0
+run = 0
+for f in range(len(steps)):
+    stage_median = None
+    for i, shot in enumerate(shots):
+        if int(round(shot["video_start_s"] * RATE)) <= f < int(round(shot["video_end_s"] * RATE)):
+            stage_median = medians[i]
+            break
+    if stage_median is not None and steps[f] < 0.05 * stage_median:
+        run += 1
+        longest_still = max(longest_still, run)
+    else:
+        run = 0
 
 # The palette join: the camera stops on one pose while the palette goes in, and the cut joins the
 # halves on that pose. A join that shows the pose for more than a frame is a halt the viewer sees,
@@ -178,10 +214,10 @@ result = {
     "palette_joins": join_stills,
     "film_start_still_ms": start_still,
     "film_end_still_ms": end_still,
+    "longest_still_ms": round(longest_still * 1000.0 / RATE),
+    "flat_region": flat_per_stage,
     "repeated_frame_pairs": len(repeats),
     "repeated_frames": repeats,
-    "palette_joins_audio": joins,
-    "stage_cuts_audio": stage_cuts,
     "final_pitch_deg": [shot.get("final_pitch_deg") for shot in shots],
 }
 print(json.dumps(result, indent=2))

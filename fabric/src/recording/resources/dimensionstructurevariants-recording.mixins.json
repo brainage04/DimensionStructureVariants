@@ -5,8 +5,13 @@
   "client": [
     "AmbientLoopKeeperMixin",
     "CameraMixin",
+    "ClientLevelMixin",
+    "FramerateLimiterMixin",
+    "ChunkMapMixin",
     "ConnectionMixin",
-    "ServerCommonPacketListenerImplMixin"
+    "SectionOcclusionGraphMixin",
+    "ServerCommonPacketListenerImplMixin",
+    "TicketStorageMixin"
   ],
   "injectors": {
     "defaultRequire": 1

@@ -1,10 +1,15 @@
 package io.github.brainage04.dimensionstructurevariants;
 
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
+import net.minecraft.core.HolderSet;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.levelgen.structure.Structure;
 
 /** Every variant is registered for its target dimension and generates through a structure set. */
@@ -53,6 +58,43 @@ public final class VariantRegistrationGameTests {
             helper.assertTrue(
                     placedStructures.contains(variant.structure()),
                     variant.structure().identifier() + " must belong to a natural structure set");
+        }
+        helper.succeed();
+    }
+
+    /**
+     * Fortresses in the End take their biomes from a tag of their own, as vanilla's End city does
+     * ({@code BiomeTagsProvider.java:209}), so a datapack can add a biome.
+     */
+    public static void fortressEndTakesItsBiomesFromItsOwnTag(GameTestHelper helper) {
+        var registries = helper.getLevel().registryAccess();
+        var biomes = registries.lookupOrThrow(Registries.BIOME);
+        var fortress =
+                registries
+                        .lookupOrThrow(Registries.STRUCTURE)
+                        .getOrThrow(
+                                ResourceKey.create(
+                                        Registries.STRUCTURE,
+                                        DimensionStructureVariants.of("fortress_end")))
+                        .value();
+        TagKey<Biome> tag =
+                TagKey.create(
+                        Registries.BIOME,
+                        DimensionStructureVariants.of("has_structure/fortress_end"));
+        helper.assertTrue(
+                fortress.biomes() instanceof HolderSet.Named<Biome> named
+                        && named.key().equals(tag),
+                "fortress_end must take its biomes from " + tag.location());
+        for (ResourceKey<Biome> land :
+                List.of(Biomes.END_HIGHLANDS, Biomes.END_MIDLANDS, Biomes.END_BARRENS)) {
+            helper.assertTrue(
+                    fortress.biomes().contains(biomes.getOrThrow(land)),
+                    "fortress_end must generate in " + land.identifier());
+        }
+        for (ResourceKey<Biome> void_ : List.of(Biomes.THE_END, Biomes.SMALL_END_ISLANDS)) {
+            helper.assertTrue(
+                    !fortress.biomes().contains(biomes.getOrThrow(void_)),
+                    "fortress_end must not generate in " + void_.identifier());
         }
         helper.succeed();
     }
