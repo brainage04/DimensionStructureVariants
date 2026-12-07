@@ -77,13 +77,13 @@ import net.minecraft.world.level.block.entity.SpawnerBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
-import net.minecraft.world.level.levelgen.densityfunction.DensityFunctions;
 import net.minecraft.world.level.levelgen.LegacyRandomSource;
 import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
 import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
 import net.minecraft.world.level.levelgen.NoiseRouter;
 import net.minecraft.world.level.levelgen.RandomState;
 import net.minecraft.world.level.levelgen.WorldgenRandom;
+import net.minecraft.world.level.levelgen.densityfunction.DensityFunctions;
 import net.minecraft.world.level.levelgen.densityfunction.SamplerContext;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.Structure;
@@ -1433,7 +1433,7 @@ public final class DimensionStructureVariantsFilm {
                                 router.depth(),
                                 router.ridges(),
                                 router.chunkSurfaceLevel(),
-                                DensityFunctions.yClampedGradient(floor, floor + 1, 1.0D, -1.0D)),
+                                DensityFunctions.yClampedGradient(floor, floor + 1, 1.0F, -1.0F)),
                         overworld.materialRule(),
                         overworld.spawnTarget(),
                         floor + depth + 1,

@@ -28,9 +28,11 @@ public enum WindowOptionsGallery {
     private static final int SETTLE_TIMEOUT_TICKS = 1200;
     private static final int STABLE_TICKS = 20;
     private static final int UPDATE_FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
-    private static final List<Block> CANDIDATES = Stream.concat(
-            Stream.of(Blocks.GLASS_PANE, Blocks.IRON_BARS),
-            Blocks.STAINED_GLASS_PANE.asList().stream()).toList();
+    private static final List<Block> CANDIDATES =
+            Stream.concat(
+                            Stream.of(Blocks.GLASS_PANE, Blocks.IRON_BARS),
+                            Blocks.STAINED_GLASS_PANE.asList().stream())
+                    .toList();
 
     public static void capture(
             final ClientGameTestContext context,
@@ -146,10 +148,16 @@ public enum WindowOptionsGallery {
                                 }
                                 for (int index = 0; index < expected.length; index++) {
                                     final BlockPos position = positions.get(index);
-                                    if (client.level.getChunkSource().getChunk(
-                                                    SectionPos.blockToSectionCoord(position.getX()),
-                                                    SectionPos.blockToSectionCoord(position.getZ()),
-                                                    ChunkStatus.FULL, false) == null
+                                    if (client.level
+                                                            .getChunkSource()
+                                                            .getChunk(
+                                                                    SectionPos.blockToSectionCoord(
+                                                                            position.getX()),
+                                                                    SectionPos.blockToSectionCoord(
+                                                                            position.getZ()),
+                                                                    ChunkStatus.FULL,
+                                                                    false)
+                                                    == null
                                             || !client.level
                                                     .getBlockState(position)
                                                     .equals(expected[index])) {

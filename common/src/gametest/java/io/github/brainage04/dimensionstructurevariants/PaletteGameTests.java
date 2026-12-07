@@ -874,7 +874,7 @@ public final class PaletteGameTests {
     private static void fortressSurfacesFollowSourceGeometry(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos origin = helper.absolutePos(new BlockPos(64, 2, 1));
-        BoundingBox box = new BoundingBox(origin, origin.offset(4, 9, 18));
+        BoundingBox box = BoundingBox.fromCorners(origin, origin.offset(4, 9, 18));
         fillBiome(helper, level, box, Biomes.OCEAN);
         List<BlockState> forward = null;
         for (boolean reverse : List.of(false, true)) {
