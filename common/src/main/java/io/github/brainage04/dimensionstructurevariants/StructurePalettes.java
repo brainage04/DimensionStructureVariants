@@ -357,7 +357,8 @@ public final class StructurePalettes {
     /**
      * Sets {@code out} to {@code StructureTemplate.calculateRelativePosition(settings,
      * templatePos).offset(origin)} without allocating ({@code StructureTemplate.transform}, {@code
-     * StructureTemplate.java:456-484} in the 1.16.1 sources, the same arithmetic as 26.3's bytecode).
+     * StructureTemplate.java:456-484} in the 1.16.1 sources, the same arithmetic as 26.3's
+     * bytecode).
      */
     static void placedPosition(
             StructurePlaceSettings settings,

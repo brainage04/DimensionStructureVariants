@@ -40,12 +40,12 @@ import net.minecraft.util.StaticCache2D;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.WorldGenLevel;
-import net.minecraft.world.level.block.Mirror;
-import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.BiomeResolver;
 import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.Mirror;
+import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.chunk.ChunkAccess;
@@ -392,8 +392,8 @@ class StructurePalettesTest {
     private static final BlockPos EDGE_FLOOR = new BlockPos(15, 64, 5);
 
     /**
-     * The block at the chunk's east edge after chunk 0 places a 2x2 purpur floor that straddles
-     * x 15..16, when the world holds a ceiling above the other chunk's half or does not.
+     * The block at the chunk's east edge after chunk 0 places a 2x2 purpur floor that straddles x
+     * 15..16, when the world holds a ceiling above the other chunk's half or does not.
      */
     private static BlockState floorAtChunkEdge(boolean neighbourGenerated) {
         StructurePalettes.Palette palette = palette("end_city_overworld", Biomes.OCEAN);
