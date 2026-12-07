@@ -965,7 +965,8 @@ public final class DimensionStructureVariantsFilm {
                                     .getChunkSource()
                                     .removeTicketWithRadius(TicketType.FORCED, chunk, 0);
                         } else {
-                            // Only a block-ticking chunk is sent to a player (ChunkHolder.java:90-92).
+                            // Only a block-ticking chunk is sent to a player
+                            // (ChunkHolder.java:90-92).
                             build.level
                                     .getChunkSource()
                                     .addTicketWithRadius(
@@ -2979,10 +2980,9 @@ public final class DimensionStructureVariantsFilm {
                     output.resolve("window-options"));
         }
         if (!swap.endRods().isEmpty())
-            captureDetail(context, server, stage, prepared, swap.endRods(), "end-rods", output);
+            captureDetail(context, server, stage, prepared, Blocks.END_ROD, "end-rods", output);
         if (stage.dimension() == Dimension.OVERWORLD && !swap.ladders().isEmpty())
-            captureDetail(
-                    context, server, stage, prepared, swap.ladders(), "ocean-ladders", output);
+            captureDetail(context, server, stage, prepared, Blocks.LADDER, "ocean-ladders", output);
         if (stage.variant().equals("end_city_overworld"))
             captureRejectedShallows(context, server, stage, prepared, output);
     }
@@ -3059,14 +3059,32 @@ public final class DimensionStructureVariantsFilm {
                         + " fixtures");
     }
 
+    /** Where the box holds the block now, with the palette on. */
+    private static List<BlockPos> positionsOf(ServerLevel level, BoundingBox box, Block block) {
+        List<BlockPos> positions = new ArrayList<>();
+        for (BlockPos pos :
+                BlockPos.betweenClosed(
+                        box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ())) {
+            if (level.getBlockState(pos).is(block)) positions.add(pos.immutable());
+        }
+        return positions;
+    }
+
     private static void captureDetail(
             ClientGameTestContext context,
             TestDedicatedServerContext server,
             Stage stage,
             Prepared prepared,
-            List<BlockPos> positions,
+            Block fixture,
             String name,
             Path output) {
+        List<BlockPos> positions =
+                server.computeOnServer(
+                        minecraftServer ->
+                                positionsOf(
+                                        minecraftServer.getLevel(stage.dimension().level),
+                                        prepared.swap().box(),
+                                        fixture));
         ShowcaseCamera.Pose pose = detailPose(server, stage, positions);
         context.runOnClient(client -> ShowcaseCamera.hold(pose));
         settle(context, stage, prepared);

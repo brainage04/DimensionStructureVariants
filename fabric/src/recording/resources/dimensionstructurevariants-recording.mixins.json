@@ -8,6 +8,7 @@
     "FramerateLimiterMixin",
     "ChunkMapMixin",
     "ConnectionMixin",
+    "SectionOcclusionGraphMixin",
     "ServerCommonPacketListenerImplMixin",
     "TicketStorageMixin"
   ],
