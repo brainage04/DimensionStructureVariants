@@ -161,6 +161,11 @@ public final class DimensionStructureVariantsFilm {
     /** How far the camera stays from every block of the structure (and the End's islands). */
     private static final double REQUIRED_CLEARANCE = 10.0D;
 
+    private static final double DETAIL_DISTANCE_BLOCKS = 12.0D;
+    private static final double DETAIL_EYE_HEIGHT = 1.5D;
+    private static final float DETAIL_YAW_DEGREES = -90.0F;
+    private static final float DETAIL_PITCH_DEGREES = 4.0F;
+
     /** Chunks loaded and fed to the GameTest server in one task, so no task blocks for long. */
     private static final int CHUNK_BATCH = 96;
 
@@ -890,6 +895,14 @@ public final class DimensionStructureVariantsFilm {
             if (!build.forced.contains(chunk)) held.add(chunk);
         }
         loadChunks(server, build, held);
+        server.runOnServer(
+                minecraftServer ->
+                        build.forced.removeIf(
+                                chunk -> {
+                                    if (filled.contains(chunk.x(), chunk.z())) return false;
+                                    build.level.setChunkForced(chunk.x(), chunk.z(), false);
+                                    return true;
+                                }));
         prepared = withForced(prepared, build.forced);
         server.runOnServer(
                 minecraftServer -> fillBiome(build.level, filled, stage.biome(), stage.id()));
@@ -1410,7 +1423,6 @@ public final class DimensionStructureVariantsFilm {
         return start;
     }
 
-    @SuppressWarnings("deprecation")
     private static Structure.GenerationContext seaContext(
             Build build, ChunkPos chunk, int floor, int depth) {
         NoiseGeneratorSettings overworld =
@@ -1420,6 +1432,8 @@ public final class DimensionStructureVariantsFilm {
                         .getOrThrow(NoiseGeneratorSettings.OVERWORLD)
                         .value();
         NoiseRouter router = overworld.noiseRouter();
+        // deprecated-api: Preserve the required noise flag (NoiseGeneratorSettings.java:32).
+        @SuppressWarnings("deprecation")
         NoiseGeneratorSettings settings =
                 new NoiseGeneratorSettings(
                         overworld.noiseSettings(),
@@ -2840,9 +2854,12 @@ public final class DimensionStructureVariantsFilm {
                                 Comparator.<BlockPos>comparingInt(BlockPos::getX)
                                         .thenComparingInt(BlockPos::getZ))
                         .orElseThrow();
-        double distance = REQUIRED_CLEARANCE + STAGE_PADDING;
         return new ShowcaseCamera.Pose(
-                target.getX() - distance, target.getY() + 1.5D, target.getZ() + 0.5D, -90.0F, 4.0F);
+                target.getX() - DETAIL_DISTANCE_BLOCKS,
+                target.getY() + DETAIL_EYE_HEIGHT,
+                target.getZ() + 0.5D,
+                DETAIL_YAW_DEGREES,
+                DETAIL_PITCH_DEGREES);
     }
 
     private static void captureDetail(
@@ -2902,15 +2919,12 @@ public final class DimensionStructureVariantsFilm {
                             .disableCounterPrefix()
                             .withDestinationDir(
                                     output.resolve("alignment-edge-cases").resolve(stage.group())));
-            System.out.println(
-                    "[DSV] rejected alignment preview "
-                            + stage.id()
-                            + " depth="
-                            + depth
-                            + " seabed="
-                            + seabed
-                            + " city-bottom="
-                            + prepared.occupied().minY());
+            DimensionStructureVariants.LOGGER.info(
+                    "[DSV] rejected alignment preview {} depth={} seabed={} city-bottom={}",
+                    stage.id(),
+                    depth,
+                    seabed,
+                    prepared.occupied().minY());
         }
     }
 

@@ -875,6 +875,7 @@ public final class PaletteGameTests {
         ServerLevel level = helper.getLevel();
         BlockPos origin = helper.absolutePos(new BlockPos(64, 2, 1));
         BoundingBox box = BoundingBox.fromCorners(origin, origin.offset(4, 9, 18));
+        for (ChunkPos chunk : chunks(box)) level.getChunk(chunk.x(), chunk.z());
         fillBiome(helper, level, box, Biomes.OCEAN);
         List<BlockState> forward = null;
         for (boolean reverse : List.of(false, true)) {
