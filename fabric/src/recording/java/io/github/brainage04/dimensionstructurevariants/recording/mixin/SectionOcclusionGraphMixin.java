@@ -6,6 +6,8 @@ import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.minecraft.client.renderer.SectionOcclusionGraph;
 import net.minecraft.client.renderer.ViewArea;
 import net.minecraft.client.renderer.chunk.SectionRenderDispatcher;
+import net.minecraft.core.SectionPos;
+import net.minecraft.util.Mth;
 import net.minecraft.world.level.ChunkPos;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -17,12 +19,18 @@ import org.spongepowered.asm.mixin.injection.At;
  * loads only the structure's chunks and the camera orbits well clear of them, but the occlusion
  * graph starts at the camera's section and waits for its chunk
  * (SectionOcclusionGraph.java:273-275), so nothing would ever be built. A camera over an unloaded
- * chunk starts the graph the way a camera above the world does
- * (SectionOcclusionGraph.java:215-249): from the top layer, down through the loaded chunks.
+ * chunk starts the graph the way a camera outside the world does
+ * (SectionOcclusionGraph.java:215-249), but from the layer of the camera's own height instead of
+ * the top or bottom layer: the graph only descends |dy| sections from the camera
+ * (SectionOcclusionGraph.java:381-383), so a camera near the sea floor never reached from the top
+ * layer would draw nothing.
  */
 @Mixin(SectionOcclusionGraph.class)
 abstract class SectionOcclusionGraphMixin {
     @Shadow @Final private LongOpenHashSet loadedChunks;
+
+    private boolean dimensionstructurevariants$seedFromCameraLayer;
+    private int dimensionstructurevariants$cameraSectionY;
 
     @WrapOperation(
             method = "initializeQueueForFullUpdate",
@@ -36,7 +44,24 @@ abstract class SectionOcclusionGraphMixin {
             ViewArea area,
             long sectionNode,
             Operation<SectionRenderDispatcher.RenderSection> original) {
-        if (!this.loadedChunks.contains(ChunkPos.fromSectionNode(sectionNode))) return null;
-        return original.call(area, sectionNode);
+        dimensionstructurevariants$seedFromCameraLayer =
+                !this.loadedChunks.contains(ChunkPos.fromSectionNode(sectionNode));
+        if (!dimensionstructurevariants$seedFromCameraLayer)
+            return original.call(area, sectionNode);
+        dimensionstructurevariants$cameraSectionY = SectionPos.y(sectionNode);
+        return null;
+    }
+
+    @WrapOperation(
+            method = "initializeQueueForFullUpdate",
+            at =
+                    @At(
+                            value = "INVOKE",
+                            target = "Lnet/minecraft/client/renderer/ViewArea;maxSectionY()I",
+                            ordinal = 0))
+    private int dimensionstructurevariants$seedLayer(ViewArea area, Operation<Integer> original) {
+        if (!dimensionstructurevariants$seedFromCameraLayer) return original.call(area);
+        return Mth.clamp(
+                dimensionstructurevariants$cameraSectionY, area.minSectionY(), original.call(area));
     }
 }
