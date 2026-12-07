@@ -17,8 +17,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * pauses the client while a long server task runs (loading and placing the next stage can take 45
  * seconds on a loaded test host), so it cannot answer the server's keepalive, which vanilla drops
  * after 15 seconds. The server still sends a keepalive every 15 seconds so the client's 30 second
- * read timeout (Connection.java:433) never fires on a silent connection. Only the client GameTest
- * loads this.
+ * read timeout (Connection.java:433) never fires on a silent connection, and a reply to an earlier
+ * challenge is ignored (ServerCommonPacketListenerImpl.java:80-87). Only the client GameTest loads
+ * this.
  */
 @Mixin(ServerCommonPacketListenerImpl.class)
 abstract class ServerCommonPacketListenerImplMixin {
@@ -36,6 +37,17 @@ abstract class ServerCommonPacketListenerImplMixin {
             ServerCommonPacketListenerImpl listener, Component reason) {
         keepAlivePending = false;
     }
+
+    @Redirect(
+            method = "handleKeepAlive",
+            at =
+                    @At(
+                            value = "INVOKE",
+                            target =
+                                    "Lnet/minecraft/server/network/ServerCommonPacketListenerImpl;disconnect(Lnet/minecraft/network/chat/Component;)V",
+                            ordinal = 0))
+    private void dimensionstructurevariants$ignoreLateKeepAlive(
+            ServerCommonPacketListenerImpl listener, Component reason) {}
 
     /**
      * Drops the hurt flash of a mob hit by a spear. Minecraft 26.3 registers the spear damage type
