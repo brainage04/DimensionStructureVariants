@@ -55,9 +55,7 @@ public final class EndShipMooring {
         seabed.defaultReturnValue(Integer.MIN_VALUE);
         for (StructurePiece piece : pieces) {
             BoundingBox moved = piece.getBoundingBox().moved(0, dy, 0);
-            if (!inside(area, moved)
-                    || moved.minY() < area.minY()
-                    || moved.maxY() > area.maxY()) {
+            if (!inside(area, moved) || moved.minY() < area.minY() || moved.maxY() > area.maxY()) {
                 return OptionalInt.empty();
             }
             boolean ship = isShip(piece);
@@ -106,8 +104,7 @@ public final class EndShipMooring {
             Structure.GenerationContext context, int x, int z, int waterSurfaceY) {
         NoiseColumn column =
                 context.chunkGenerator()
-                        .getBaseColumn(
-                                x, z, context.heightAccessor(), context.randomState());
+                        .getBaseColumn(x, z, context.heightAccessor(), context.randomState());
         return column.getBlock(waterSurfaceY).getFluidState().is(FluidTags.WATER)
                 && column.getBlock(waterSurfaceY + 1).isAir();
     }

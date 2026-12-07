@@ -22,8 +22,9 @@ abstract class ChunkMapMixin {
         if (window == null) return;
         if (player.getChunkTrackingView() != window) {
             // ChunkMap.java:1115-1116 sends the cache centre only for its circular Positioned view.
-            player.connection.send(new ClientboundSetChunkCacheCenterPacket(
-                    player.chunkPosition().x(), player.chunkPosition().z()));
+            player.connection.send(
+                    new ClientboundSetChunkCacheCenterPacket(
+                            player.chunkPosition().x(), player.chunkPosition().z()));
             this.applyChunkTrackingView(player, window);
         }
         ci.cancel();

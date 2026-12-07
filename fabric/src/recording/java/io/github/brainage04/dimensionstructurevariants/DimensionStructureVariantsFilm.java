@@ -29,8 +29,8 @@ import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.Options;
 import net.minecraft.client.OptionInstance;
+import net.minecraft.client.Options;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
@@ -44,8 +44,8 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.commands.FillBiomeCommand;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ChunkTrackingView;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.permissions.PermissionSet;
 import net.minecraft.tags.BiomeTags;
@@ -77,8 +77,8 @@ import net.minecraft.world.level.block.entity.SpawnerBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
+import net.minecraft.world.level.levelgen.densityfunction.DensityFunctions;
 import net.minecraft.world.level.levelgen.LegacyRandomSource;
-import net.minecraft.world.level.levelgen.DensityFunctions;
 import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
 import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
 import net.minecraft.world.level.levelgen.NoiseRouter;
@@ -147,6 +147,7 @@ public final class DimensionStructureVariantsFilm {
 
     /** Blocks a structure may float above the flat world's ground before it is moved onto it. */
     private static final int FOUNDATION_DEPTH = 8;
+
     private static final int MAX_SHIP_LAYOUTS = 256;
 
     private static final int SEA_DEPTH = 96;
@@ -233,8 +234,10 @@ public final class DimensionStructureVariantsFilm {
             implements ChunkTrackingView {
         @Override
         public boolean contains(int x, int z, boolean includeNeighbors) {
-            return x >= this.range.minX() && x <= this.range.maxX()
-                    && z >= this.range.minZ() && z <= this.range.maxZ();
+            return x >= this.range.minX()
+                    && x <= this.range.maxX()
+                    && z >= this.range.minZ()
+                    && z <= this.range.maxZ();
         }
 
         @Override
@@ -246,6 +249,7 @@ public final class DimensionStructureVariantsFilm {
     private static void setStageWindow(ChunkRange range) {
         stageWindow = range;
     }
+
     /** The flags every block write of the palette switch carries: the client learns each block. */
     private static final int SWITCH_FLAGS =
             Block.UPDATE_CLIENTS
@@ -638,7 +642,8 @@ public final class DimensionStructureVariantsFilm {
                 Group definition = OVERWORLD_GROUPS.get(key.groupIndex());
                 group = definition.id();
                 ground = definition.ground();
-                if (System.getenv("DSV_GALLERY") == null && OCEAN_GROUPS.contains(group)
+                if (System.getenv("DSV_GALLERY") == null
+                        && OCEAN_GROUPS.contains(group)
                         && !group.equals(FILMED_OCEAN.get(key.variant()))) {
                     continue;
                 }
@@ -763,8 +768,12 @@ public final class DimensionStructureVariantsFilm {
      * z, then y. The shot opens on the same pieces in their vanilla blocks.
      */
     private record Swap(
-            BoundingBox box, BlockState[] palette, Map<BlockPos, BlockState> foundations,
-            List<BlockPos> windows, List<BlockPos> endRods, List<BlockPos> ladders) {}
+            BoundingBox box,
+            BlockState[] palette,
+            Map<BlockPos, BlockState> foundations,
+            List<BlockPos> windows,
+            List<BlockPos> endRods,
+            List<BlockPos> ladders) {}
 
     /** The parts of a stage that are found one server task after the other. */
     private static final class Build {
@@ -864,9 +873,14 @@ public final class DimensionStructureVariantsFilm {
                 });
 
         Prepared[] plan = new Prepared[1];
-        int maxRenderDistance = context.computeOnClient(client ->
-                ((OptionInstance.IntRangeBase) client.options.renderDistance().values()).maxInclusive());
-        server.runOnServer(minecraftServer -> plan[0] = plan(build, stage, halfFov, maxRenderDistance));
+        int maxRenderDistance =
+                context.computeOnClient(
+                        client ->
+                                ((OptionInstance.IntRangeBase)
+                                                client.options.renderDistance().values())
+                                        .maxInclusive());
+        server.runOnServer(
+                minecraftServer -> plan[0] = plan(build, stage, halfFov, maxRenderDistance));
         Prepared prepared = plan[0];
 
         ChunkRange filled = chunkRange(build.occupied, STAGE_PADDING);
@@ -1138,9 +1152,12 @@ public final class DimensionStructureVariantsFilm {
         for (int i = 0; i < shown.length; i++) {
             if (shown[i] != palette[i]) differing++;
             if (System.getenv("DSV_GALLERY") != null) {
-                List<BlockPos> positions = shown[i].is(Blocks.NETHER_BRICK_FENCE) ? windows
-                        : shown[i].is(Blocks.END_ROD) ? endRods
-                        : shown[i].is(Blocks.LADDER) ? ladders : null;
+                List<BlockPos> positions =
+                        shown[i].is(Blocks.NETHER_BRICK_FENCE)
+                                ? windows
+                                : shown[i].is(Blocks.END_ROD)
+                                        ? endRods
+                                        : shown[i].is(Blocks.LADDER) ? ladders : null;
                 if (positions != null) {
                     int x = i % box.getXSpan();
                     int z = (i / box.getXSpan()) % box.getZSpan();
@@ -1164,8 +1181,13 @@ public final class DimensionStructureVariantsFilm {
         if (differing == 0) {
             throw new AssertionError(stage.id() + " looks the same with and without its palette");
         }
-        return new Swap(box, palette, foundations, List.copyOf(windows),
-                List.copyOf(endRods), List.copyOf(ladders));
+        return new Swap(
+                box,
+                palette,
+                foundations,
+                List.copyOf(windows),
+                List.copyOf(endRods),
+                List.copyOf(ladders));
     }
 
     /**
@@ -1344,25 +1366,39 @@ public final class DimensionStructureVariantsFilm {
                 EndCityPieces.startHouseTower(
                         build.level.getStructureTemplateManager(),
                         new BlockPos(chunk.getBlockX(7), surface, chunk.getBlockZ(7)),
-                        rotation, pieces, random);
+                        rotation,
+                        pieces,
+                        random);
                 if (pieces.stream().noneMatch(EndShipMooring::isShip)) continue;
-                int bottom = pieces.stream().mapToInt(piece -> piece.getBoundingBox().minY()).min().orElseThrow();
-                int keel = pieces.stream().filter(EndShipMooring::isShip)
-                        .mapToInt(piece -> piece.getBoundingBox().minY()).min().orElseThrow();
+                int bottom =
+                        pieces.stream()
+                                .mapToInt(piece -> piece.getBoundingBox().minY())
+                                .min()
+                                .orElseThrow();
+                int keel =
+                        pieces.stream()
+                                .filter(EndShipMooring::isShip)
+                                .mapToInt(piece -> piece.getBoundingBox().minY())
+                                .min()
+                                .orElseThrow();
                 int requiredDepth = EndShipMooring.SHIP_DRAFT + keel - bottom;
                 if (requiredDepth <= DEEP_PREVIEW_DEPTH) continue;
                 for (int depth : new int[] {DEEP_PREVIEW_DEPTH, SHALLOW_PREVIEW_DEPTH}) {
-                    Structure.GenerationContext shallow = seaContext(build, chunk,
-                            surface + SEA_DEPTH - depth, depth);
+                    Structure.GenerationContext shallow =
+                            seaContext(build, chunk, surface + SEA_DEPTH - depth, depth);
                     if (EndShipMooring.moor(shallow, pieces, surface + SEA_DEPTH).isPresent())
-                        throw new AssertionError("Expected the aligned city to refuse a " + depth + "-block sea");
+                        throw new AssertionError(
+                                "Expected the aligned city to refuse a " + depth + "-block sea");
                 }
                 if (EndShipMooring.moor(sea, pieces, surface + SEA_DEPTH).isEmpty()) continue;
-                return new StructureStart(build.structure.value(), chunk, 0,
-                        new PiecesContainer(pieces));
+                return new StructureStart(
+                        build.structure.value(), chunk, 0, new PiecesContainer(pieces));
             }
-            throw new AssertionError("No aligned floating ship fits this stage after "
-                    + MAX_SHIP_LAYOUTS + " layouts: " + stage.id());
+            throw new AssertionError(
+                    "No aligned floating ship fits this stage after "
+                            + MAX_SHIP_LAYOUTS
+                            + " layouts: "
+                            + stage.id());
         }
         // Overworld and Nether stages stand on ground the test gives the stage's biome afterwards.
         StructureStart start =
@@ -1375,30 +1411,56 @@ public final class DimensionStructureVariantsFilm {
     }
 
     @SuppressWarnings("deprecation")
-    private static Structure.GenerationContext seaContext(Build build, ChunkPos chunk, int floor, int depth) {
-        NoiseGeneratorSettings overworld = build.level.registryAccess()
-                .lookupOrThrow(Registries.NOISE_SETTINGS)
-                .getOrThrow(NoiseGeneratorSettings.OVERWORLD).value();
+    private static Structure.GenerationContext seaContext(
+            Build build, ChunkPos chunk, int floor, int depth) {
+        NoiseGeneratorSettings overworld =
+                build.level
+                        .registryAccess()
+                        .lookupOrThrow(Registries.NOISE_SETTINGS)
+                        .getOrThrow(NoiseGeneratorSettings.OVERWORLD)
+                        .value();
         NoiseRouter router = overworld.noiseRouter();
-        NoiseGeneratorSettings settings = new NoiseGeneratorSettings(
-                overworld.noiseSettings(), overworld.defaultBlock(),
-                Blocks.WATER.defaultBlockState(),
-                new NoiseRouter(router.temperature(), router.vegetation(), router.continents(),
-                        router.erosion(), router.depth(), router.ridges(), router.chunkSurfaceLevel(),
-                        DensityFunctions.yClampedGradient(floor, floor + 1, 1.0D, -1.0D)),
-                overworld.materialRule(), overworld.spawnTarget(), floor + depth + 1,
-                overworld.disableMobGeneration(), java.util.Optional.empty(),
-                overworld.useLegacyRandomSource(), overworld.debugFunctions());
-        NoiseBasedChunkGenerator generator = new NoiseBasedChunkGenerator(
-                build.level.getChunkSource().getGenerator().getBiomeSource(), Holder.direct(settings));
-        RandomState randomState = RandomState.create(
-                build.level.registryAccess().lookupOrThrow(Registries.NOISE),
-                build.level.getSeed(), settings);
-        return new Structure.GenerationContext(build.level.registryAccess(), generator,
+        NoiseGeneratorSettings settings =
+                new NoiseGeneratorSettings(
+                        overworld.noiseSettings(),
+                        overworld.defaultBlock(),
+                        Blocks.WATER.defaultBlockState(),
+                        new NoiseRouter(
+                                router.temperature(),
+                                router.vegetation(),
+                                router.continents(),
+                                router.erosion(),
+                                router.depth(),
+                                router.ridges(),
+                                router.chunkSurfaceLevel(),
+                                DensityFunctions.yClampedGradient(floor, floor + 1, 1.0D, -1.0D)),
+                        overworld.materialRule(),
+                        overworld.spawnTarget(),
+                        floor + depth + 1,
+                        overworld.disableMobGeneration(),
+                        java.util.Optional.empty(),
+                        overworld.useLegacyRandomSource(),
+                        overworld.debugFunctions());
+        NoiseBasedChunkGenerator generator =
+                new NoiseBasedChunkGenerator(
+                        build.level.getChunkSource().getGenerator().getBiomeSource(),
+                        Holder.direct(settings));
+        RandomState randomState =
+                RandomState.create(
+                        build.level.registryAccess().lookupOrThrow(Registries.NOISE),
+                        build.level.getSeed(),
+                        settings);
+        return new Structure.GenerationContext(
+                build.level.registryAccess(),
+                generator,
                 generator.getBiomeSource(),
                 randomState.createClimateSampler(SamplerContext.builder().enableCaches().build()),
-                randomState, build.level.getStructureTemplateManager(), build.level.getSeed(),
-                chunk, build.level, biome -> true);
+                randomState,
+                build.level.getStructureTemplateManager(),
+                build.level.getSeed(),
+                chunk,
+                build.level,
+                biome -> true);
     }
 
     /**
@@ -1533,11 +1595,15 @@ public final class DimensionStructureVariantsFilm {
         int renderDistance = Math.max(MIN_RENDER_DISTANCE, requiredDistance(padded, samples));
         int watchY = (int) Math.min(level.getMaxY() - 4, build.occupied.maxY() + WATCH_HEIGHT);
         BlockPos watch = BlockPos.containing(orbit.centreX(), watchY, orbit.centreZ());
-        ShowcaseCamera.Pose watchPose = new ShowcaseCamera.Pose(watch.getX(), watchY, watch.getZ(), 0, 0);
+        ShowcaseCamera.Pose watchPose =
+                new ShowcaseCamera.Pose(watch.getX(), watchY, watch.getZ(), 0, 0);
         int viewDistance = requiredDistance(padded, new ShowcaseCamera.Pose[] {watchPose});
         if (renderDistance > maxRenderDistance || viewDistance > maxRenderDistance)
-            throw new AssertionError("The whole structure exceeds the client's supported chunk range "
-                    + maxRenderDistance + ": " + stage.id());
+            throw new AssertionError(
+                    "The whole structure exceeds the client's supported chunk range "
+                            + maxRenderDistance
+                            + ": "
+                            + stage.id());
         System.out.println(
                 String.format(
                         Locale.ROOT,
@@ -2152,11 +2218,7 @@ public final class DimensionStructureVariantsFilm {
         double halfZ = box.getZSpan() / 2.0D;
         double up = box.getYSpan() / 2.0D;
         double base = startRadius(halfX, halfZ, up, halfFov);
-        Solids solids =
-                new Solids(
-                        level,
-                        stage.hasGround() ? groundY : Integer.MIN_VALUE,
-                        box);
+        Solids solids = new Solids(level, stage.hasGround() ? groundY : Integer.MIN_VALUE, box);
         double ground = groundLevel(stage, box, groundY);
         for (int round = 0; round < ORBIT_ROUNDS; round++) {
             double radius = base + round * 6.0D;
@@ -2249,7 +2311,8 @@ public final class DimensionStructureVariantsFilm {
     }
 
     private static int columnTop(ServerLevel level, int x, int z) {
-        if (!stageWindow.contains(SectionPos.blockToSectionCoord(x), SectionPos.blockToSectionCoord(z)))
+        if (!stageWindow.contains(
+                SectionPos.blockToSectionCoord(x), SectionPos.blockToSectionCoord(z)))
             return level.getMinY();
         if (!level.hasChunk(SectionPos.blockToSectionCoord(x), SectionPos.blockToSectionCoord(z)))
             throw new IllegalStateException("The staged terrain is not loaded at " + x + ", " + z);
@@ -2259,10 +2322,10 @@ public final class DimensionStructureVariantsFilm {
 
     private static double startRadius(double halfX, double halfZ, double up, double halfFov) {
         double enclosingSphere = Math.sqrt(halfX * halfX + halfZ * halfZ + up * up);
-        return Math.max(Math.max(halfX, halfZ) + REQUIRED_CLEARANCE,
+        return Math.max(
+                Math.max(halfX, halfZ) + REQUIRED_CLEARANCE,
                 CameraPlan.framingRadius(enclosingSphere, Math.toRadians(halfFov)));
     }
-
 
     /**
      * Removes the blocks that stand on the stage's ground before the structure is built: a mushroom
@@ -2294,7 +2357,6 @@ public final class DimensionStructureVariantsFilm {
         }
         return removed;
     }
-
 
     /**
      * Whether every point of the path, half a block of circle apart, keeps its distance from blocks
@@ -2331,7 +2393,8 @@ public final class DimensionStructureVariantsFilm {
         }
 
         private long cell(int cellX, int cellY, int cellZ) {
-            if (!stageWindow.contains(SectionPos.blockToSectionCoord(cellX * 4),
+            if (!stageWindow.contains(
+                    SectionPos.blockToSectionCoord(cellX * 4),
                     SectionPos.blockToSectionCoord(cellZ * 4))) return 0L;
             long key = BlockPos.asLong(cellX, cellY, cellZ);
             Long known = cells.get(key);
@@ -2460,7 +2523,8 @@ public final class DimensionStructureVariantsFilm {
             waitForRegionLoaded(context, stage, prepared);
             BitSet after = settle(context, stage, prepared);
             if (pass == MAX_REHEARSALS && !after.equals(baseline))
-                throw new AssertionError("The stage still builds new sections after rehearsals: " + stage.id());
+                throw new AssertionError(
+                        "The stage still builds new sections after rehearsals: " + stage.id());
             boolean converged = after.equals(baseline);
             System.out.println(
                     "[DSV] "
@@ -2689,15 +2753,17 @@ public final class DimensionStructureVariantsFilm {
         // stage's setup.
         context.waitTicks(6);
         if (System.getenv("DSV_GALLERY") != null) {
-            context.runOnClient(client -> {
-                ClientGameTestRecordingHud.clear();
-                StageCaptionPanel.clear();
-            });
+            context.runOnClient(
+                    client -> {
+                        ClientGameTestRecordingHud.clear();
+                        StageCaptionPanel.clear();
+                    });
             context.runOnClient(client -> ShowcaseCamera.hold(orbit, CameraPlan.PALETTE_FRAME));
             settle(context, stage, prepared);
-            context.takeScreenshot(TestScreenshotOptions.of(structureOf(stage))
-                    .disableCounterPrefix()
-                    .withDestinationDir(Path.of("build", "dsv-gallery", stage.group())));
+            context.takeScreenshot(
+                    TestScreenshotOptions.of(structureOf(stage))
+                            .disableCounterPrefix()
+                            .withDestinationDir(Path.of("build", "dsv-gallery", stage.group())));
             captureDetails(context, server, stage, prepared);
         }
         System.out.println(
@@ -2741,14 +2807,23 @@ public final class DimensionStructureVariantsFilm {
         }
     }
 
-    private static void captureDetails(ClientGameTestContext context,
-            TestDedicatedServerContext server, Stage stage, Prepared prepared) {
+    private static void captureDetails(
+            ClientGameTestContext context,
+            TestDedicatedServerContext server,
+            Stage stage,
+            Prepared prepared) {
         Path output = Path.of("build", "dsv-gallery");
         Swap swap = prepared.swap();
         if (!swap.windows().isEmpty() && structureOf(stage).equals("fortress")) {
             ShowcaseCamera.Pose pose = detailPose(swap.windows());
-            WindowOptionsGallery.capture(context, server, stage.dimension().level,
-                    stage.group(), swap.windows(), pose, output.resolve("window-options"));
+            WindowOptionsGallery.capture(
+                    context,
+                    server,
+                    stage.dimension().level,
+                    stage.group(),
+                    swap.windows(),
+                    pose,
+                    output.resolve("window-options"));
         }
         if (!swap.endRods().isEmpty())
             captureDetail(context, stage, prepared, swap.endRods(), "end-rods", output);
@@ -2759,53 +2834,83 @@ public final class DimensionStructureVariantsFilm {
     }
 
     private static ShowcaseCamera.Pose detailPose(List<BlockPos> positions) {
-        BlockPos target = positions.stream().min(Comparator.comparingInt(BlockPos::getX)
-                .thenComparingInt(BlockPos::getZ)).orElseThrow();
+        BlockPos target =
+                positions.stream()
+                        .min(
+                                Comparator.<BlockPos>comparingInt(BlockPos::getX)
+                                        .thenComparingInt(BlockPos::getZ))
+                        .orElseThrow();
         double distance = REQUIRED_CLEARANCE + STAGE_PADDING;
-        return new ShowcaseCamera.Pose(target.getX() - distance, target.getY() + 1.5D,
-                target.getZ() + 0.5D, -90.0F, 4.0F);
+        return new ShowcaseCamera.Pose(
+                target.getX() - distance, target.getY() + 1.5D, target.getZ() + 0.5D, -90.0F, 4.0F);
     }
 
-    private static void captureDetail(ClientGameTestContext context, Stage stage,
-            Prepared prepared, List<BlockPos> positions, String name, Path output) {
+    private static void captureDetail(
+            ClientGameTestContext context,
+            Stage stage,
+            Prepared prepared,
+            List<BlockPos> positions,
+            String name,
+            Path output) {
         ShowcaseCamera.Pose pose = detailPose(positions);
         context.runOnClient(client -> ShowcaseCamera.hold(pose));
         settle(context, stage, prepared);
-        context.takeScreenshot(TestScreenshotOptions.of(name)
-                .disableCounterPrefix()
-                .withDestinationDir(output.resolve("details").resolve(stage.group())));
+        context.takeScreenshot(
+                TestScreenshotOptions.of(name)
+                        .disableCounterPrefix()
+                        .withDestinationDir(output.resolve("details").resolve(stage.group())));
     }
 
-    private static void captureRejectedShallows(ClientGameTestContext context,
-            TestDedicatedServerContext server, Stage stage, Prepared prepared, Path output) {
+    private static void captureRejectedShallows(
+            ClientGameTestContext context,
+            TestDedicatedServerContext server,
+            Stage stage,
+            Prepared prepared,
+            Path output) {
         for (int depth : new int[] {DEEP_PREVIEW_DEPTH, SHALLOW_PREVIEW_DEPTH}) {
             int seabed = prepared.groundY() + SEA_DEPTH - depth;
             List<ChunkPos> positions = chunks(prepared.padded());
             for (int from = 0; from < positions.size(); from += CHUNK_BATCH) {
-                List<ChunkPos> batch = positions.subList(from, Math.min(positions.size(), from + CHUNK_BATCH));
-                server.runOnServer(minecraftServer -> {
-                    ServerLevel level = minecraftServer.getLevel(stage.dimension().level);
-                    BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
-                    for (ChunkPos chunk : batch) {
-                        for (int x = chunk.getMinBlockX(); x <= chunk.getMaxBlockX(); x++) {
-                            for (int z = chunk.getMinBlockZ(); z <= chunk.getMaxBlockZ(); z++) {
-                                for (int y = prepared.groundY() + 1; y <= seabed; y++) {
-                                    level.setBlock(cursor.set(x, y, z), Blocks.GRAVEL.defaultBlockState(),
-                                            SWITCH_FLAGS);
+                List<ChunkPos> batch =
+                        positions.subList(from, Math.min(positions.size(), from + CHUNK_BATCH));
+                server.runOnServer(
+                        minecraftServer -> {
+                            ServerLevel level = minecraftServer.getLevel(stage.dimension().level);
+                            BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+                            for (ChunkPos chunk : batch) {
+                                for (int x = chunk.getMinBlockX(); x <= chunk.getMaxBlockX(); x++) {
+                                    for (int z = chunk.getMinBlockZ();
+                                            z <= chunk.getMaxBlockZ();
+                                            z++) {
+                                        for (int y = prepared.groundY() + 1; y <= seabed; y++) {
+                                            level.setBlock(
+                                                    cursor.set(x, y, z),
+                                                    Blocks.GRAVEL.defaultBlockState(),
+                                                    SWITCH_FLAGS);
+                                        }
+                                    }
                                 }
                             }
-                        }
-                    }
-                });
+                        });
             }
-            context.runOnClient(client -> ShowcaseCamera.hold(prepared.orbit(), CameraPlan.PALETTE_FRAME));
+            context.runOnClient(
+                    client -> ShowcaseCamera.hold(prepared.orbit(), CameraPlan.PALETTE_FRAME));
             waitForServerLight(context, server, stage);
             settle(context, stage, prepared);
-            context.takeScreenshot(TestScreenshotOptions.of("rejected-depth-" + depth + "-buried-city")
-                    .disableCounterPrefix()
-                    .withDestinationDir(output.resolve("alignment-edge-cases").resolve(stage.group())));
-            System.out.println("[DSV] rejected alignment preview " + stage.id()
-                    + " depth=" + depth + " seabed=" + seabed + " city-bottom=" + prepared.occupied().minY());
+            context.takeScreenshot(
+                    TestScreenshotOptions.of("rejected-depth-" + depth + "-buried-city")
+                            .disableCounterPrefix()
+                            .withDestinationDir(
+                                    output.resolve("alignment-edge-cases").resolve(stage.group())));
+            System.out.println(
+                    "[DSV] rejected alignment preview "
+                            + stage.id()
+                            + " depth="
+                            + depth
+                            + " seabed="
+                            + seabed
+                            + " city-bottom="
+                            + prepared.occupied().minY());
         }
     }
 

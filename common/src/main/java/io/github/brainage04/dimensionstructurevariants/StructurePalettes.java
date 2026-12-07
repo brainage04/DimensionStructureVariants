@@ -32,8 +32,8 @@ import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
@@ -194,7 +194,8 @@ public final class StructurePalettes {
         BlockState result = palette.remap(state, pos);
         SurfaceWrites writes = SURFACE_WRITES.get();
         if (writes != null) {
-            if (!Boolean.TRUE.equals(ROOF_TEMPLATE.get()) && palette.walkSurfaces.containsKey(result)) {
+            if (!Boolean.TRUE.equals(ROOF_TEMPLATE.get())
+                    && palette.walkSurfaces.containsKey(result)) {
                 writes.placed().add(pos.asLong());
                 writes.supports().add(pos.asLong());
             } else {
@@ -210,7 +211,8 @@ public final class StructurePalettes {
         if (palette == null || palette.walkSurfaces.isEmpty()) {
             SURFACE_WRITES.remove();
         } else {
-            SURFACE_WRITES.set(new SurfaceWrites(new LongLinkedOpenHashSet(), new LongLinkedOpenHashSet()));
+            SURFACE_WRITES.set(
+                    new SurfaceWrites(new LongLinkedOpenHashSet(), new LongLinkedOpenHashSet()));
         }
         return previous;
     }
@@ -250,14 +252,17 @@ public final class StructurePalettes {
     }
 
     public static void prepareTemplateSurfaces(
-            BlockPos origin, StructurePlaceSettings settings,
+            BlockPos origin,
+            StructurePlaceSettings settings,
             List<StructureTemplate.StructureBlockInfo> infos) {
         SurfaceWrites writes = SURFACE_WRITES.get();
         Palette palette = ACTIVE.get();
         if (writes == null || palette == null || Boolean.TRUE.equals(ROOF_TEMPLATE.get())) return;
         for (StructureTemplate.StructureBlockInfo info : infos) {
             if (palette.choiceFor(info.state()) == null) continue;
-            BlockPos pos = StructureTemplate.calculateRelativePosition(settings, info.pos()).offset(origin);
+            BlockPos pos =
+                    StructureTemplate.calculateRelativePosition(settings, info.pos())
+                            .offset(origin);
             if (palette.walkSurfaces.containsKey(palette.remap(info.state(), pos))) {
                 writes.supports().add(pos.asLong());
             }
@@ -308,7 +313,8 @@ public final class StructurePalettes {
         public void finishSurfaces(WorldGenLevel level) {
             if (walkSurfaces.isEmpty()) return;
             SurfaceWrites writes = SURFACE_WRITES.get();
-            if (writes == null) throw new IllegalStateException("Missing structure surface placement context");
+            if (writes == null)
+                throw new IllegalStateException("Missing structure surface placement context");
             BlockPos.MutableBlockPos neighbor = new BlockPos.MutableBlockPos();
             BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
             SURFACE_WRITES.remove();
@@ -317,8 +323,13 @@ public final class StructurePalettes {
                     pos.set(iterator.nextLong());
                     BlockState state = level.getBlockState(pos);
                     BlockState floor = walkSurfaces.get(state);
-                    if (floor == null || state == floor || !hasHeadroom(level, pos, neighbor)) continue;
-                    if (hasFloorArea(writes.supports(), pos, neighbor, state.getBlock() instanceof StairBlock)) {
+                    if (floor == null || state == floor || !hasHeadroom(level, pos, neighbor))
+                        continue;
+                    if (hasFloorArea(
+                            writes.supports(),
+                            pos,
+                            neighbor,
+                            state.getBlock() instanceof StairBlock)) {
                         level.setBlock(pos, floor, Block.UPDATE_CLIENTS);
                     }
                 }
@@ -342,7 +353,12 @@ public final class StructurePalettes {
         }
 
         private static boolean supportsFloor(
-                LongSet writes, BlockPos pos, BlockPos.MutableBlockPos neighbor, int x, int z, boolean steps) {
+                LongSet writes,
+                BlockPos pos,
+                BlockPos.MutableBlockPos neighbor,
+                int x,
+                int z,
+                boolean steps) {
             for (int y = steps ? -1 : 0; y <= (steps ? 1 : 0); y++) {
                 if (writes.contains(neighbor.setWithOffset(pos, x, y, z).asLong())) return true;
             }
@@ -352,7 +368,8 @@ public final class StructurePalettes {
         private static boolean hasHeadroom(
                 WorldGenLevel level, BlockPos pos, BlockPos.MutableBlockPos neighbor) {
             neighbor.setWithOffset(pos, 0, 1, 0);
-            if (!level.getBlockState(neighbor).getCollisionShape(level, neighbor).isEmpty()) return false;
+            if (!level.getBlockState(neighbor).getCollisionShape(level, neighbor).isEmpty())
+                return false;
             neighbor.setWithOffset(pos, 0, 2, 0);
             return level.getBlockState(neighbor).getCollisionShape(level, neighbor).isEmpty();
         }
@@ -809,7 +826,8 @@ public final class StructurePalettes {
         Map<BlockState, BlockState> walkSurfaces = new IdentityHashMap<>();
         for (Map.Entry<String, String> entry : palette.walkSurfaces().entrySet()) {
             Block target = block(entry.getValue());
-            for (BlockState state : block(entry.getKey()).getStateDefinition().getPossibleStates()) {
+            for (BlockState state :
+                    block(entry.getKey()).getStateDefinition().getPossibleStates()) {
                 BlockState floor = convert(state, target);
                 walkSurfaces.put(state, floor);
                 walkSurfaces.put(floor, floor);

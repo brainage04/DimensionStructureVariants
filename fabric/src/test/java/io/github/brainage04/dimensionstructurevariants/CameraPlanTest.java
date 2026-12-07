@@ -22,8 +22,7 @@ class CameraPlanTest {
                 CENTRE_X, CENTRE_Y, CENTRE_Z, RADIUS, MINIMUM_Y, CEILING, 0.0D);
     }
 
-    private static void assertPose(
-            ShowcaseCamera.Pose pose, double x, double z, double yaw) {
+    private static void assertPose(ShowcaseCamera.Pose pose, double x, double z, double yaw) {
         assertEquals(x, pose.x(), EPSILON);
         assertEquals(HEIGHT, pose.y(), EPSILON);
         assertEquals(z, pose.z(), EPSILON);
@@ -74,9 +73,7 @@ class CameraPlanTest {
                 ShowcaseCamera.Pose pose = plans[index].at(frame);
                 assertEquals(heights[index], pose.y(), EPSILON);
                 assertEquals(
-                        100.0D,
-                        pose.y() - 80.0D * Math.tan(Math.toRadians(pose.pitch())),
-                        1.0E-4D);
+                        100.0D, pose.y() - 80.0D * Math.tan(Math.toRadians(pose.pitch())), 1.0E-4D);
             }
         }
     }
@@ -85,18 +82,12 @@ class CameraPlanTest {
     void invalidFramingInputsAreRejected() {
         assertThrows(IllegalArgumentException.class, () -> CameraPlan.framingRadius(0, 0.5D));
         assertThrows(
-                IllegalArgumentException.class,
-                () -> CameraPlan.framingRadius(Double.NaN, 0.5D));
+                IllegalArgumentException.class, () -> CameraPlan.framingRadius(Double.NaN, 0.5D));
         assertThrows(IllegalArgumentException.class, () -> CameraPlan.framingRadius(1, 0));
         assertThrows(
-                IllegalArgumentException.class,
-                () -> CameraPlan.framingRadius(1, Math.PI / 2.0D));
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> CameraPlan.framingRadius(1, Double.NaN));
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> CameraPlan.Plan.of(0, 0, 0, 1, 2, 1, 0));
+                IllegalArgumentException.class, () -> CameraPlan.framingRadius(1, Math.PI / 2.0D));
+        assertThrows(IllegalArgumentException.class, () -> CameraPlan.framingRadius(1, Double.NaN));
+        assertThrows(IllegalArgumentException.class, () -> CameraPlan.Plan.of(0, 0, 0, 1, 2, 1, 0));
         assertThrows(
                 IllegalArgumentException.class,
                 () -> CameraPlan.Plan.of(0, 0, 0, 1, Double.NaN, 1, 0));
@@ -122,8 +113,8 @@ class CameraPlanTest {
                 for (double[] limits : heightLimits) {
                     CameraPlan.Plan plan =
                             CameraPlan.Plan.of(
-                                    CENTRE_X, CENTRE_Y, CENTRE_Z, radius,
-                                    limits[0], limits[1], 0.7D);
+                                    CENTRE_X, CENTRE_Y, CENTRE_Z, radius, limits[0], limits[1],
+                                    0.7D);
                     for (int frame = 0; frame <= CameraPlan.SHOT_FRAMES; frame++) {
                         ShowcaseCamera.Pose pose = plan.at(frame);
                         for (int sx = -1; sx <= 1; sx += 2) {

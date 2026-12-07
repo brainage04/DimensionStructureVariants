@@ -6,9 +6,6 @@ import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import io.github.brainage04.dimensionstructurevariants.StructureGround;
 import io.github.brainage04.dimensionstructurevariants.StructurePalettes;
 import io.github.brainage04.dimensionstructurevariants.StructureVines;
-import net.minecraft.world.level.levelgen.structure.PoolElementStructurePiece;
-import net.minecraft.world.level.levelgen.structure.TemplateStructurePiece;
-import net.minecraft.world.level.levelgen.structure.pools.SinglePoolElement;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
@@ -18,9 +15,12 @@ import net.minecraft.world.level.StructureManager;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.level.levelgen.structure.PoolElementStructurePiece;
 import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructurePiece;
 import net.minecraft.world.level.levelgen.structure.StructureStart;
+import net.minecraft.world.level.levelgen.structure.TemplateStructurePiece;
+import net.minecraft.world.level.levelgen.structure.pools.SinglePoolElement;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
@@ -50,7 +50,8 @@ abstract class StructureStartMixin {
         StructurePalettes.Palette palette =
                 StructurePalettes.palette(level, getStructure(), centre);
         StructurePalettes.Palette previous = StructurePalettes.push(palette);
-        StructurePalettes.SurfaceWrites previousSurfaces = StructurePalettes.pushSurfaceWrites(palette);
+        StructurePalettes.SurfaceWrites previousSurfaces =
+                StructurePalettes.pushSurfaceWrites(palette);
         try {
             if (palette != null) StructureGround.lay(level, generator, palette, getPieces(), chunk);
             original.call(level, structures, generator, random, bounds, chunk);
@@ -95,10 +96,16 @@ abstract class StructureStartMixin {
         Identifier template = null;
         if (StructurePalettes.collectingSurfaces()) {
             if (piece instanceof TemplateStructurePiece) {
-                template = ((TemplateStructurePieceAccess) piece).dimensionstructurevariants$templateLocation();
+                template =
+                        ((TemplateStructurePieceAccess) piece)
+                                .dimensionstructurevariants$templateLocation();
             } else if (piece instanceof PoolElementStructurePiece pool
                     && pool.getElement() instanceof SinglePoolElement single) {
-                template = ((SinglePoolElementAccess) single).dimensionstructurevariants$template().left().orElse(null);
+                template =
+                        ((SinglePoolElementAccess) single)
+                                .dimensionstructurevariants$template()
+                                .left()
+                                .orElse(null);
             }
         }
         boolean previousRoof = StructurePalettes.pushRoofTemplate(template);

@@ -17,22 +17,11 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.world.item.DyeColor;
-import net.minecraft.world.level.block.entity.BannerBlockEntity;
-import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
-import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
-import net.minecraft.world.level.block.Rotation;
-import net.minecraft.world.level.levelgen.structure.structures.EndCityPieces;
-import net.minecraft.world.level.levelgen.structure.structures.NetherFortressPieces;
-import net.minecraft.world.level.levelgen.structure.PoolElementStructurePiece;
-import net.minecraft.world.level.levelgen.structure.pools.SinglePoolElement;
-import net.minecraft.world.level.levelgen.structure.pools.StructurePoolElement;
-import net.minecraft.world.level.levelgen.structure.pools.StructureTemplatePool;
-import net.minecraft.world.level.levelgen.structure.templatesystem.LiquidSettings;
 import net.minecraft.server.commands.FillBiomeCommand;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.StructureManager;
 import net.minecraft.world.level.WorldGenLevel;
@@ -40,7 +29,9 @@ import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.WallBlock;
+import net.minecraft.world.level.block.entity.BannerBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.Half;
@@ -49,12 +40,21 @@ import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.levelgen.densityfunction.SamplerContext;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.level.levelgen.structure.PoolElementStructurePiece;
 import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructurePiece;
 import net.minecraft.world.level.levelgen.structure.StructureStart;
 import net.minecraft.world.level.levelgen.structure.pieces.PiecesContainer;
 import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceSerializationContext;
 import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceType;
+import net.minecraft.world.level.levelgen.structure.pools.SinglePoolElement;
+import net.minecraft.world.level.levelgen.structure.pools.StructurePoolElement;
+import net.minecraft.world.level.levelgen.structure.pools.StructureTemplatePool;
+import net.minecraft.world.level.levelgen.structure.structures.EndCityPieces;
+import net.minecraft.world.level.levelgen.structure.structures.NetherFortressPieces;
+import net.minecraft.world.level.levelgen.structure.templatesystem.LiquidSettings;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 
 /** Runs the production palette tables and placement mixins on both loaders. */
 public final class PaletteGameTests {
@@ -65,6 +65,7 @@ public final class PaletteGameTests {
 
     /** A bridge piece's wall blocks are mostly blue ice; its rails are packed ice. */
     private static final int ACCENT_PIECE_MIN_BLUE_PERCENT = 50;
+
     private static final int MIN_FORTRESS_WALL_VARIANTS = 3;
 
     /** Fewer vines than this on a whole jungle fortress would not be "here and there". */
@@ -645,11 +646,19 @@ public final class PaletteGameTests {
         }
         assertRareShare(helper, "ocean walls", ocean, brick, Blocks.DARK_PRISMARINE, 0);
         assertRareShare(
-                helper, "ocean stairs", ocean, Blocks.NETHER_BRICK_STAIRS.defaultBlockState(),
-                Blocks.DARK_PRISMARINE_STAIRS, 0);
+                helper,
+                "ocean stairs",
+                ocean,
+                Blocks.NETHER_BRICK_STAIRS.defaultBlockState(),
+                Blocks.DARK_PRISMARINE_STAIRS,
+                0);
         assertRareShare(
-                helper, "ocean slabs", ocean, Blocks.NETHER_BRICK_SLAB.defaultBlockState(),
-                Blocks.DARK_PRISMARINE_SLAB, 0);
+                helper,
+                "ocean slabs",
+                ocean,
+                Blocks.NETHER_BRICK_SLAB.defaultBlockState(),
+                Blocks.DARK_PRISMARINE_SLAB,
+                0);
         assertRareShare(helper, "ocean fill", ocean, fill, Blocks.DARK_PRISMARINE, 0);
         oceanFloorsFollowGeometry(helper);
         templateDetailsFollowPalettes(helper);
@@ -662,53 +671,60 @@ public final class PaletteGameTests {
     private static void oceanFloorsFollowGeometry(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos origin = helper.absolutePos(new BlockPos(1, 2, 1));
-        for (String variant : List.of("fortress_overworld", "bastion_overworld", "end_city_overworld")) {
+        for (String variant :
+                List.of("fortress_overworld", "bastion_overworld", "end_city_overworld")) {
             StructurePalettes.Palette palette = palette(helper, variant, Biomes.OCEAN);
             StructurePalettes.Palette previous = StructurePalettes.push(palette);
-            StructurePalettes.SurfaceWrites previousSurfaces = StructurePalettes.pushSurfaceWrites(palette);
+            StructurePalettes.SurfaceWrites previousSurfaces =
+                    StructurePalettes.pushSurfaceWrites(palette);
             try {
-            for (BlockPos pos : BlockPos.betweenClosed(origin, origin.offset(5, 5, 5))) {
-                level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
-            }
-            for (BlockPos pos : BlockPos.betweenClosed(origin, origin.offset(5, 0, 5))) {
-                level.setBlock(pos, Blocks.PRISMARINE_BRICKS.defaultBlockState(), 2);
-            }
-            for (BlockPos pos : BlockPos.betweenClosed(origin.offset(0, 1, 0), origin.offset(0, 3, 5))) {
-                level.setBlock(pos, Blocks.PRISMARINE.defaultBlockState(), 2);
-            }
-            BlockState slab =
-                    Blocks.PRISMARINE_SLAB.defaultBlockState()
-                            .setValue(BlockStateProperties.WATERLOGGED, true);
-            for (BlockPos pos : BlockPos.betweenClosed(origin.offset(3, 0, 3), origin.offset(4, 0, 4))) {
-                level.setBlock(pos, slab, 2);
-            }
-            BlockState stair =
-                    Blocks.PRISMARINE_STAIRS.defaultBlockState()
-                            .setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.EAST);
-            for (BlockPos pos : BlockPos.betweenClosed(origin.offset(3, 0, 1), origin.offset(4, 0, 2))) {
-                level.setBlock(pos, stair, 2);
-            }
+                for (BlockPos pos : BlockPos.betweenClosed(origin, origin.offset(5, 5, 5))) {
+                    level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
+                }
+                for (BlockPos pos : BlockPos.betweenClosed(origin, origin.offset(5, 0, 5))) {
+                    level.setBlock(pos, Blocks.PRISMARINE_BRICKS.defaultBlockState(), 2);
+                }
+                for (BlockPos pos :
+                        BlockPos.betweenClosed(origin.offset(0, 1, 0), origin.offset(0, 3, 5))) {
+                    level.setBlock(pos, Blocks.PRISMARINE.defaultBlockState(), 2);
+                }
+                BlockState slab =
+                        Blocks.PRISMARINE_SLAB
+                                .defaultBlockState()
+                                .setValue(BlockStateProperties.WATERLOGGED, true);
+                for (BlockPos pos :
+                        BlockPos.betweenClosed(origin.offset(3, 0, 3), origin.offset(4, 0, 4))) {
+                    level.setBlock(pos, slab, 2);
+                }
+                BlockState stair =
+                        Blocks.PRISMARINE_STAIRS
+                                .defaultBlockState()
+                                .setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.EAST);
+                for (BlockPos pos :
+                        BlockPos.betweenClosed(origin.offset(3, 0, 1), origin.offset(4, 0, 2))) {
+                    level.setBlock(pos, stair, 2);
+                }
                 palette.finishSurfaces(level);
-            helper.assertTrue(
-                    level.getBlockState(origin.offset(2, 0, 2)).is(Blocks.DARK_PRISMARINE),
-                    variant + " must use dark prismarine for the geometric floor");
-            helper.assertTrue(
-                    level.getBlockState(origin.offset(0, 2, 2)).is(Blocks.PRISMARINE),
-                    variant + " must keep walls light");
-            helper.assertTrue(
-                    level.getBlockState(origin.offset(0, 3, 2)).is(Blocks.PRISMARINE),
-                    variant + " must not treat a narrow wall top as a floor");
-            helper.assertTrue(
-                    level.getBlockState(origin.offset(3, 0, 3))
-                            == Blocks.DARK_PRISMARINE_SLAB.withPropertiesOf(slab),
-                    variant + " must preserve floor slab height and waterlogging");
-            helper.assertTrue(
-                    level.getBlockState(origin.offset(3, 0, 1))
-                            == Blocks.DARK_PRISMARINE_STAIRS.withPropertiesOf(stair),
-                    variant + " must preserve floor stair facing");
-            helper.assertTrue(
-                    level.getBlockState(origin.offset(0, 0, 2)).is(Blocks.PRISMARINE_BRICKS),
-                    variant + " must keep buried support blocks light");
+                helper.assertTrue(
+                        level.getBlockState(origin.offset(2, 0, 2)).is(Blocks.DARK_PRISMARINE),
+                        variant + " must use dark prismarine for the geometric floor");
+                helper.assertTrue(
+                        level.getBlockState(origin.offset(0, 2, 2)).is(Blocks.PRISMARINE),
+                        variant + " must keep walls light");
+                helper.assertTrue(
+                        level.getBlockState(origin.offset(0, 3, 2)).is(Blocks.PRISMARINE),
+                        variant + " must not treat a narrow wall top as a floor");
+                helper.assertTrue(
+                        level.getBlockState(origin.offset(3, 0, 3))
+                                == Blocks.DARK_PRISMARINE_SLAB.withPropertiesOf(slab),
+                        variant + " must preserve floor slab height and waterlogging");
+                helper.assertTrue(
+                        level.getBlockState(origin.offset(3, 0, 1))
+                                == Blocks.DARK_PRISMARINE_STAIRS.withPropertiesOf(stair),
+                        variant + " must preserve floor stair facing");
+                helper.assertTrue(
+                        level.getBlockState(origin.offset(0, 0, 2)).is(Blocks.PRISMARINE_BRICKS),
+                        variant + " must keep buried support blocks light");
             } finally {
                 StructurePalettes.restoreSurfaceWrites(previousSurfaces);
                 StructurePalettes.restore(previous);
@@ -720,7 +736,8 @@ public final class PaletteGameTests {
         ServerLevel level = helper.getLevel();
         BlockPos lampPos = helper.absolutePos(new BlockPos(12, 2, 1));
         StructureTemplate lamp =
-                level.getServer().getStructureTemplateManager()
+                level.getServer()
+                        .getStructureTemplateManager()
                         .get(Identifier.withDefaultNamespace("village/plains/plains_lamp_1"))
                         .orElseThrow();
         StructurePalettes.Palette previous =
@@ -728,8 +745,12 @@ public final class PaletteGameTests {
         try {
             helper.assertTrue(
                     lamp.placeInWorld(
-                            level, lampPos, lampPos, new StructurePlaceSettings(),
-                            RandomSource.create(0), 2),
+                            level,
+                            lampPos,
+                            lampPos,
+                            new StructurePlaceSettings(),
+                            RandomSource.create(0),
+                            2),
                     "The vanilla village lamp template must place");
         } finally {
             StructurePalettes.restore(previous);
@@ -740,15 +761,20 @@ public final class PaletteGameTests {
 
         BlockPos towerPos = helper.absolutePos(new BlockPos(20, 2, 1));
         StructureTemplate tower =
-                level.getServer().getStructureTemplateManager()
+                level.getServer()
+                        .getStructureTemplateManager()
                         .get(Identifier.withDefaultNamespace("end_city/tower_top"))
                         .orElseThrow();
         previous = StructurePalettes.push(palette(helper, "end_city_overworld", Biomes.OCEAN));
         try {
             helper.assertTrue(
                     tower.placeInWorld(
-                            level, towerPos, towerPos, new StructurePlaceSettings(),
-                            RandomSource.create(0), 2),
+                            level,
+                            towerPos,
+                            towerPos,
+                            new StructurePlaceSettings(),
+                            RandomSource.create(0),
+                            2),
                     "The vanilla End-city tower template must place");
         } finally {
             StructurePalettes.restore(previous);
@@ -771,42 +797,70 @@ public final class PaletteGameTests {
     private static void templateSurfacesRespectRoofsAndChunkOrder(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         ChunkPos chunk = ChunkPos.containing(helper.absolutePos(new BlockPos(40, 2, 1)));
-        BlockPos origin = new BlockPos(chunk.getMinBlockX() + 15, helper.absolutePos(new BlockPos(0, 2, 0)).getY(), chunk.getMinBlockZ() + 1);
+        BlockPos origin =
+                new BlockPos(
+                        chunk.getMinBlockX() + 15,
+                        helper.absolutePos(new BlockPos(0, 2, 0)).getY(),
+                        chunk.getMinBlockZ() + 1);
         for (String name : List.of("bridge_piece", "base_roof")) {
             List<BlockState> forward = null;
             for (boolean reverse : List.of(false, true)) {
                 EndCityPieces.EndCityPiece piece =
                         new EndCityPieces.EndCityPiece(
                                 level.getServer().getStructureTemplateManager(),
-                                name, origin, Rotation.NONE, true);
+                                name,
+                                origin,
+                                Rotation.NONE,
+                                true);
                 BoundingBox box = piece.getBoundingBox();
-                for (BlockPos pos : BlockPos.betweenClosed(
-                        box.minX(), box.minY(), box.minZ(),
-                        box.maxX(), box.maxY() + 2, box.maxZ())) {
+                for (BlockPos pos :
+                        BlockPos.betweenClosed(
+                                box.minX(),
+                                box.minY(),
+                                box.minZ(),
+                                box.maxX(),
+                                box.maxY() + 2,
+                                box.maxZ())) {
                     level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
                 }
                 fillBiome(helper, level, box, Biomes.OCEAN);
                 StructureStart start =
                         new StructureStart(
-                                structure(helper, DimensionStructureVariants.of("end_city_overworld")),
-                                chunk, 0, new PiecesContainer(List.of(piece)));
+                                structure(
+                                        helper,
+                                        DimensionStructureVariants.of("end_city_overworld")),
+                                chunk,
+                                0,
+                                new PiecesContainer(List.of(piece)));
                 List<ChunkPos> order = new ArrayList<>(chunks(box));
                 if (reverse) java.util.Collections.reverse(order);
                 for (ChunkPos each : order) place(level, start, each);
                 List<BlockState> result = new ArrayList<>();
-                for (BlockPos pos : BlockPos.betweenClosed(
-                        box.minX(), box.minY(), box.minZ(),
-                        box.maxX(), box.maxY(), box.maxZ())) {
+                for (BlockPos pos :
+                        BlockPos.betweenClosed(
+                                box.minX(),
+                                box.minY(),
+                                box.minZ(),
+                                box.maxX(),
+                                box.maxY(),
+                                box.maxZ())) {
                     result.add(level.getBlockState(pos));
                 }
                 if (forward == null) forward = result;
-                else helper.assertTrue(forward.equals(result), name + " must not depend on chunk placement order");
+                else
+                    helper.assertTrue(
+                            forward.equals(result),
+                            name + " must not depend on chunk placement order");
                 if (name.equals("base_roof")) {
                     helper.assertTrue(
-                            result.stream().noneMatch(state ->
-                                    state.is(Blocks.DARK_PRISMARINE)
-                                            || state.is(Blocks.DARK_PRISMARINE_STAIRS)
-                                            || state.is(Blocks.DARK_PRISMARINE_SLAB)),
+                            result.stream()
+                                    .noneMatch(
+                                            state ->
+                                                    state.is(Blocks.DARK_PRISMARINE)
+                                                            || state.is(
+                                                                    Blocks.DARK_PRISMARINE_STAIRS)
+                                                            || state.is(
+                                                                    Blocks.DARK_PRISMARINE_SLAB)),
                             "An explicit roof template must stay light");
                 } else {
                     helper.assertTrue(
@@ -824,28 +878,43 @@ public final class PaletteGameTests {
         fillBiome(helper, level, box, Biomes.OCEAN);
         List<BlockState> forward = null;
         for (boolean reverse : List.of(false, true)) {
-            for (BlockPos pos : BlockPos.betweenClosed(
-                    box.minX(), box.minY(), box.minZ(),
-                    box.maxX(), box.maxY(), box.maxZ())) {
+            for (BlockPos pos :
+                    BlockPos.betweenClosed(
+                            box.minX(),
+                            box.minY(),
+                            box.minZ(),
+                            box.maxX(),
+                            box.maxY(),
+                            box.maxZ())) {
                 level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
             }
             NetherFortressPieces.BridgeStraight piece =
-                    new NetherFortressPieces.BridgeStraight(0, RandomSource.create(0), box, Direction.SOUTH);
+                    new NetherFortressPieces.BridgeStraight(
+                            0, RandomSource.create(0), box, Direction.SOUTH);
             StructureStart start =
                     new StructureStart(
                             structure(helper, DimensionStructureVariants.of("fortress_overworld")),
-                            ChunkPos.containing(origin), 0, new PiecesContainer(List.of(piece)));
+                            ChunkPos.containing(origin),
+                            0,
+                            new PiecesContainer(List.of(piece)));
             List<ChunkPos> order = new ArrayList<>(chunks(box));
             if (reverse) java.util.Collections.reverse(order);
             for (ChunkPos each : order) place(level, start, each);
             List<BlockState> result = new ArrayList<>();
-            for (BlockPos pos : BlockPos.betweenClosed(
-                    box.minX(), box.minY(), box.minZ(),
-                    box.maxX(), box.maxY(), box.maxZ())) {
+            for (BlockPos pos :
+                    BlockPos.betweenClosed(
+                            box.minX(),
+                            box.minY(),
+                            box.minZ(),
+                            box.maxX(),
+                            box.maxY(),
+                            box.maxZ())) {
                 result.add(level.getBlockState(pos));
             }
             if (forward == null) forward = result;
-            else helper.assertTrue(forward.equals(result), "Fortress floors must not depend on chunk order");
+            else
+                helper.assertTrue(
+                        forward.equals(result), "Fortress floors must not depend on chunk order");
             helper.assertTrue(
                     level.getBlockState(origin.offset(2, 4, 8)).is(Blocks.DARK_PRISMARINE),
                     "The fortress bridge's actual nether-brick deck must become dark prismarine");
@@ -861,28 +930,52 @@ public final class PaletteGameTests {
     private static void bastionSurfacesRespectRoofTemplates(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos origin = helper.absolutePos(new BlockPos(96, 2, 1));
-        for (String path : List.of("bastion/treasure/extensions/large_bridge_0", "bastion/treasure/roofs/center_roof")) {
-            SinglePoolElement element = StructurePoolElement.single("minecraft:" + path)
-                    .apply(StructureTemplatePool.Projection.RIGID);
-            BoundingBox box = element.getBoundingBox(
-                    level.getServer().getStructureTemplateManager(), origin, Rotation.NONE);
-            for (BlockPos pos : BlockPos.betweenClosed(
-                    box.minX(), box.minY(), box.minZ(),
-                    box.maxX(), box.maxY() + 2, box.maxZ())) {
+        for (String path :
+                List.of(
+                        "bastion/treasure/extensions/large_bridge_0",
+                        "bastion/treasure/roofs/center_roof")) {
+            SinglePoolElement element =
+                    StructurePoolElement.single("minecraft:" + path)
+                            .apply(StructureTemplatePool.Projection.RIGID);
+            BoundingBox box =
+                    element.getBoundingBox(
+                            level.getServer().getStructureTemplateManager(), origin, Rotation.NONE);
+            for (BlockPos pos :
+                    BlockPos.betweenClosed(
+                            box.minX(),
+                            box.minY(),
+                            box.minZ(),
+                            box.maxX(),
+                            box.maxY() + 2,
+                            box.maxZ())) {
                 level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
             }
             fillBiome(helper, level, box, Biomes.OCEAN);
-            PoolElementStructurePiece piece = new PoolElementStructurePiece(
-                    level.getServer().getStructureTemplateManager(), element, origin, 0,
-                    Rotation.NONE, box, LiquidSettings.IGNORE_WATERLOGGING);
-            StructureStart start = new StructureStart(
-                    structure(helper, DimensionStructureVariants.of("bastion_overworld")),
-                    ChunkPos.containing(origin), 0, new PiecesContainer(List.of(piece)));
+            PoolElementStructurePiece piece =
+                    new PoolElementStructurePiece(
+                            level.getServer().getStructureTemplateManager(),
+                            element,
+                            origin,
+                            0,
+                            Rotation.NONE,
+                            box,
+                            LiquidSettings.IGNORE_WATERLOGGING);
+            StructureStart start =
+                    new StructureStart(
+                            structure(helper, DimensionStructureVariants.of("bastion_overworld")),
+                            ChunkPos.containing(origin),
+                            0,
+                            new PiecesContainer(List.of(piece)));
             for (ChunkPos each : chunks(box)) place(level, start, each);
             boolean darkFloor = false;
-            for (BlockPos pos : BlockPos.betweenClosed(
-                    box.minX(), box.minY(), box.minZ(),
-                    box.maxX(), box.maxY(), box.maxZ())) {
+            for (BlockPos pos :
+                    BlockPos.betweenClosed(
+                            box.minX(),
+                            box.minY(),
+                            box.minZ(),
+                            box.maxX(),
+                            box.maxY(),
+                            box.maxZ())) {
                 darkFloor |= level.getBlockState(pos).is(Blocks.DARK_PRISMARINE);
             }
             helper.assertTrue(

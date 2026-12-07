@@ -21,7 +21,8 @@ public final class CameraPlan {
 
     public static double framingRadius(double sphereRadius, double halfFovRadians) {
         if (!Double.isFinite(sphereRadius) || sphereRadius <= 0.0D) {
-            throw new IllegalArgumentException("Enclosing sphere radius must be finite and positive");
+            throw new IllegalArgumentException(
+                    "Enclosing sphere radius must be finite and positive");
         }
         if (!Double.isFinite(halfFovRadians)
                 || halfFovRadians <= 0.0D
@@ -61,8 +62,7 @@ public final class CameraPlan {
                                     endY,
                                     centreY
                                             + radius
-                                                    * Math.tan(
-                                                            Math.toRadians(ELEVATION_DEGREES))));
+                                                    * Math.tan(Math.toRadians(ELEVATION_DEGREES))));
             return new Plan(centreX, centreY, centreZ, radius, height, height, startAngle);
         }
 

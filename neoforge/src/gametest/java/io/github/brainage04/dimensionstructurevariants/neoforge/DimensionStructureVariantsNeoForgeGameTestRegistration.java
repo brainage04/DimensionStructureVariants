@@ -170,9 +170,7 @@ public final class DimensionStructureVariantsNeoForgeGameTestRegistration {
                 BuiltInRegistries.TEST_FUNCTION.key(),
                 DimensionStructureVariants.of(
                         "ocean_cities_keep_their_vanilla_alignment_and_float_their_ship"),
-                () ->
-                        EndCityAtSeaGameTests
-                                ::oceanCitiesKeepTheirVanillaAlignmentAndFloatTheirShip);
+                () -> EndCityAtSeaGameTests::oceanCitiesKeepTheirVanillaAlignmentAndFloatTheirShip);
         event.register(
                 BuiltInRegistries.TEST_FUNCTION.key(),
                 DimensionStructureVariants.of("land_end_cities_are_vanillas"),
@@ -238,8 +236,6 @@ public final class DimensionStructureVariantsNeoForgeGameTestRegistration {
                 BuiltInRegistries.TEST_FUNCTION.key(),
                 DimensionStructureVariants.of(
                         "unfit_aligned_cities_are_refused_without_moving_any_piece"),
-                () ->
-                        EndCityAtSeaGameTests
-                                ::unfitAlignedCitiesAreRefusedWithoutMovingAnyPiece);
+                () -> EndCityAtSeaGameTests::unfitAlignedCitiesAreRefusedWithoutMovingAnyPiece);
     }
 }

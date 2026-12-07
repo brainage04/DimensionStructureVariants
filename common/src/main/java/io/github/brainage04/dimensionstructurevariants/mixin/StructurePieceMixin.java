@@ -13,10 +13,12 @@ import org.spongepowered.asm.mixin.injection.At;
 abstract class StructurePieceMixin {
     @ModifyExpressionValue(
             method = "placeBlock",
-            at = @At(
-                    value = "INVOKE",
-                    target = "Lnet/minecraft/world/level/levelgen/structure/StructurePiece;"
-                            + "getWorldPos(III)Lnet/minecraft/core/BlockPos$MutableBlockPos;"))
+            at =
+                    @At(
+                            value = "INVOKE",
+                            target =
+                                    "Lnet/minecraft/world/level/levelgen/structure/StructurePiece;"
+                                            + "getWorldPos(III)Lnet/minecraft/core/BlockPos$MutableBlockPos;"))
     private BlockPos.MutableBlockPos dimensionstructurevariants$surfaceSupport(
             BlockPos.MutableBlockPos pos, @Local(argsOnly = true) BlockState state) {
         StructurePalettes.recordSurfaceSupport(state, pos);

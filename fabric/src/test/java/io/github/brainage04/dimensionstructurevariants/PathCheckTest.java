@@ -97,7 +97,8 @@ class PathCheckTest {
                                 CameraPlan.SHOT_FRAMES + 1,
                                 n -> n < CameraPlan.PALETTE_FRAME ? n : n - 1,
                                 CameraPlan.PALETTE_FRAME));
-        assertTrue(mentions(problems, "angle step into the first palette frame"), problems.toString());
+        assertTrue(
+                mentions(problems, "angle step into the first palette frame"), problems.toString());
     }
 
     @Example

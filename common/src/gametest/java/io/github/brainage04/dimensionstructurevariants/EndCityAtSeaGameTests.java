@@ -336,7 +336,9 @@ public final class EndCityAtSeaGameTests {
                         Blocks.WATER.defaultBlockState());
         int ships = 0;
         int shipless = 0;
-        for (long seed = 0; seed < FLAT_SEEDS && (ships < MIN_STARTS || shipless < MIN_STARTS); seed++) {
+        for (long seed = 0;
+                seed < FLAT_SEEDS && (ships < MIN_STARTS || shipless < MIN_STARTS);
+                seed++) {
             Layout layout = world.layout(FLAT_CHUNK, seed);
             helper.assertTrue(
                     layout.pieces().stream().filter(world::isShip).count() <= 1,
@@ -635,8 +637,7 @@ public final class EndCityAtSeaGameTests {
             Layout layout = world.layout(FLAT_CHUNK, seed);
             Optional<StructurePiece> ship = layout.ship(world);
             if (ship.isEmpty()) continue;
-            int dy =
-                    flatSeaSurfaceY(world) - SHIP_DRAFT - ship.get().getBoundingBox().minY();
+            int dy = flatSeaSurfaceY(world) - SHIP_DRAFT - ship.get().getBoundingBox().minY();
             boolean buried =
                     layout.pieces().stream()
                             .anyMatch(piece -> piece.getBoundingBox().minY() + dy < layout.floor());
@@ -708,13 +709,13 @@ public final class EndCityAtSeaGameTests {
                             world.registries(),
                             world.generator(),
                             world.randomState(),
-                            LevelHeightAccessor.create(bottom + 1, world.height().getMaxY() - bottom),
+                            LevelHeightAccessor.create(
+                                    bottom + 1, world.height().getMaxY() - bottom),
                             world.templates(),
                             world.city());
             assertRefusedUnchanged(helper, highBottom, layout, "city below build height");
             World lava =
-                    World.flat(
-                            helper, ocean, DEEP_ENOUGH_WATER, Blocks.LAVA.defaultBlockState());
+                    World.flat(helper, ocean, DEEP_ENOUGH_WATER, Blocks.LAVA.defaultBlockState());
             assertRefusedUnchanged(helper, lava, layout, "ship without water at its surface");
             World slope =
                     World.flatWithDeepSide(
@@ -727,24 +728,24 @@ public final class EndCityAtSeaGameTests {
                             true);
             assertRefusedUnchanged(helper, slope, layout, "terrain intersects submerged city");
             TemplateStructurePiece originalShip = (TemplateStructurePiece) ship.get();
-            layout.pieces().add(
-                    new EndCityPieces.EndCityPiece(
-                            world.templates(),
-                            "ship",
-                            originalShip.templatePosition().offset(0, 1, 0),
-                            originalShip.getRotation(),
-                            true));
+            layout.pieces()
+                    .add(
+                            new EndCityPieces.EndCityPiece(
+                                    world.templates(),
+                                    "ship",
+                                    originalShip.templatePosition().offset(0, 1, 0),
+                                    originalShip.getRotation(),
+                                    true));
             assertRefusedUnchanged(
-                    helper, world, layout, "ships at different heights cannot share one translation");
+                    helper,
+                    world,
+                    layout,
+                    "ships at different heights cannot share one translation");
             layout.pieces().removeLast();
 
-            int distance =
-                    SectionPos.sectionToBlockCoord(ChunkStatus.MAX_STRUCTURE_DISTANCE);
+            int distance = SectionPos.sectionToBlockCoord(ChunkStatus.MAX_STRUCTURE_DISTANCE);
             int shiftX =
-                    FLAT_CHUNK.getMaxBlockX()
-                            + distance
-                            + 1
-                            - ship.get().getBoundingBox().minX();
+                    FLAT_CHUNK.getMaxBlockX() + distance + 1 - ship.get().getBoundingBox().minX();
             for (StructurePiece piece : layout.pieces()) piece.move(shiftX, 0, 0);
             assertRefusedUnchanged(helper, world, layout, "city outside placement radius");
             helper.succeed();
