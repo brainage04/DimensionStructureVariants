@@ -3,37 +3,24 @@ package io.github.brainage04.dimensionstructurevariants;
 import io.github.brainage04.dimensionstructurevariants.mixin.TemplateStructurePieceAccess;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import java.util.List;
-import java.util.Optional;
+import java.util.OptionalInt;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.resources.Identifier;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.NoiseColumn;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructurePiece;
-import net.minecraft.world.level.levelgen.structure.TemplateStructurePiece;
 
-/**
- * Floats an End city's ship at the water surface instead of at the height of the bridge that
- * carries it, ported from FloodedEnd's {@code EndShipMooring}. A ship that no mooring in reach can
- * float is not left at the bridge's height: the city is refused.
- */
 public final class EndShipMooring {
     static final Identifier SHIP_TEMPLATE = Identifier.withDefaultNamespace("end_city/ship");
 
     /** How far under the topmost water block the ship's lowest layer lies (FloodedEnd's value). */
     static final int SHIP_DRAFT = 3;
-
-    /**
-     * How far a ship may move to find water deep enough (FloodedEnd measured moorings that need 1
-     * to 14 blocks). A small reach also keeps a moored ship inside the neighbourhood its city's
-     * structure start was saved with.
-     */
-    static final int MOORING_REACH = 48;
-
-    static final int MOORING_STEP = 8;
 
     /** Blocks of water between the seabed and the ship's keel. */
     private static final int MOORING_CLEARANCE = 2;
@@ -50,28 +37,44 @@ public final class EndShipMooring {
                 && SHIP_TEMPLATE.equals(template.dimensionstructurevariants$templateLocation());
     }
 
-    /**
-     * Moves the city's ship to float at {@code waterSurfaceY}.
-     *
-     * @return whether every ship of the city found a mooring; when it did not, the ship still lies
-     *     at the height of its bridge and the city must not be generated
-     */
-    static boolean moor(
+    static OptionalInt moor(
             Structure.GenerationContext context, List<StructurePiece> pieces, int waterSurfaceY) {
-        int keelY = waterSurfaceY - SHIP_DRAFT;
+        int dy = 0;
+        boolean hasShip = false;
         for (StructurePiece piece : pieces) {
             if (!isShip(piece)) continue;
-            TemplateStructurePiece template = (TemplateStructurePiece) piece;
-            BlockPos current = template.templatePosition();
-            Optional<BlockPos> mooring = findMooring(context, template, keelY);
-            if (mooring.isEmpty()) return false;
-            BlockPos target = mooring.get();
-            piece.move(
-                    target.getX() - current.getX(),
-                    target.getY() - current.getY(),
-                    target.getZ() - current.getZ());
+            int shipShift = waterSurfaceY - SHIP_DRAFT - piece.getBoundingBox().minY();
+            if (hasShip && dy != shipShift) return OptionalInt.empty();
+            dy = shipShift;
+            hasShip = true;
         }
-        return true;
+        if (!hasShip) return OptionalInt.of(0);
+
+        BoundingBox area = placeableArea(context);
+        Long2IntOpenHashMap seabed = new Long2IntOpenHashMap();
+        seabed.defaultReturnValue(Integer.MIN_VALUE);
+        for (StructurePiece piece : pieces) {
+            BoundingBox moved = piece.getBoundingBox().moved(0, dy, 0);
+            if (!inside(area, moved)
+                    || moved.minY() < area.minY()
+                    || moved.maxY() > area.maxY()) {
+                return OptionalInt.empty();
+            }
+            boolean ship = isShip(piece);
+            int highestFloor = moved.minY() - (ship ? MOORING_CLEARANCE : 0);
+            for (int x = moved.minX(); x <= moved.maxX(); x++) {
+                for (int z = moved.minZ(); z <= moved.maxZ(); z++) {
+                    if (seabed(context, seabed, x, z) > highestFloor) {
+                        return OptionalInt.empty();
+                    }
+                    if (ship && !hasWaterSurface(context, x, z, waterSurfaceY)) {
+                        return OptionalInt.empty();
+                    }
+                }
+            }
+        }
+        for (StructurePiece piece : pieces) piece.move(0, dy, 0);
+        return OptionalInt.of(dy);
     }
 
     /**
@@ -99,38 +102,14 @@ public final class EndShipMooring {
                 && box.maxZ() <= area.maxZ();
     }
 
-    private static Optional<BlockPos> findMooring(
-            Structure.GenerationContext context, TemplateStructurePiece ship, int keelY) {
-        BlockPos origin = ship.templatePosition();
-        BoundingBox hull = ship.getBoundingBox();
-        BoundingBox area = placeableArea(context);
-        Long2IntOpenHashMap seabed = new Long2IntOpenHashMap();
-        seabed.defaultReturnValue(Integer.MIN_VALUE);
-        for (int reach = 0; reach <= MOORING_REACH; reach += MOORING_STEP) {
-            for (int dz = -reach; dz <= reach; dz += MOORING_STEP) {
-                for (int dx = -reach; dx <= reach; dx += MOORING_STEP) {
-                    if (reach > 0 && Math.abs(dx) != reach && Math.abs(dz) != reach) continue;
-                    BoundingBox moved = hull.moved(dx, 0, dz);
-                    if (inside(area, moved) && floats(context, seabed, moved, keelY)) {
-                        return Optional.of(origin.offset(dx, keelY - origin.getY(), dz));
-                    }
-                }
-            }
-        }
-        return Optional.empty();
-    }
-
-    private static boolean floats(
-            Structure.GenerationContext context,
-            Long2IntOpenHashMap seabed,
-            BoundingBox hull,
-            int keelY) {
-        for (int x = hull.minX(); x <= hull.maxX(); x++) {
-            for (int z = hull.minZ(); z <= hull.maxZ(); z++) {
-                if (seabed(context, seabed, x, z) > keelY - MOORING_CLEARANCE) return false;
-            }
-        }
-        return true;
+    private static boolean hasWaterSurface(
+            Structure.GenerationContext context, int x, int z, int waterSurfaceY) {
+        NoiseColumn column =
+                context.chunkGenerator()
+                        .getBaseColumn(
+                                x, z, context.heightAccessor(), context.randomState());
+        return column.getBlock(waterSurfaceY).getFluidState().is(FluidTags.WATER)
+                && column.getBlock(waterSurfaceY + 1).isAir();
     }
 
     private static int seabed(

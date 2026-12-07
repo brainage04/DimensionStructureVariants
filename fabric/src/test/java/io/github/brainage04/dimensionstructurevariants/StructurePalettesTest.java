@@ -32,6 +32,11 @@ import net.minecraft.server.Bootstrap;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.WorldGenRegion;
 import net.minecraft.tags.BiomeTags;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.util.StaticCache2D;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
@@ -242,6 +247,87 @@ class StructurePalettesTest {
                 palette("village_nether", Biomes.CRIMSON_FOREST).lootTable().identifier());
     }
 
+    @Example
+    void lamppostCapUsesTheStrippedTimberRole() {
+        for (ResourceKey<Biome> biome :
+                List.of(Biomes.NETHER_WASTES, Biomes.CRIMSON_FOREST, Biomes.WARPED_FOREST)) {
+            StructurePalettes.Palette palette = palette("village_nether", biome);
+            BlockState cap = Blocks.STRIPPED_OAK_WOOD.defaultBlockState();
+            assertEquals(
+                    palette.remap(Blocks.STRIPPED_OAK_LOG.defaultBlockState(), BlockPos.ZERO),
+                    palette.remap(cap, BlockPos.ZERO));
+            assertFalse(palette.remap(cap, BlockPos.ZERO).is(Blocks.STRIPPED_OAK_WOOD));
+        }
+    }
+
+    @Example
+    void frozenOceansContainNoPrismarine() {
+        for (String variant :
+                List.of("fortress_overworld", "bastion_overworld", "end_city_overworld")) {
+            for (BlockState target : palette(variant, Biomes.FROZEN_OCEAN).targets()) {
+                assertFalse(
+                        BuiltInRegistries.BLOCK.getKey(target.getBlock()).getPath().contains("prismarine"),
+                        variant + " must not use prismarine in a frozen ocean");
+            }
+        }
+    }
+
+    @Example
+    void oceanWallChoicesNeverContainDarkPrismarine() {
+        for (Map.Entry<String, BlockState> entry :
+                Map.of(
+                                "fortress_overworld", Blocks.NETHER_BRICKS.defaultBlockState(),
+                                "bastion_overworld", Blocks.POLISHED_BLACKSTONE.defaultBlockState(),
+                                "end_city_overworld", Blocks.PURPUR_BLOCK.defaultBlockState())
+                        .entrySet()) {
+            StructurePalettes.Choice choice =
+                    palette(entry.getKey(), Biomes.OCEAN).choiceFor(entry.getValue());
+            assertNotNull(choice);
+            for (BlockState target : choice.states()) {
+                assertTrue(target.is(Blocks.PRISMARINE) || target.is(Blocks.PRISMARINE_BRICKS));
+            }
+        }
+    }
+
+    @Example
+    void fortressWindowsUseNonflammableBars() {
+        for (ResourceKey<Biome> biome : List.of(Biomes.BADLANDS, Biomes.JUNGLE, Biomes.SWAMP)) {
+            assertTrue(
+                    palette("fortress_overworld", biome)
+                            .remap(Blocks.NETHER_BRICK_FENCE.defaultBlockState(), BlockPos.ZERO)
+                            .is(Blocks.IRON_BARS));
+        }
+    }
+
+    @Example
+    void endCityBannersFollowThePaletteAndKeepTheirFacing() {
+        BlockState source =
+                BuiltInRegistries.BLOCK
+                        .getValue(Identifier.withDefaultNamespace("magenta_wall_banner"))
+                        .defaultBlockState()
+                        .setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.WEST);
+        for (Map.Entry<ResourceKey<Biome>, String> entry :
+                Map.of(
+                                Biomes.OCEAN, "light_blue_wall_banner",
+                                Biomes.FROZEN_OCEAN, "cyan_wall_banner",
+                                Biomes.NETHER_WASTES, "red_wall_banner",
+                                Biomes.WARPED_FOREST, "cyan_wall_banner")
+                        .entrySet()) {
+            BlockState target =
+                    palette(
+                                    entry.getKey() == Biomes.NETHER_WASTES
+                                                    || entry.getKey() == Biomes.WARPED_FOREST
+                                            ? "end_city_nether"
+                                            : "end_city_overworld",
+                                    entry.getKey())
+                            .remap(source, BlockPos.ZERO);
+            assertEquals(
+                    Identifier.withDefaultNamespace(entry.getValue()),
+                    BuiltInRegistries.BLOCK.getKey(target.getBlock()));
+            assertEquals(Direction.WEST, target.getValue(BlockStateProperties.HORIZONTAL_FACING));
+        }
+    }
+
     private static JsonObject paletteWith(String member) {
         return JsonParser.parseString(
                         """
@@ -290,6 +376,11 @@ class StructurePalettesTest {
                         Biomes.BEACH,
                         Biomes.OCEAN,
                         Biomes.WARM_OCEAN,
+                        Biomes.FROZEN_OCEAN,
+                        Biomes.BADLANDS,
+                        Biomes.JUNGLE,
+                        Biomes.SWAMP,
+                        Biomes.WARPED_FOREST,
                         Biomes.NETHER_WASTES,
                         Biomes.CRIMSON_FOREST,
                         DATAPACK_NETHER_BIOME)) {

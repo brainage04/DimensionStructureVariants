@@ -6,6 +6,8 @@
     "StructureStartMixin",
     "JigsawStructureMixin",
     "StructureBlockMixin",
+    "StructurePieceMixin",
+    "SinglePoolElementAccess",
     "RandomizableContainerBlockEntityMixin",
     "StructureTemplateMixin",
     "MonsterThroneMixin",

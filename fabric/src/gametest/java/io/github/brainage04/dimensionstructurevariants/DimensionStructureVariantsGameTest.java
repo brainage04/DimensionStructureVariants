@@ -175,8 +175,8 @@ public final class DimensionStructureVariantsGameTest {
     }
 
     @GameTest(maxTicks = 400)
-    public void oceanCitiesStandOnTheSeaFloorAndTheirShipFloatsAtSeaLevel(GameTestHelper helper) {
-        EndCityAtSeaGameTests.oceanCitiesStandOnTheSeaFloorAndTheirShipFloatsAtSeaLevel(helper);
+    public void oceanCitiesKeepTheirVanillaAlignmentAndFloatTheirShip(GameTestHelper helper) {
+        EndCityAtSeaGameTests.oceanCitiesKeepTheirVanillaAlignmentAndFloatTheirShip(helper);
     }
 
     @GameTest(maxTicks = 400)
@@ -200,8 +200,8 @@ public final class DimensionStructureVariantsGameTest {
     }
 
     @GameTest(maxTicks = 400)
-    public void citiesInDeepWaterAreGenerated(GameTestHelper helper) {
-        EndCityAtSeaGameTests.citiesInDeepWaterAreGenerated(helper);
+    public void citiesInDeepWaterRespectTheirFullHeight(GameTestHelper helper) {
+        EndCityAtSeaGameTests.citiesInDeepWaterRespectTheirFullHeight(helper);
     }
 
     @GameTest(maxTicks = 400)
@@ -250,7 +250,7 @@ public final class DimensionStructureVariantsGameTest {
     }
 
     @GameTest(maxTicks = 400)
-    public void aCityWhoseOnlyMooringLiesInTheEighthChunkRingKeepsItsShip(GameTestHelper helper) {
-        EndCityAtSeaGameTests.aCityWhoseOnlyMooringLiesInTheEighthChunkRingKeepsItsShip(helper);
+    public void unfitAlignedCitiesAreRefusedWithoutMovingAnyPiece(GameTestHelper helper) {
+        EndCityAtSeaGameTests.unfitAlignedCitiesAreRefusedWithoutMovingAnyPiece(helper);
     }
 }

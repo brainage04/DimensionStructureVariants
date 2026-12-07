@@ -6,6 +6,9 @@ import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import io.github.brainage04.dimensionstructurevariants.StructureGround;
 import io.github.brainage04.dimensionstructurevariants.StructurePalettes;
 import io.github.brainage04.dimensionstructurevariants.StructureVines;
+import net.minecraft.world.level.levelgen.structure.PoolElementStructurePiece;
+import net.minecraft.world.level.levelgen.structure.TemplateStructurePiece;
+import net.minecraft.world.level.levelgen.structure.pools.SinglePoolElement;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
@@ -47,11 +50,14 @@ abstract class StructureStartMixin {
         StructurePalettes.Palette palette =
                 StructurePalettes.palette(level, getStructure(), centre);
         StructurePalettes.Palette previous = StructurePalettes.push(palette);
+        StructurePalettes.SurfaceWrites previousSurfaces = StructurePalettes.pushSurfaceWrites(palette);
         try {
             if (palette != null) StructureGround.lay(level, generator, palette, getPieces(), chunk);
             original.call(level, structures, generator, random, bounds, chunk);
+            if (palette != null) palette.finishSurfaces(level);
             if (palette != null) StructureVines.grow(level, palette, getPieces(), chunk);
         } finally {
+            StructurePalettes.restoreSurfaceWrites(previousSurfaces);
             StructurePalettes.restore(previous);
         }
     }
@@ -86,10 +92,21 @@ abstract class StructureStartMixin {
             BlockPos pivot,
             Operation<Void> original) {
         Identifier id = BuiltInRegistries.STRUCTURE_PIECE.getKey(piece.getType());
+        Identifier template = null;
+        if (StructurePalettes.collectingSurfaces()) {
+            if (piece instanceof TemplateStructurePiece) {
+                template = ((TemplateStructurePieceAccess) piece).dimensionstructurevariants$templateLocation();
+            } else if (piece instanceof PoolElementStructurePiece pool
+                    && pool.getElement() instanceof SinglePoolElement single) {
+                template = ((SinglePoolElementAccess) single).dimensionstructurevariants$template().left().orElse(null);
+            }
+        }
+        boolean previousRoof = StructurePalettes.pushRoofTemplate(template);
         Identifier previous = StructurePalettes.pushPiece(id);
         try {
             original.call(piece, level, structures, generator, random, bounds, chunk, pivot);
         } finally {
+            StructurePalettes.restoreRoofTemplate(previousRoof);
             StructurePalettes.restorePiece(previous);
         }
     }

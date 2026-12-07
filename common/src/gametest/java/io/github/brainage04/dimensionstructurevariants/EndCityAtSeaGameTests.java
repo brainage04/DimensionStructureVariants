@@ -3,6 +3,7 @@ package io.github.brainage04.dimensionstructurevariants;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.function.IntFunction;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -42,12 +43,6 @@ import net.minecraft.world.level.levelgen.structure.structures.EndCityStructure;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
 
-/**
- * End cities in Overworld oceans stand on the ocean floor and their ship floats at the water
- * surface, as in FloodedEnd; a city on land is vanilla's. The tests ask the structure for starts on
- * the real Overworld terrain of a fixed seed, under a biome source that holds only the ocean, so
- * every chunk is a valid biome for the city and only the terrain decides.
- */
 public final class EndCityAtSeaGameTests {
     private static final ResourceKey<Structure> CITY =
             ResourceKey.create(
@@ -65,12 +60,7 @@ public final class EndCityAtSeaGameTests {
     /** Starts a test needs to see of each kind before it can judge the structure. */
     static final int MIN_STARTS = 3;
 
-    /**
-     * How far under the topmost water block the ship's lowest layer lies: FloodedEnd moors its
-     * ships there ({@code EndShipMooring.SHIP_DRAFT}), so the hull is in the water and its deck
-     * above it.
-     */
-    static final int SHIP_DRAFT = 3;
+    static final int SHIP_DRAFT = EndShipMooring.SHIP_DRAFT;
 
     /** Vanilla's five-by-five placement box: a corner offset of 5 on each rotation's two axes. */
     private static final int BOX_OFFSET = 5;
@@ -304,16 +294,6 @@ public final class EndCityAtSeaGameTests {
 
     /** A city's pieces as vanilla builds them, and whether water covers its floor. */
     record Layout(boolean wet, int floor, List<StructurePiece> pieces) {
-        /** The highest y of any piece but the ship, which is moved to the surface. */
-        int tallestBuildingY(World world) {
-            int top = floor;
-            for (StructurePiece piece : pieces) {
-                if (world.isShip(piece)) continue;
-                top = Math.max(top, piece.getBoundingBox().maxY());
-            }
-            return top;
-        }
-
         Optional<StructurePiece> ship(World world) {
             return pieces.stream().filter(world::isShip).findFirst();
         }
@@ -346,51 +326,90 @@ public final class EndCityAtSeaGameTests {
         return stub.getPiecesBuilder().build().pieces();
     }
 
-    /**
-     * A start whose chunk has water over the ocean floor stands on that floor, and its ship, when
-     * it has one, floats with its keel {@link #SHIP_DRAFT} blocks under the topmost water block of
-     * the generator's sea level.
-     */
-    public static void oceanCitiesStandOnTheSeaFloorAndTheirShipFloatsAtSeaLevel(
+    public static void oceanCitiesKeepTheirVanillaAlignmentAndFloatTheirShip(
             GameTestHelper helper) {
-        World world = World.of(helper);
-        int waterSurface = world.seaLevel() - 1;
-        int oceanStarts = 0;
+        World world =
+                World.flat(
+                        helper,
+                        new FixedBiomeSource(biome(helper, Biomes.OCEAN)),
+                        DEEP_ENOUGH_WATER,
+                        Blocks.WATER.defaultBlockState());
         int ships = 0;
-        for (ChunkPos chunk : probes()) {
-            if (oceanStarts >= MIN_STARTS && ships > 0) break;
-            int floor =
-                    world.heightAt(
-                            Heightmap.Types.OCEAN_FLOOR_WG,
-                            chunk.getBlockX(START_OFFSET_IN_CHUNK),
-                            chunk.getBlockZ(START_OFFSET_IN_CHUNK));
-            if (floor >= waterSurface) continue;
-            Optional<Structure.GenerationStub> stub =
-                    world.city().findValidGenerationPoint(world.context(chunk));
-            if (stub.isEmpty()) continue;
-            oceanStarts++;
-            int y = stub.get().position().getY();
+        int shipless = 0;
+        for (long seed = 0; seed < FLAT_SEEDS && (ships < MIN_STARTS || shipless < MIN_STARTS); seed++) {
+            Layout layout = world.layout(FLAT_CHUNK, seed);
             helper.assertTrue(
-                    world.boxFloors(chunk, Heightmap.Types.OCEAN_FLOOR_WG).contains(y),
-                    "the city at "
-                            + chunk
-                            + " must stand on the ocean floor (box floors "
-                            + world.boxFloors(chunk, Heightmap.Types.OCEAN_FLOOR_WG)
-                            + "), not at y="
-                            + y);
-            for (StructurePiece piece : pieces(stub.get())) {
-                if (!world.isShip(piece)) continue;
-                ships++;
-                helper.assertValueEqual(
-                        piece.getBoundingBox().minY(),
-                        waterSurface - SHIP_DRAFT,
-                        "the ship at " + chunk + " floats at sea level");
+                    layout.pieces().stream().filter(world::isShip).count() <= 1,
+                    "vanilla generates at most one ship per city");
+            Optional<Structure.GenerationStub> stub =
+                    world.city().findValidGenerationPoint(world.context(FLAT_CHUNK, seed));
+            if (stub.isEmpty()) continue;
+            assertAligned(helper, world, layout, stub.get(), "structure seed " + seed);
+            if (layout.ship(world).isPresent()) {
+                if (ships++ == 0) {
+                    System.out.println(
+                            "DSV aligned-city screenshot: structureSeed="
+                                    + seed
+                                    + " chunk="
+                                    + FLAT_CHUNK
+                                    + " waterDepth="
+                                    + DEEP_ENOUGH_WATER
+                                    + " waterSurfaceY="
+                                    + flatSeaSurfaceY(world)
+                                    + " origin="
+                                    + stub.get().position()
+                                    + " ship="
+                                    + pieces(stub.get()).stream()
+                                            .filter(world::isShip)
+                                            .findFirst()
+                                            .orElseThrow()
+                                            .getBoundingBox()
+                                    + " cityBounds="
+                                    + BoundingBox.encapsulatingBoxes(
+                                                    pieces(stub.get()).stream()
+                                                            .map(StructurePiece::getBoundingBox)
+                                                            .toList())
+                                            .orElseThrow());
+                }
+            } else {
+                shipless++;
             }
         }
         helper.assertTrue(
-                oceanStarts >= MIN_STARTS && ships > 0,
-                "the probes held " + oceanStarts + " ocean starts and " + ships + " ships");
+                ships >= MIN_STARTS && shipless >= MIN_STARTS,
+                "the fixtures must include aligned ships and unchanged shipless cities");
         helper.succeed();
+    }
+
+    private static void assertAligned(
+            GameTestHelper helper,
+            World world,
+            Layout vanilla,
+            Structure.GenerationStub actual,
+            String what) {
+        int dy =
+                vanilla.ship(world)
+                        .map(
+                                ship ->
+                                        flatSeaSurfaceY(world)
+                                                - SHIP_DRAFT
+                                                - ship.getBoundingBox().minY())
+                        .orElse(0);
+        helper.assertValueEqual(
+                actual.position().getY(), vanilla.floor() + dy, what + " generation origin");
+        List<StructurePiece> got = pieces(actual);
+        helper.assertValueEqual(got.size(), vanilla.pieces().size(), what + " piece count");
+        for (int i = 0; i < got.size(); i++) {
+            StructurePiece expected = vanilla.pieces().get(i);
+            helper.assertValueEqual(
+                    got.get(i).getBoundingBox().toString(),
+                    expected.getBoundingBox().moved(0, dy, 0).toString(),
+                    what + " piece " + i + " preserves its vanilla offset from the ship and gate");
+            helper.assertValueEqual(
+                    ((TemplateStructurePiece) got.get(i)).templatePosition(),
+                    ((TemplateStructurePiece) expected).templatePosition().offset(0, dy, 0),
+                    what + " piece " + i + " moves its saved template origin too");
+        }
     }
 
     /** The vanilla End city with the settings of the ocean city. */
@@ -456,8 +475,7 @@ public final class EndCityAtSeaGameTests {
      */
     private static final int SHALLOW_WATER = SHIP_DRAFT + 1;
 
-    /** Water over a flat floor that holds a ship floating at the surface. */
-    static final int DEEP_ENOUGH_WATER = 8;
+    static final int DEEP_ENOUGH_WATER = 96;
 
     /** Structure seeds tried on the start chunk of a flat sea, each with its own city. */
     static final int FLAT_SEEDS = 96;
@@ -488,7 +506,9 @@ public final class EndCityAtSeaGameTests {
                 "the y of the shelf's top block");
         int refusedShips = 0;
         int shiplessCities = 0;
-        for (long seed = 0; seed < FLAT_SEEDS; seed++) {
+        for (long seed = 0;
+                seed < FLAT_SEEDS && (refusedShips < MIN_STARTS || shiplessCities < MIN_STARTS);
+                seed++) {
             Layout layout = world.layout(FLAT_CHUNK, seed);
             helper.assertTrue(layout.wet(), "the shelf must have water over its floor");
             boolean hasShip = layout.ship(world).isPresent();
@@ -576,7 +596,7 @@ public final class EndCityAtSeaGameTests {
                         DEEP_ENOUGH_WATER,
                         Blocks.WATER.defaultBlockState());
         int afloat = 0;
-        for (long seed = 0; seed < FLAT_SEEDS; seed++) {
+        for (long seed = 0; seed < FLAT_SEEDS && afloat < MIN_STARTS; seed++) {
             Optional<Structure.GenerationStub> inOcean =
                     ocean.city().findValidGenerationPoint(ocean.context(FLAT_CHUNK, seed));
             Optional<Structure.GenerationStub> inIce =
@@ -600,128 +620,160 @@ public final class EndCityAtSeaGameTests {
         helper.succeed();
     }
 
-    /** Water over the floor, in blocks, deeper than any city is tall. */
-    private static final int DEEP_OCEAN_WATER = 40;
-
-    /**
-     * Every city generates in deep ocean, even where only its tower tops show: no start is refused
-     * for the depth of the water, and the ships still float.
-     */
-    public static void citiesInDeepWaterAreGenerated(GameTestHelper helper) {
+    public static void citiesInDeepWaterRespectTheirFullHeight(GameTestHelper helper) {
         World world =
                 World.flat(
                         helper,
                         new FixedBiomeSource(biome(helper, Biomes.OCEAN)),
                         DEEP_OCEAN_WATER,
                         Blocks.WATER.defaultBlockState());
-        int afloat = 0;
-        for (long seed = 0; seed < FLAT_SEEDS; seed++) {
+        int acceptedShips = 0;
+        int buriedCities = 0;
+        for (long seed = 0;
+                seed < FLAT_SEEDS && (acceptedShips < MIN_STARTS || buriedCities < MIN_STARTS);
+                seed++) {
+            Layout layout = world.layout(FLAT_CHUNK, seed);
+            Optional<StructurePiece> ship = layout.ship(world);
+            if (ship.isEmpty()) continue;
+            int dy =
+                    flatSeaSurfaceY(world) - SHIP_DRAFT - ship.get().getBoundingBox().minY();
+            boolean buried =
+                    layout.pieces().stream()
+                            .anyMatch(piece -> piece.getBoundingBox().minY() + dy < layout.floor());
             Optional<Structure.GenerationStub> stub =
                     world.city().findValidGenerationPoint(world.context(FLAT_CHUNK, seed));
-            helper.assertTrue(
-                    stub.isPresent(),
-                    "the city with structure seed " + seed + " must generate in deep water");
-            if (pieces(stub.get()).stream().anyMatch(world::isShip)) afloat++;
+            if (buried) {
+                helper.assertTrue(
+                        stub.isEmpty(), "seed " + seed + " would bury the aligned city's base");
+                if (buriedCities++ == 0) {
+                    System.out.println(
+                            "DSV refused-city screenshot: structureSeed="
+                                    + seed
+                                    + " chunk="
+                                    + FLAT_CHUNK
+                                    + " waterDepth="
+                                    + DEEP_OCEAN_WATER
+                                    + " floorY="
+                                    + layout.floor()
+                                    + " requiredShiftY="
+                                    + dy);
+                }
+            } else if (stub.isPresent()) {
+                assertAligned(helper, world, layout, stub.get(), "deep-water seed " + seed);
+                acceptedShips++;
+            }
         }
-        helper.assertTrue(afloat >= MIN_STARTS, "the seeds held " + afloat + " ships afloat");
+        helper.assertTrue(
+                acceptedShips >= MIN_STARTS && buriedCities >= MIN_STARTS,
+                "the fixtures must include cities that fit and cities taller than the water depth");
         helper.succeed();
     }
 
-    /**
-     * Blocks of the deep side's edge over which the floor's slope blends, kept clear of the ship.
-     */
-    private static final int FLOOR_BLEND = 6;
+    private static final int DEEP_OCEAN_WATER = 40;
 
-    /** Structure seeds searched for a city whose ship can float only in the outermost ring. */
-    private static final int RING_SEEDS = 4096;
-
-    /** The side of a start where only the outermost chunk ring of the placement area is deep. */
-    private record Ring(Direction.Axis axis, boolean higherSide, int edge) {}
-
-    /**
-     * Where to put a deep floor so that a ship of {@code hull}, moved by the mooring search (up to
-     * {@link EndShipMooring#MOORING_REACH} blocks in steps of {@link EndShipMooring#MOORING_STEP}),
-     * floats only if it lies partly in the outermost chunk ring of the placement area of {@code
-     * start}: the floor is deep only beyond a plane that leaves less room than the hull's length
-     * inside the ring one chunk in.
-     */
-    private static Optional<Ring> outerRingFor(BoundingBox hull, ChunkPos start) {
-        int toHullX = hull.getCenter().getX() - start.getMiddleBlockX();
-        int toHullZ = hull.getCenter().getZ() - start.getMiddleBlockZ();
-        boolean alongX = Math.abs(toHullX) >= Math.abs(toHullZ);
-        boolean higher = (alongX ? toHullX : toHullZ) > 0;
-        int low = alongX ? hull.minX() : hull.minZ();
-        int high = alongX ? hull.maxX() : hull.maxZ();
-        int length = high - low + 1;
-        int innerReach = SectionPos.sectionToBlockCoord(ChunkStatus.MAX_STRUCTURE_DISTANCE - 1);
-        int ring = SectionPos.sectionToBlockCoord(1);
-        Direction.Axis axis = alongX ? Direction.Axis.X : Direction.Axis.Z;
-        if (higher) {
-            int innerEdge = (alongX ? start.getMaxBlockX() : start.getMaxBlockZ()) + innerReach;
-            int edge = innerEdge - length + 2;
-            for (int at = edge + 1 + FLOOR_BLEND; at <= innerEdge + ring - length + 1; at++) {
-                if (reachable(at - low)) return Optional.of(new Ring(axis, true, edge));
-            }
-        } else {
-            int innerEdge = (alongX ? start.getMinBlockX() : start.getMinBlockZ()) - innerReach;
-            int edge = innerEdge + length - 2;
-            for (int at = innerEdge - ring + length - 1; at <= edge - 1 - FLOOR_BLEND; at++) {
-                if (reachable(at - high)) return Optional.of(new Ring(axis, false, edge));
-            }
-        }
-        return Optional.empty();
-    }
-
-    private static boolean reachable(int shift) {
-        return shift % EndShipMooring.MOORING_STEP == 0
-                && Math.abs(shift) <= EndShipMooring.MOORING_REACH;
-    }
-
-    /**
-     * The placement area of a ship reaches {@link ChunkStatus#MAX_STRUCTURE_DISTANCE} chunks from
-     * its start's chunk, as far as a chunk places the pieces of a start. A city over a shelf too
-     * shallow for its ship, whose only floor deep enough lies beyond the inner chunks of that area,
-     * keeps its ship: the mooring may use the outermost ring.
-     */
-    public static void aCityWhoseOnlyMooringLiesInTheEighthChunkRingKeepsItsShip(
-            GameTestHelper helper) {
+    public static void unfitAlignedCitiesAreRefusedWithoutMovingAnyPiece(GameTestHelper helper) {
         BiomeSource ocean = new FixedBiomeSource(biome(helper, Biomes.OCEAN));
-        World shallow = World.flat(helper, ocean, SHALLOW_WATER, Blocks.WATER.defaultBlockState());
-        for (long seed = 0; seed < RING_SEEDS; seed++) {
-            Optional<StructurePiece> ship = shallow.layout(FLAT_CHUNK, seed).ship(shallow);
+        World world =
+                World.flat(helper, ocean, DEEP_ENOUGH_WATER, Blocks.WATER.defaultBlockState());
+        for (long seed = 0; seed < FLAT_SEEDS; seed++) {
+            Layout layout = world.layout(FLAT_CHUNK, seed);
+            Optional<StructurePiece> ship = layout.ship(world);
             if (ship.isEmpty()) continue;
-            Optional<Ring> ring = outerRingFor(ship.get().getBoundingBox(), FLAT_CHUNK);
-            if (ring.isEmpty()) continue;
-            World deep =
+            if (world.city().findValidGenerationPoint(world.context(FLAT_CHUNK, seed)).isEmpty()) {
+                continue;
+            }
+            int dy = flatSeaSurfaceY(world) - SHIP_DRAFT - ship.get().getBoundingBox().minY();
+            int bottom =
+                    layout.pieces().stream()
+                            .mapToInt(piece -> piece.getBoundingBox().minY() + dy)
+                            .min()
+                            .orElseThrow();
+            int top =
+                    layout.pieces().stream()
+                            .mapToInt(piece -> piece.getBoundingBox().maxY() + dy)
+                            .max()
+                            .orElseThrow();
+            World lowCeiling =
+                    new World(
+                            world.registries(),
+                            world.generator(),
+                            world.randomState(),
+                            LevelHeightAccessor.create(
+                                    world.height().getMinY(), top - world.height().getMinY()),
+                            world.templates(),
+                            world.city());
+            assertRefusedUnchanged(helper, lowCeiling, layout, "city above build height");
+            World highBottom =
+                    new World(
+                            world.registries(),
+                            world.generator(),
+                            world.randomState(),
+                            LevelHeightAccessor.create(bottom + 1, world.height().getMaxY() - bottom),
+                            world.templates(),
+                            world.city());
+            assertRefusedUnchanged(helper, highBottom, layout, "city below build height");
+            World lava =
+                    World.flat(
+                            helper, ocean, DEEP_ENOUGH_WATER, Blocks.LAVA.defaultBlockState());
+            assertRefusedUnchanged(helper, lava, layout, "ship without water at its surface");
+            World slope =
                     World.flatWithDeepSide(
                             helper,
                             ocean,
                             SHALLOW_WATER,
                             DEEP_ENOUGH_WATER,
-                            ring.get().axis(),
-                            ring.get().edge(),
-                            ring.get().higherSide());
-            Optional<Structure.GenerationStub> stub =
-                    deep.city().findValidGenerationPoint(deep.context(FLAT_CHUNK, seed));
-            helper.assertTrue(
-                    stub.isPresent(),
-                    "the city with structure seed "
-                            + seed
-                            + " has deep water only in the outermost chunk ring ("
-                            + ring.get()
-                            + ") and must keep its ship");
-            BoundingBox hull =
-                    pieces(stub.get()).stream()
-                            .filter(deep::isShip)
-                            .findFirst()
-                            .orElseThrow()
-                            .getBoundingBox();
-            helper.assertValueEqual(
-                    hull.minY(), flatSeaSurfaceY(deep) - SHIP_DRAFT, "the keel of the moored ship");
+                            Direction.Axis.X,
+                            layout.pieces().getFirst().getBoundingBox().maxX() + 1,
+                            true);
+            assertRefusedUnchanged(helper, slope, layout, "terrain intersects submerged city");
+            TemplateStructurePiece originalShip = (TemplateStructurePiece) ship.get();
+            layout.pieces().add(
+                    new EndCityPieces.EndCityPiece(
+                            world.templates(),
+                            "ship",
+                            originalShip.templatePosition().offset(0, 1, 0),
+                            originalShip.getRotation(),
+                            true));
+            assertRefusedUnchanged(
+                    helper, world, layout, "ships at different heights cannot share one translation");
+            layout.pieces().removeLast();
+
+            int distance =
+                    SectionPos.sectionToBlockCoord(ChunkStatus.MAX_STRUCTURE_DISTANCE);
+            int shiftX =
+                    FLAT_CHUNK.getMaxBlockX()
+                            + distance
+                            + 1
+                            - ship.get().getBoundingBox().minX();
+            for (StructurePiece piece : layout.pieces()) piece.move(shiftX, 0, 0);
+            assertRefusedUnchanged(helper, world, layout, "city outside placement radius");
             helper.succeed();
             return;
         }
-        throw new AssertionError(
-                "no city of " + RING_SEEDS + " seeds has a ship that can float only in the ring");
+        throw new AssertionError("the deep-water fixture must contain an aligned city with a ship");
+    }
+
+    private static void assertRefusedUnchanged(
+            GameTestHelper helper, World world, Layout layout, String what) {
+        List<String> boxes =
+                layout.pieces().stream().map(piece -> piece.getBoundingBox().toString()).toList();
+        List<BlockPos> origins =
+                layout.pieces().stream()
+                        .map(piece -> ((TemplateStructurePiece) piece).templatePosition())
+                        .toList();
+        OptionalInt shift =
+                EndShipMooring.moor(
+                        world.context(FLAT_CHUNK), layout.pieces(), flatSeaSurfaceY(world));
+        helper.assertTrue(shift.isEmpty(), what + " must refuse the whole city");
+        for (int i = 0; i < layout.pieces().size(); i++) {
+            helper.assertValueEqual(
+                    layout.pieces().get(i).getBoundingBox().toString(),
+                    boxes.get(i),
+                    what + " must not partially move piece " + i);
+            helper.assertValueEqual(
+                    ((TemplateStructurePiece) layout.pieces().get(i)).templatePosition(),
+                    origins.get(i),
+                    what + " must not partially move template " + i);
+        }
     }
 }

@@ -16,14 +16,6 @@ import net.minecraft.world.level.levelgen.structure.StructurePiece;
 import net.minecraft.world.level.levelgen.structure.StructureType;
 import net.minecraft.world.level.levelgen.structure.structures.EndCityPieces;
 
-/**
- * An End city that may stand in the sea, ported from FloodedEnd's {@code EndCityAtSea}. Vanilla
- * asks the world surface heightmap where the ground is ({@code EndCityStructure.java:34-35}), which
- * over an ocean is the water, so a city there stands on the sea surface. Where the generator's own
- * column over the lowest corner of the placement box ends in water, this city stands on the ocean
- * floor and its ship floats at the water surface ({@link EndShipMooring}); the city is refused when
- * its ship cannot be moored. Everywhere else it is vanilla's city.
- */
 public final class EndCityAtSea extends Structure {
     public static final String NAME = "end_city_at_sea";
     public static final MapCodec<EndCityAtSea> CODEC = simpleCodec(EndCityAtSea::new);
@@ -66,8 +58,10 @@ public final class EndCityAtSea extends Structure {
         List<StructurePiece> pieces = Lists.newArrayList();
         EndCityPieces.startHouseTower(
                 context.structureTemplateManager(), origin, rotation, pieces, context.random());
-        if (wet && !EndShipMooring.moor(context, pieces, waterSurfaceY.getAsInt())) {
-            return Optional.empty();
+        if (wet) {
+            OptionalInt shift = EndShipMooring.moor(context, pieces, waterSurfaceY.getAsInt());
+            if (shift.isEmpty()) return Optional.empty();
+            origin = origin.offset(0, shift.getAsInt(), 0);
         }
         return Optional.of(
                 new GenerationStub(origin, builder -> pieces.forEach(builder::addPiece)));

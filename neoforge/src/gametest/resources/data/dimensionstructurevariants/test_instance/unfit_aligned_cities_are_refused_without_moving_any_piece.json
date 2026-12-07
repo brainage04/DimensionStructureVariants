@@ -3,5 +3,5 @@
   "structure": "minecraftmodconventions:empty",
   "max_ticks": 400,
   "type": "minecraft:function",
-  "function": "dimensionstructurevariants:ocean_cities_stand_on_the_sea_floor_and_their_ship_floats_at_sea_level"
+  "function": "dimensionstructurevariants:unfit_aligned_cities_are_refused_without_moving_any_piece"
 }

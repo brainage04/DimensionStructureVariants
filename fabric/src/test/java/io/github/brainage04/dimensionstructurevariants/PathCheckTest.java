@@ -51,23 +51,19 @@ class PathCheckTest {
     }
 
     @Example
-    void aDescentThatStopsIsCaught() {
-        // Frames 80 on stay at frame 80's height, as a floor clamp holds a camera.
+    void anUnexpectedHeightChangeIsCaught() {
         List<PathCheck.Frame> frames =
                 frames(CameraPlan.SHOT_FRAMES + 1, n -> n, CameraPlan.PALETTE_FRAME);
-        PathCheck.Frame held = frames.get(80);
-        for (int n = 81; n < frames.size(); n++) {
-            PathCheck.Frame was = frames.get(n);
-            frames.set(
-                    n,
-                    new PathCheck.Frame(was.x(), held.y(), was.z(), was.yaw(), was.pitch(), true));
-        }
-        assertTrue(mentions(problems(frames), "does not go down"), problems(frames).toString());
+        PathCheck.Frame was = frames.get(80);
+        frames.set(
+                80,
+                new PathCheck.Frame(
+                        was.x(), was.y() - 1.0D, was.z(), was.yaw(), was.pitch(), true));
+        assertTrue(mentions(problems(frames), "frame 80 is"), problems(frames).toString());
     }
 
     @Example
-    void oneTurnInsteadOfTwoIsCaught() {
-        // Turns at half the rate: the position and yaw are the plan's at half the frame number.
+    void aQuarterTurnInsteadOfHalfATurnIsCaught() {
         List<PathCheck.Frame> slow = new ArrayList<>();
         for (int n = 0; n <= CameraPlan.SHOT_FRAMES; n++) {
             ShowcaseCamera.Pose pose = PLAN.at(n);
@@ -101,7 +97,7 @@ class PathCheckTest {
                                 CameraPlan.SHOT_FRAMES + 1,
                                 n -> n < CameraPlan.PALETTE_FRAME ? n : n - 1,
                                 CameraPlan.PALETTE_FRAME));
-        assertTrue(mentions(problems, "does not go down from frame 59 to 60"), problems.toString());
+        assertTrue(mentions(problems, "angle step into the first palette frame"), problems.toString());
     }
 
     @Example

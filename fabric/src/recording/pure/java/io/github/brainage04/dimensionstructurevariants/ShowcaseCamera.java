@@ -52,6 +52,7 @@ public final class ShowcaseCamera {
     private static final long[] LOG_MILLIS = new long[LOG_FRAMES];
 
     private static Orbit orbit;
+    private static Pose heldPose;
 
     /** The orbit's pose at every film frame, built once so a frame allocates nothing. */
     private static Pose[] poses;
@@ -83,6 +84,7 @@ public final class ShowcaseCamera {
     private ShowcaseCamera() {}
 
     private static void use(Orbit next) {
+        heldPose = null;
         if (next == orbit && poses != null) return;
         orbit = next;
         poses = new Pose[CameraPlan.SHOT_FRAMES + 1];
@@ -94,6 +96,11 @@ public final class ShowcaseCamera {
     public static void hold(Orbit orbit, int frame) {
         use(orbit);
         heldFrame = frame;
+        running = false;
+    }
+
+    public static void hold(Pose pose) {
+        heldPose = pose;
         running = false;
     }
 
@@ -185,6 +192,7 @@ public final class ShowcaseCamera {
         if (lastFrameNanos != 0L)
             longestFrameGapNanos = Math.max(longestFrameGapNanos, now - lastFrameNanos);
         lastFrameNanos = now;
+        if (heldPose != null) return heldPose;
         if (orbit == null) return null;
         int frame = heldFrame;
         pendingLog = false;
@@ -301,13 +309,6 @@ public final class ShowcaseCamera {
     /** A camera position and the rotation that looks at the orbit's centre. */
     public record Pose(double x, double y, double z, float yaw, float pitch) {}
 
-    /**
-     * A circle around {@code (centreX, centreZ)} at a fixed {@code radius}, flown {@link
-     * CameraPlan#REVOLUTIONS} times per shot while the camera descends from looking {@link
-     * CameraPlan#PITCH_START} degrees down at {@code centreY} to looking level at {@code endY}, the
-     * structure's ground level. The start height is the world's {@code ceilingY} where the
-     * look-down height is above it.
-     */
     public record Orbit(
             double centreX,
             double centreY,
@@ -336,9 +337,8 @@ public final class ShowcaseCamera {
             return plan().startY();
         }
 
-        /** Degrees the camera looks up at the centre at the end (negative: still looking down). */
         public double finalUpAngle() {
-            return Math.toDegrees(Math.atan2(centreY - endY, radius));
+            return -finalPitch();
         }
 
         /** Degrees below the horizon the camera looks at the end. */

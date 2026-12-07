@@ -3,5 +3,5 @@
   "structure": "minecraftmodconventions:empty",
   "max_ticks": 400,
   "type": "minecraft:function",
-  "function": "dimensionstructurevariants:a_city_whose_only_mooring_lies_in_the_eighth_chunk_ring_keeps_its_ship"
+  "function": "dimensionstructurevariants:cities_in_deep_water_respect_their_full_height"
 }

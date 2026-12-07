@@ -3,6 +3,7 @@ package io.github.brainage04.dimensionstructurevariants.mixin;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import io.github.brainage04.dimensionstructurevariants.StructureMobs;
+import io.github.brainage04.dimensionstructurevariants.StructurePalettes;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -57,6 +58,7 @@ abstract class StructureTemplateMixin {
             StructurePlaceSettings settings,
             List<StructureBlockInfo> infos,
             Operation<List<StructureBlockInfo>> original) {
+        StructurePalettes.prepareTemplateSurfaces(position, settings, infos);
         return swapSpawners(level, original.call(level, position, referencePos, settings, infos));
     }
 
@@ -77,6 +79,7 @@ abstract class StructureTemplateMixin {
             List<StructureBlockInfo> infos,
             StructureTemplate template,
             Operation<List<StructureBlockInfo>> original) {
+        StructurePalettes.prepareTemplateSurfaces(position, settings, infos);
         return swapSpawners(
                 level, original.call(level, position, referencePos, settings, infos, template));
     }

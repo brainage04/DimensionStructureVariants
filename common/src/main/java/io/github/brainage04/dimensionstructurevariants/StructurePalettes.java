@@ -3,6 +3,9 @@ package io.github.brainage04.dimensionstructurevariants;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import it.unimi.dsi.fastutil.longs.LongIterator;
+import it.unimi.dsi.fastutil.longs.LongLinkedOpenHashSet;
+import it.unimi.dsi.fastutil.longs.LongSet;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -29,6 +32,7 @@ import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
@@ -38,6 +42,8 @@ import net.minecraft.world.level.block.state.properties.Property;
 import net.minecraft.world.level.block.state.properties.WallSide;
 import net.minecraft.world.level.levelgen.feature.Feature;
 import net.minecraft.world.level.levelgen.structure.Structure;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import net.minecraft.world.level.storage.loot.LootTable;
 import org.jspecify.annotations.Nullable;
 
@@ -54,6 +60,8 @@ import org.jspecify.annotations.Nullable;
  */
 public final class StructurePalettes {
     private static final String DATA = "/" + DimensionStructureVariants.MOD_ID + "/palettes.json";
+    private static final ThreadLocal<SurfaceWrites> SURFACE_WRITES = new ThreadLocal<>();
+    private static final ThreadLocal<Boolean> ROOF_TEMPLATE = new ThreadLocal<>();
 
     private static final ThreadLocal<Palette> ACTIVE = new ThreadLocal<>();
 
@@ -182,7 +190,78 @@ public final class StructurePalettes {
     /** The block the active palette puts at {@code pos} in place of {@code state}. */
     public static BlockState remap(BlockState state, BlockPos pos) {
         Palette palette = ACTIVE.get();
-        return palette == null ? state : palette.remap(state, pos);
+        if (palette == null) return state;
+        BlockState result = palette.remap(state, pos);
+        SurfaceWrites writes = SURFACE_WRITES.get();
+        if (writes != null) {
+            if (!Boolean.TRUE.equals(ROOF_TEMPLATE.get()) && palette.walkSurfaces.containsKey(result)) {
+                writes.placed().add(pos.asLong());
+                writes.supports().add(pos.asLong());
+            } else {
+                writes.placed().remove(pos.asLong());
+                writes.supports().remove(pos.asLong());
+            }
+        }
+        return result;
+    }
+
+    public static @Nullable SurfaceWrites pushSurfaceWrites(@Nullable Palette palette) {
+        SurfaceWrites previous = SURFACE_WRITES.get();
+        if (palette == null || palette.walkSurfaces.isEmpty()) {
+            SURFACE_WRITES.remove();
+        } else {
+            SURFACE_WRITES.set(new SurfaceWrites(new LongLinkedOpenHashSet(), new LongLinkedOpenHashSet()));
+        }
+        return previous;
+    }
+
+    public static void restoreSurfaceWrites(@Nullable SurfaceWrites writes) {
+        if (writes == null) {
+            SURFACE_WRITES.remove();
+        } else {
+            SURFACE_WRITES.set(writes);
+        }
+    }
+
+    public record SurfaceWrites(LongSet placed, LongSet supports) {}
+
+    public static boolean collectingSurfaces() {
+        return SURFACE_WRITES.get() != null;
+    }
+
+    public static boolean pushRoofTemplate(@Nullable Identifier template) {
+        boolean previous = Boolean.TRUE.equals(ROOF_TEMPLATE.get());
+        restoreRoofTemplate(template != null && data().roofTemplates().contains(template));
+        return previous;
+    }
+
+    public static void restoreRoofTemplate(boolean roof) {
+        if (roof) ROOF_TEMPLATE.set(true);
+        else ROOF_TEMPLATE.remove();
+    }
+
+    public static void recordSurfaceSupport(BlockState state, BlockPos pos) {
+        SurfaceWrites writes = SURFACE_WRITES.get();
+        Palette palette = ACTIVE.get();
+        if (writes == null || palette == null || Boolean.TRUE.equals(ROOF_TEMPLATE.get())) return;
+        BlockState mapped = palette.remap(state, pos);
+        if (palette.walkSurfaces.containsKey(mapped)) writes.supports().add(pos.asLong());
+        else writes.supports().remove(pos.asLong());
+    }
+
+    public static void prepareTemplateSurfaces(
+            BlockPos origin, StructurePlaceSettings settings,
+            List<StructureTemplate.StructureBlockInfo> infos) {
+        SurfaceWrites writes = SURFACE_WRITES.get();
+        Palette palette = ACTIVE.get();
+        if (writes == null || palette == null || Boolean.TRUE.equals(ROOF_TEMPLATE.get())) return;
+        for (StructureTemplate.StructureBlockInfo info : infos) {
+            if (palette.choiceFor(info.state()) == null) continue;
+            BlockPos pos = StructureTemplate.calculateRelativePosition(settings, info.pos()).offset(origin);
+            if (palette.walkSurfaces.containsKey(palette.remap(info.state(), pos))) {
+                writes.supports().add(pos.asLong());
+            }
+        }
     }
 
     /**
@@ -191,6 +270,7 @@ public final class StructurePalettes {
      */
     public static final class Palette {
         private final Map<BlockState, Choice> states;
+        private final Map<BlockState, BlockState> walkSurfaces;
         private final @Nullable Choice ground;
         private final @Nullable ResourceKey<Feature> groundFeature;
         private final float groundFeatureChance;
@@ -201,6 +281,7 @@ public final class StructurePalettes {
 
         private Palette(
                 Map<BlockState, Choice> states,
+                Map<BlockState, BlockState> walkSurfaces,
                 @Nullable Choice ground,
                 @Nullable ResourceKey<Feature> groundFeature,
                 float groundFeatureChance,
@@ -209,6 +290,7 @@ public final class StructurePalettes {
                 float vines,
                 boolean biomeMonsters) {
             this.states = states;
+            this.walkSurfaces = walkSurfaces;
             this.ground = ground;
             this.groundFeature = groundFeature;
             this.groundFeatureChance = groundFeatureChance;
@@ -221,6 +303,58 @@ public final class StructurePalettes {
         public BlockState remap(BlockState state, BlockPos pos) {
             Choice choice = choiceFor(state);
             return choice == null ? state : choice.at(pos.getX(), pos.getY(), pos.getZ());
+        }
+
+        public void finishSurfaces(WorldGenLevel level) {
+            if (walkSurfaces.isEmpty()) return;
+            SurfaceWrites writes = SURFACE_WRITES.get();
+            if (writes == null) throw new IllegalStateException("Missing structure surface placement context");
+            BlockPos.MutableBlockPos neighbor = new BlockPos.MutableBlockPos();
+            BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+            SURFACE_WRITES.remove();
+            try {
+                for (LongIterator iterator = writes.placed().iterator(); iterator.hasNext(); ) {
+                    pos.set(iterator.nextLong());
+                    BlockState state = level.getBlockState(pos);
+                    BlockState floor = walkSurfaces.get(state);
+                    if (floor == null || state == floor || !hasHeadroom(level, pos, neighbor)) continue;
+                    if (hasFloorArea(writes.supports(), pos, neighbor, state.getBlock() instanceof StairBlock)) {
+                        level.setBlock(pos, floor, Block.UPDATE_CLIENTS);
+                    }
+                }
+            } finally {
+                SURFACE_WRITES.set(writes);
+            }
+        }
+
+        private static boolean hasFloorArea(
+                LongSet writes, BlockPos pos, BlockPos.MutableBlockPos neighbor, boolean steps) {
+            for (int x = -1; x <= 1; x += 2) {
+                for (int z = -1; z <= 1; z += 2) {
+                    if (supportsFloor(writes, pos, neighbor, x, 0, steps)
+                            && supportsFloor(writes, pos, neighbor, 0, z, steps)
+                            && supportsFloor(writes, pos, neighbor, x, z, steps)) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        private static boolean supportsFloor(
+                LongSet writes, BlockPos pos, BlockPos.MutableBlockPos neighbor, int x, int z, boolean steps) {
+            for (int y = steps ? -1 : 0; y <= (steps ? 1 : 0); y++) {
+                if (writes.contains(neighbor.setWithOffset(pos, x, y, z).asLong())) return true;
+            }
+            return false;
+        }
+
+        private static boolean hasHeadroom(
+                WorldGenLevel level, BlockPos pos, BlockPos.MutableBlockPos neighbor) {
+            neighbor.setWithOffset(pos, 0, 1, 0);
+            if (!level.getBlockState(neighbor).getCollisionShape(level, neighbor).isEmpty()) return false;
+            neighbor.setWithOffset(pos, 0, 2, 0);
+            return level.getBlockState(neighbor).getCollisionShape(level, neighbor).isEmpty();
         }
 
         /**
@@ -240,6 +374,7 @@ public final class StructurePalettes {
         public Set<BlockState> targets() {
             Set<BlockState> targets = new LinkedHashSet<>();
             for (Choice choice : states.values()) targets.addAll(choice.states());
+            targets.addAll(walkSurfaces.values());
             if (accent != null) {
                 for (Choice choice : accent.states().values()) targets.addAll(choice.states());
             }
@@ -376,6 +511,7 @@ public final class StructurePalettes {
      */
     private record RawPalette(
             Map<String, Map<String, Integer>> blocks,
+            Map<String, String> walkSurfaces,
             Map<String, Integer> ground,
             String groundFeature,
             float groundFeatureChance,
@@ -387,6 +523,7 @@ public final class StructurePalettes {
     private record PieceAccent(Set<Identifier> pieces, Map<String, Map<String, Integer>> blocks) {}
 
     record Data(
+            Set<Identifier> roofTemplates,
             Map<String, Map<String, String>> roleSets,
             Map<String, RawPalette> palettes,
             Map<String, Rules> structures) {}
@@ -412,6 +549,12 @@ public final class StructurePalettes {
     }
 
     static Data parse(JsonObject root) {
+        Set<Identifier> roofTemplates = new LinkedHashSet<>();
+        if (root.has("roof_templates")) {
+            for (JsonElement template : root.getAsJsonArray("roof_templates")) {
+                roofTemplates.add(Identifier.parse(template.getAsString()));
+            }
+        }
         Map<String, Map<String, String>> roleSets = new LinkedHashMap<>();
         for (Map.Entry<String, JsonElement> set : root.getAsJsonObject("role_sets").entrySet()) {
             Map<String, String> roles = new LinkedHashMap<>();
@@ -462,7 +605,7 @@ public final class StructurePalettes {
             structures.put(
                     entry.getKey(), new Rules(roles, List.copyOf(biomes), fallback, biomeMonsters));
         }
-        return new Data(roleSets, palettes, structures);
+        return new Data(Collections.unmodifiableSet(roofTemplates), roleSets, palettes, structures);
     }
 
     private static void checkPalette(
@@ -486,6 +629,7 @@ public final class StructurePalettes {
         }
         path.add(name);
         Map<String, Map<String, Integer>> blocks = new LinkedHashMap<>();
+        Map<String, String> walkSurfaces = new LinkedHashMap<>();
         Map<String, Integer> ground = null;
         String feature = null;
         float chance = 0.0F;
@@ -495,6 +639,7 @@ public final class StructurePalettes {
         if (object.has("extends")) {
             RawPalette parent = resolvePalette(object.get("extends").getAsString(), raw, path);
             blocks.putAll(parent.blocks());
+            walkSurfaces.putAll(parent.walkSurfaces());
             ground = parent.ground();
             feature = parent.groundFeature();
             chance = parent.groundFeatureChance();
@@ -506,6 +651,15 @@ public final class StructurePalettes {
             for (Map.Entry<String, JsonElement> entry :
                     object.getAsJsonObject("blocks").entrySet()) {
                 blocks.put(entry.getKey(), weights(name, entry.getValue()));
+            }
+        }
+        if (object.has("walk_surface")) {
+            for (Map.Entry<String, JsonElement> entry :
+                    object.getAsJsonObject("walk_surface").entrySet()) {
+                block(entry.getKey());
+                String target = entry.getValue().getAsString();
+                block(target);
+                walkSurfaces.put(entry.getKey(), target);
             }
         }
         if (object.has("ground")) ground = weights(name, object.get("ground"));
@@ -566,6 +720,7 @@ public final class StructurePalettes {
         path.remove(path.size() - 1);
         return new RawPalette(
                 Collections.unmodifiableMap(blocks),
+                Collections.unmodifiableMap(walkSurfaces),
                 ground,
                 feature,
                 chance,
@@ -651,6 +806,15 @@ public final class StructurePalettes {
         Map<String, String> roles = loaded.roleSets.get(rolesName);
         RawPalette palette = loaded.palettes.get(paletteName);
         Map<BlockState, Choice> states = new IdentityHashMap<>();
+        Map<BlockState, BlockState> walkSurfaces = new IdentityHashMap<>();
+        for (Map.Entry<String, String> entry : palette.walkSurfaces().entrySet()) {
+            Block target = block(entry.getValue());
+            for (BlockState state : block(entry.getKey()).getStateDefinition().getPossibleStates()) {
+                BlockState floor = convert(state, target);
+                walkSurfaces.put(state, floor);
+                walkSurfaces.put(floor, floor);
+            }
+        }
         boolean lava = false;
         for (Map.Entry<String, String> entry : roles.entrySet()) {
             Map<String, Integer> target = palette.blocks().get(entry.getValue());
@@ -692,6 +856,7 @@ public final class StructurePalettes {
         }
         return new Palette(
                 Collections.unmodifiableMap(states),
+                Collections.unmodifiableMap(walkSurfaces),
                 ground,
                 feature,
                 palette.groundFeatureChance(),

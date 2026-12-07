@@ -169,10 +169,10 @@ public final class DimensionStructureVariantsNeoForgeGameTestRegistration {
         event.register(
                 BuiltInRegistries.TEST_FUNCTION.key(),
                 DimensionStructureVariants.of(
-                        "ocean_cities_stand_on_the_sea_floor_and_their_ship_floats_at_sea_level"),
+                        "ocean_cities_keep_their_vanilla_alignment_and_float_their_ship"),
                 () ->
                         EndCityAtSeaGameTests
-                                ::oceanCitiesStandOnTheSeaFloorAndTheirShipFloatsAtSeaLevel);
+                                ::oceanCitiesKeepTheirVanillaAlignmentAndFloatTheirShip);
         event.register(
                 BuiltInRegistries.TEST_FUNCTION.key(),
                 DimensionStructureVariants.of("land_end_cities_are_vanillas"),
@@ -192,8 +192,8 @@ public final class DimensionStructureVariantsNeoForgeGameTestRegistration {
                 () -> EndCityAtSeaGameTests::citiesInAFrozenOceanKeepTheirShip);
         event.register(
                 BuiltInRegistries.TEST_FUNCTION.key(),
-                DimensionStructureVariants.of("cities_in_deep_water_are_generated"),
-                () -> EndCityAtSeaGameTests::citiesInDeepWaterAreGenerated);
+                DimensionStructureVariants.of("cities_in_deep_water_respect_their_full_height"),
+                () -> EndCityAtSeaGameTests::citiesInDeepWaterRespectTheirFullHeight);
         event.register(
                 BuiltInRegistries.TEST_FUNCTION.key(),
                 DimensionStructureVariants.of("icebergs_leave_the_hull_of_an_end_city_ship_alone"),
@@ -237,9 +237,9 @@ public final class DimensionStructureVariantsNeoForgeGameTestRegistration {
         event.register(
                 BuiltInRegistries.TEST_FUNCTION.key(),
                 DimensionStructureVariants.of(
-                        "a_city_whose_only_mooring_lies_in_the_eighth_chunk_ring_keeps_its_ship"),
+                        "unfit_aligned_cities_are_refused_without_moving_any_piece"),
                 () ->
                         EndCityAtSeaGameTests
-                                ::aCityWhoseOnlyMooringLiesInTheEighthChunkRingKeepsItsShip);
+                                ::unfitAlignedCitiesAreRefusedWithoutMovingAnyPiece);
     }
 }

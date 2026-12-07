@@ -1,18 +1,5 @@
 package io.github.brainage04.dimensionstructurevariants;
 
-/**
- * The camera's path through a shot, as one function of the film's frame number: it starts looking
- * {@link #PITCH_START} degrees down and, over the shot's {@link #SHOT_SECONDS} seconds, goes to
- * {@link #PITCH_END} degrees while it descends from its start height to the structure's ground
- * level and turns {@link #REVOLUTIONS} times around the structure at one radius.
- *
- * <p>Pitch, height and angle are straight lines of the frame number, and the palette switch at
- * {@link #PALETTE_FRAME} only chooses which blocks frame 60 shows, so it changes nothing about the
- * motion. Frame 0 is at 0 s and frame {@link #SHOT_FRAMES} at {@link #SHOT_SECONDS} s, so a shot is
- * {@code SHOT_FRAMES + 1} frames and ends on the pose it is planned to end on.
- *
- * <p>This class uses no Minecraft class: the unit tests and the recording share it.
- */
 public final class CameraPlan {
     /** The rate the film plays at, and the frame counter's unit. */
     public static final int FRAMES_PER_SECOND = 30;
@@ -26,21 +13,24 @@ public final class CameraPlan {
     /** The first frame with the palette on: the shot's 2-second mark. */
     public static final int PALETTE_FRAME = SHOT_FRAMES / 2;
 
-    /** Full turns around the structure in one shot. */
-    public static final int REVOLUTIONS = 2;
+    public static final double REVOLUTIONS = 0.5D;
 
-    /** Degrees below the horizon the camera looks at frame 0. */
-    public static final double PITCH_START = 60.0D;
-
-    /** Degrees below the horizon the camera looks at the last frame: level. */
-    public static final double PITCH_END = 0.0D;
+    public static final double ELEVATION_DEGREES = 20.0D;
 
     private CameraPlan() {}
 
-    /**
-     * A circle of {@code radius} around {@code (centreX, centreZ)} that the camera flies from
-     * {@code startY} down to {@code endY} while it turns.
-     */
+    public static double framingRadius(double sphereRadius, double halfFovRadians) {
+        if (!Double.isFinite(sphereRadius) || sphereRadius <= 0.0D) {
+            throw new IllegalArgumentException("Enclosing sphere radius must be finite and positive");
+        }
+        if (!Double.isFinite(halfFovRadians)
+                || halfFovRadians <= 0.0D
+                || halfFovRadians >= Math.PI / 2.0D) {
+            throw new IllegalArgumentException("Half FOV must be between zero and pi/2 radians");
+        }
+        return sphereRadius / Math.sin(halfFovRadians);
+    }
+
     public record Plan(
             double centreX,
             double centreY,
@@ -49,11 +39,7 @@ public final class CameraPlan {
             double startY,
             double endY,
             double startAngle) {
-        /**
-         * A plan whose first frame looks {@link #PITCH_START} degrees down at the centre: the
-         * camera starts {@code radius * tan(PITCH_START)} above it, or at {@code ceilingY} where
-         * the world ends first.
-         */
+        /** {@code endY} supplies the minimum safe height, not a descent destination. */
         public static Plan of(
                 double centreX,
                 double centreY,
@@ -62,9 +48,22 @@ public final class CameraPlan {
                 double endY,
                 double ceilingY,
                 double startAngle) {
-            double startY =
-                    Math.min(ceilingY, centreY + radius * Math.tan(Math.toRadians(PITCH_START)));
-            return new Plan(centreX, centreY, centreZ, radius, startY, endY, startAngle);
+            if (!Double.isFinite(endY) || !Double.isFinite(ceilingY)) {
+                throw new IllegalArgumentException("Camera height limits must be finite");
+            }
+            if (endY > ceilingY) {
+                throw new IllegalArgumentException("Minimum safe camera height exceeds ceiling");
+            }
+            double height =
+                    Math.min(
+                            ceilingY,
+                            Math.max(
+                                    endY,
+                                    centreY
+                                            + radius
+                                                    * Math.tan(
+                                                            Math.toRadians(ELEVATION_DEGREES))));
+            return new Plan(centreX, centreY, centreZ, radius, height, height, startAngle);
         }
 
         /** The camera at {@code frame}, a film frame number or a point between two of them. */
@@ -75,7 +74,7 @@ public final class CameraPlan {
             double z = centreZ + Math.sin(angle) * radius;
             double y = startY + (endY - startY) * u;
             float yaw = (float) (Math.toDegrees(Math.atan2(centreZ - z, centreX - x)) - 90.0D);
-            float pitch = (float) (PITCH_START + (PITCH_END - PITCH_START) * u);
+            float pitch = (float) Math.toDegrees(Math.atan2(y - centreY, radius));
             return new ShowcaseCamera.Pose(x, y, z, yaw, pitch);
         }
     }

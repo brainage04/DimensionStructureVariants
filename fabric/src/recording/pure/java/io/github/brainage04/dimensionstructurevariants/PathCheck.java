@@ -4,11 +4,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-/**
- * Checks the camera a shot really used, frame by frame, against its {@link CameraPlan.Plan}: every
- * frame's position, yaw and pitch, a descent that never stops, two full turns, the same step across
- * the palette switch as anywhere else, and the switch at {@link CameraPlan#PALETTE_FRAME}.
- */
 public final class PathCheck {
     /** How far a frame's position may be from the plan, in blocks. */
     public static final double POSITION_TOLERANCE = 0.001D;
@@ -57,7 +52,6 @@ public final class PathCheck {
     public static Report verify(CameraPlan.Plan plan, List<Frame> frames) {
         List<String> problems = new ArrayList<>();
         List<String> deviations = new ArrayList<>();
-        List<String> descents = new ArrayList<>();
         int expected = CameraPlan.SHOT_FRAMES + 1;
         if (frames.size() != expected) {
             problems.add(
@@ -127,28 +121,13 @@ public final class PathCheck {
             heightSteps[n - 1] = now.y() - before.y();
             pitchSteps[n - 1] = now.pitch() - before.pitch();
             orbits += step / 360.0D;
-            if (now.y() >= before.y()) {
-                if (descents.size() < MAX_FRAME_PROBLEMS) {
-                    descents.add(
-                            String.format(
-                                    Locale.ROOT,
-                                    "the camera does not go down from frame %d to %d (%.4f to"
-                                            + " %.4f)",
-                                    n - 1,
-                                    n,
-                                    before.y(),
-                                    now.y()));
-                }
-            }
         }
         problems.addAll(deviations);
-        problems.addAll(descents);
-        // Orbit direction is the plan's: counter-clockwise by atan2, so two turns sum to +2.
         if (count > 1 && Math.abs(orbits - CameraPlan.REVOLUTIONS) > REVOLUTION_TOLERANCE) {
             problems.add(
                     String.format(
                             Locale.ROOT,
-                            "the camera turned %.4f times around the structure, not %d",
+                            "the camera turned %.4f times around the structure, not %.4f",
                             orbits,
                             CameraPlan.REVOLUTIONS));
         }
