@@ -3737,11 +3737,34 @@ public final class DimensionStructureVariantsFilm {
                     return "FULL loading outside the stage at "
                             + outside.getPos()
                             + " in "
-                            + level.dimension().identifier();
+                            + level.dimension().identifier()
+                            + " (ticket level "
+                            + outside.getTicketLevel()
+                            + ", tickets reaching it: "
+                            + ticketsReaching(tickets, outside.getPos())
+                            + ")";
                 }
             }
         }
         return null;
+    }
+
+    /** The tickets whose level, plus their distance to the chunk, makes it FULL. */
+    private static String ticketsReaching(TicketStorage tickets, ChunkPos chunk) {
+        List<String> reaching = new ArrayList<>();
+        ((StageTickets) (Object) tickets)
+                .dimensionstructurevariants$forEachTicket(
+                        (position, ticket) -> {
+                            int distance =
+                                    Math.max(
+                                            Math.abs(position.x() - chunk.x()),
+                                            Math.abs(position.z() - chunk.z()));
+                            if (ticket.getTicketLevel() + distance
+                                    <= ChunkLevel.byStatus(ChunkStatus.FULL)) {
+                                reaching.add(ticket + " at " + position);
+                            }
+                        });
+        return String.join(", ", reaching);
     }
 
     /** Whether the client holds the chunk's data. */
