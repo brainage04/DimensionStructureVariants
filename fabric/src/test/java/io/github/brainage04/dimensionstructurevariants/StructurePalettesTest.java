@@ -40,6 +40,8 @@ import net.minecraft.util.StaticCache2D;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.WorldGenLevel;
+import net.minecraft.world.level.block.Mirror;
+import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.BiomeResolver;
 import net.minecraft.world.level.biome.Biomes;
@@ -365,6 +367,28 @@ class StructurePalettesTest {
         assertEquals(Blocks.DARK_PRISMARINE.defaultBlockState(), floorAtChunkEdge(true));
     }
 
+    /** The allocation-free placed position equals the vanilla one for every rotation and mirror. */
+    @Example
+    void aTemplateBlockLandsWhereVanillaPutsIt() {
+        BlockPos origin = new BlockPos(-37, 70, 101);
+        BlockPos block = new BlockPos(3, 5, -7);
+        BlockPos.MutableBlockPos out = new BlockPos.MutableBlockPos();
+        for (Rotation rotation : Rotation.values()) {
+            for (Mirror mirror : Mirror.values()) {
+                StructurePlaceSettings settings =
+                        new StructurePlaceSettings()
+                                .setRotation(rotation)
+                                .setMirror(mirror)
+                                .setRotationPivot(new BlockPos(2, 0, 4));
+                StructurePalettes.placedPosition(settings, block, origin, out);
+                assertEquals(
+                        StructureTemplate.calculateRelativePosition(settings, block).offset(origin),
+                        out.immutable(),
+                        rotation + " " + mirror);
+            }
+        }
+    }
+
     private static final BlockPos EDGE_FLOOR = new BlockPos(15, 64, 5);
 
     /**
@@ -391,7 +415,7 @@ class StructurePalettesTest {
         }
         StructurePalettes.Palette previous = StructurePalettes.push(palette);
         StructurePalettes.SurfaceWrites previousSurfaces =
-                StructurePalettes.pushSurfaceWrites(palette);
+                StructurePalettes.pushSurfaceWrites(palette, ChunkPos.containing(EDGE_FLOOR));
         try {
             StructurePalettes.prepareTemplateSurfaces(
                     level, EDGE_FLOOR, new StructurePlaceSettings(), infos);

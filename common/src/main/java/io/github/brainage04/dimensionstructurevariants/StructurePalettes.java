@@ -25,12 +25,14 @@ import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.QuartPos;
+import net.minecraft.core.SectionPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.TagKey;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.biome.Biome;
@@ -66,6 +68,8 @@ import org.jspecify.annotations.Nullable;
 public final class StructurePalettes {
     private static final String DATA = "/" + DimensionStructureVariants.MOD_ID + "/palettes.json";
     private static final ThreadLocal<SurfaceWrites> SURFACE_WRITES = new ThreadLocal<>();
+    private static final ThreadLocal<SurfaceWrites> IDLE_SURFACE_WRITES =
+            ThreadLocal.withInitial(() -> new SurfaceWrites(true));
     private static final ThreadLocal<Boolean> ROOF_TEMPLATE = new ThreadLocal<>();
 
     private static final ThreadLocal<Palette> ACTIVE = new ThreadLocal<>();
@@ -212,21 +216,28 @@ public final class StructurePalettes {
         return result;
     }
 
-    public static @Nullable SurfaceWrites pushSurfaceWrites(@Nullable Palette palette) {
+    /**
+     * Starts collecting the surface writes of one {@code placeInChunk} of a variant and returns the
+     * collection the caller must give back to {@link #restoreSurfaceWrites}. A thread reuses one
+     * cleared collection and allocates another only when a placement nests inside another.
+     */
+    public static @Nullable SurfaceWrites pushSurfaceWrites(
+            @Nullable Palette palette, ChunkPos chunk) {
         SurfaceWrites previous = SURFACE_WRITES.get();
         if (palette == null || palette.walkSurfaces.isEmpty()) {
             SURFACE_WRITES.remove();
         } else {
-            SURFACE_WRITES.set(
-                    new SurfaceWrites(
-                            new LongLinkedOpenHashSet(),
-                            new LongLinkedOpenHashSet(),
-                            new Long2ObjectOpenHashMap<>()));
+            SurfaceWrites idle = IDLE_SURFACE_WRITES.get();
+            SurfaceWrites writes = idle.busy ? new SurfaceWrites(false) : idle;
+            writes.begin(chunk);
+            SURFACE_WRITES.set(writes);
         }
         return previous;
     }
 
     public static void restoreSurfaceWrites(@Nullable SurfaceWrites writes) {
+        SurfaceWrites finished = SURFACE_WRITES.get();
+        if (finished != null) finished.release();
         if (writes == null) {
             SURFACE_WRITES.remove();
         } else {
@@ -234,8 +245,54 @@ public final class StructurePalettes {
         }
     }
 
-    public record SurfaceWrites(
-            LongSet placed, LongSet supports, Long2ObjectMap<BlockState> geometry) {}
+    /**
+     * The blocks a variant's placement in one chunk wrote: the walk surfaces it placed, the ones
+     * that can support a floor, and the geometry of every block its pieces plan.
+     */
+    public static final class SurfaceWrites {
+        private final LongSet placed = new LongLinkedOpenHashSet();
+        private final LongSet supports = new LongLinkedOpenHashSet();
+        private final Long2ObjectMap<BlockState> geometry = new Long2ObjectOpenHashMap<>();
+        private final boolean pooled;
+        private boolean busy;
+        private int chunkX;
+        private int chunkZ;
+
+        private SurfaceWrites(boolean pooled) {
+            this.pooled = pooled;
+        }
+
+        private void begin(ChunkPos chunk) {
+            this.busy = this.pooled;
+            this.chunkX = chunk.x();
+            this.chunkZ = chunk.z();
+        }
+
+        private void release() {
+            if (!this.pooled) return;
+            this.busy = false;
+            this.placed.clear();
+            this.supports.clear();
+            this.geometry.clear();
+        }
+
+        boolean inChunk(BlockPos pos) {
+            return SectionPos.blockToSectionCoord(pos.getX()) == this.chunkX
+                    && SectionPos.blockToSectionCoord(pos.getZ()) == this.chunkZ;
+        }
+
+        public LongSet placed() {
+            return this.placed;
+        }
+
+        public LongSet supports() {
+            return this.supports;
+        }
+
+        public Long2ObjectMap<BlockState> geometry() {
+            return this.geometry;
+        }
+    }
 
     public static boolean collectingSurfaces() {
         return SURFACE_WRITES.get() != null;
@@ -274,6 +331,7 @@ public final class StructurePalettes {
         Palette palette = ACTIVE.get();
         if (writes == null || palette == null) return;
         boolean roof = Boolean.TRUE.equals(ROOF_TEMPLATE.get());
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         for (StructureTemplate.StructureBlockInfo info : infos) {
             boolean ignored = false;
             for (StructureProcessor processor : settings.getProcessors()) {
@@ -285,9 +343,7 @@ public final class StructurePalettes {
                 }
             }
             if (ignored) continue;
-            BlockPos pos =
-                    StructureTemplate.calculateRelativePosition(settings, info.pos())
-                            .offset(origin);
+            placedPosition(settings, info.pos(), origin, pos);
             BlockState mapped = palette.remap(info.state(), pos);
             writes.geometry().put(pos.asLong(), mapped);
             if (!roof && palette.walkSurfaces.containsKey(mapped)) {
@@ -296,6 +352,49 @@ public final class StructurePalettes {
                 writes.supports().remove(pos.asLong());
             }
         }
+    }
+
+    /**
+     * Sets {@code out} to {@code StructureTemplate.calculateRelativePosition(settings,
+     * templatePos).offset(origin)} without allocating ({@code StructureTemplate.transform}, {@code
+     * StructureTemplate.java:456-484} in the 1.16.1 sources, the same arithmetic as 26.3's bytecode).
+     */
+    static void placedPosition(
+            StructurePlaceSettings settings,
+            BlockPos templatePos,
+            BlockPos origin,
+            BlockPos.MutableBlockPos out) {
+        int x = templatePos.getX();
+        int z = templatePos.getZ();
+        switch (settings.getMirror()) {
+            case LEFT_RIGHT -> z = -z;
+            case FRONT_BACK -> x = -x;
+            default -> {}
+        }
+        BlockPos pivot = settings.getRotationPivot();
+        int px = pivot.getX();
+        int pz = pivot.getZ();
+        int rotatedX = x;
+        int rotatedZ = z;
+        switch (settings.getRotation()) {
+            case COUNTERCLOCKWISE_90 -> {
+                rotatedX = px - pz + z;
+                rotatedZ = px + pz - x;
+            }
+            case CLOCKWISE_90 -> {
+                rotatedX = px + pz - z;
+                rotatedZ = pz - px + x;
+            }
+            case CLOCKWISE_180 -> {
+                rotatedX = px + px - x;
+                rotatedZ = pz + pz - z;
+            }
+            default -> {}
+        }
+        out.set(
+                rotatedX + origin.getX(),
+                templatePos.getY() + origin.getY(),
+                rotatedZ + origin.getZ());
     }
 
     /**
@@ -423,10 +522,16 @@ public final class StructurePalettes {
                     .isEmpty();
         }
 
+        /**
+         * The block the structure's own geometry puts at {@code pos}. A position outside the chunk
+         * being placed that no piece planned counts as air: the world there holds whatever the
+         * neighbouring chunk has generated by now, which varies with generation order.
+         */
         private static BlockState geometryState(
                 WorldGenLevel level, SurfaceWrites writes, BlockPos pos) {
             BlockState planned = writes.geometry().get(pos.asLong());
-            return planned == null ? level.getBlockState(pos) : planned;
+            if (planned != null) return planned;
+            return writes.inChunk(pos) ? level.getBlockState(pos) : Blocks.AIR.defaultBlockState();
         }
 
         /**

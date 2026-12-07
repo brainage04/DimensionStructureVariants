@@ -717,7 +717,7 @@ public final class PaletteGameTests {
                             palette(helper, "end_city_overworld", Biomes.OCEAN);
                     StructurePalettes.Palette previous = StructurePalettes.push(palette);
                     StructurePalettes.SurfaceWrites previousSurfaces =
-                            StructurePalettes.pushSurfaceWrites(palette);
+                            StructurePalettes.pushSurfaceWrites(palette, chunk);
                     try {
                         BoundingBox bounds =
                                 new BoundingBox(
@@ -774,7 +774,7 @@ public final class PaletteGameTests {
             StructurePalettes.Palette palette = palette(helper, variant, Biomes.OCEAN);
             StructurePalettes.Palette previous = StructurePalettes.push(palette);
             StructurePalettes.SurfaceWrites previousSurfaces =
-                    StructurePalettes.pushSurfaceWrites(palette);
+                    StructurePalettes.pushSurfaceWrites(palette, ChunkPos.containing(origin));
             try {
                 for (BlockPos pos : BlockPos.betweenClosed(origin, origin.offset(5, 5, 5))) {
                     level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);

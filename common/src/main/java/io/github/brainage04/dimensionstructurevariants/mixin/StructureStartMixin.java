@@ -51,7 +51,7 @@ abstract class StructureStartMixin {
                 StructurePalettes.palette(level, getStructure(), centre);
         StructurePalettes.Palette previous = StructurePalettes.push(palette);
         StructurePalettes.SurfaceWrites previousSurfaces =
-                StructurePalettes.pushSurfaceWrites(palette);
+                StructurePalettes.pushSurfaceWrites(palette, chunk);
         try {
             if (palette != null) StructureGround.lay(level, generator, palette, getPieces(), chunk);
             original.call(level, structures, generator, random, bounds, chunk);
