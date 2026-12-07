@@ -5,6 +5,7 @@
   "client": [
     "AmbientLoopKeeperMixin",
     "CameraMixin",
+    "ClientLevelMixin",
     "FramerateLimiterMixin",
     "ChunkMapMixin",
     "ConnectionMixin",

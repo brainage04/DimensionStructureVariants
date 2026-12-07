@@ -1,5 +1,6 @@
 package io.github.brainage04.dimensionstructurevariants;
 
+import io.github.brainage04.dimensionstructurevariants.recording.StageBiome;
 import io.github.brainage04.minecraftmodconventions.ClientGameTestRecorder;
 import io.github.brainage04.minecraftmodconventions.ClientGameTestRecordingHud;
 import io.github.brainage04.minecraftmodconventions.ClientGameTestServers;
@@ -2625,6 +2626,11 @@ public final class DimensionStructureVariantsFilm {
                         throw new AssertionError(
                                 "The final chunk cache radius is not ready: " + stage.id());
                     }
+                    StageBiome.set(
+                            client.level
+                                    .registryAccess()
+                                    .lookupOrThrow(Registries.BIOME)
+                                    .getOrThrow(stage.biome()));
                     client.options.renderDistance().set(prepared.renderDistance());
                     if (client.options.getEffectiveRenderDistance() < prepared.renderDistance()) {
                         throw new AssertionError(
