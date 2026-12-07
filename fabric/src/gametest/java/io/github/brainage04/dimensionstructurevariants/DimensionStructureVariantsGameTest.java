@@ -5,6 +5,11 @@ import net.minecraft.gametest.framework.GameTestHelper;
 
 public final class DimensionStructureVariantsGameTest {
     @GameTest
+    public void aFloatingShipKeepsItsGateArmAligned(GameTestHelper helper) {
+        SeaCityAlignmentRegressionGameTests.aFloatingShipKeepsItsGateArmAligned(helper);
+    }
+
+    @GameTest
     public void allVariantsAreRegisteredForTheirTargetDimensions(GameTestHelper helper) {
         VariantRegistrationGameTests.allVariantsAreRegisteredForTheirTargetDimensions(helper);
     }
