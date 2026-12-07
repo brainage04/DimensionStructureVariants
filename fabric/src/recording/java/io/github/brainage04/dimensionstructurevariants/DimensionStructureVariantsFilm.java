@@ -3645,12 +3645,29 @@ public final class DimensionStructureVariantsFilm {
         for (int tick = 0; tick < LOAD_TIMEOUT_TICKS; tick++) {
             failure =
                     server.computeOnServer(
-                            minecraftServer ->
-                                    loadingPolicyFailure(minecraftServer, stage, prepared));
+                            minecraftServer -> {
+                                expireTimedTickets(minecraftServer);
+                                return loadingPolicyFailure(minecraftServer, stage, prepared);
+                            });
             if (failure == null) return;
             context.waitTick();
         }
         throw new AssertionError("Unbounded stage loading at " + stage.id() + ": " + failure);
+    }
+
+    /**
+     * Does what an unfrozen tick does for the tickets that time out. A frozen server never purges
+     * them ({@code ServerChunkCache.tick}, lines 311-313 of the 26.3 class: the purge runs only
+     * when the game runs normally), so a chunk that the stage's block updates or a chunk's
+     * post-processing touched beyond the window (the {@code unknown} ticket of {@code
+     * Level.getBlockState}) would stay FULL for as long as the game is frozen.
+     */
+    private static void expireTimedTickets(MinecraftServer server) {
+        for (ServerLevel level : server.getAllLevels()) {
+            level.getDataStorage()
+                    .computeIfAbsent(TicketStorage.TYPE)
+                    .purgeStaleTickets(level.getChunkSource().chunkMap);
+        }
     }
 
     private static String loadingPolicyFailure(
