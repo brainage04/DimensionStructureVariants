@@ -37,3 +37,5 @@ jobs:
     uses: brainage04/MinecraftModConventions/.github/workflows/reusable-production-gametests.yml@v3.5.0
     with:
       client_gametest_profile: smoke
+      # The submerged End city and ocean palette GameTests bring runAllGameTests to about 20 minutes on a hosted runner.
+      timeout_minutes: 30
