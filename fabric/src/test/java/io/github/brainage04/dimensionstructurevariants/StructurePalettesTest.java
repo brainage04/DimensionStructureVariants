@@ -13,6 +13,8 @@ import com.google.gson.JsonParser;
 import com.mojang.serialization.Lifecycle;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -37,6 +39,7 @@ import net.minecraft.tags.BiomeTags;
 import net.minecraft.util.StaticCache2D;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.BiomeResolver;
 import net.minecraft.world.level.biome.Biomes;
@@ -51,6 +54,8 @@ import net.minecraft.world.level.chunk.status.ChunkStep;
 import net.minecraft.world.level.levelgen.structure.BuiltinStructures;
 import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.structures.NetherFortressStructure;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 
 /**
  * The palette table and the palette lookup, against the bundled {@code palettes.json} and the
@@ -344,6 +349,83 @@ class StructurePalettesTest {
                         """
                                 .formatted(member))
                 .getAsJsonObject();
+    }
+
+    /**
+     * A floor on the east edge of a chunk, half of it a template that reaches into the next chunk,
+     * converts the same whether or not that chunk has generated, so the blocks the neighbouring
+     * chunk holds never decide a floor.
+     */
+    @Example
+    void anOceanFloorAtAChunkEdgeIgnoresTheNeighbouringChunk() {
+        assertEquals(
+                floorAtChunkEdge(false),
+                floorAtChunkEdge(true),
+                "The floor must not depend on which chunk generated first");
+        assertEquals(Blocks.DARK_PRISMARINE.defaultBlockState(), floorAtChunkEdge(true));
+    }
+
+    private static final BlockPos EDGE_FLOOR = new BlockPos(15, 64, 5);
+
+    /**
+     * The block at the chunk's east edge after chunk 0 places a 2x2 purpur floor that straddles
+     * x 15..16, when the world holds a ceiling above the other chunk's half or does not.
+     */
+    private static BlockState floorAtChunkEdge(boolean neighbourGenerated) {
+        StructurePalettes.Palette palette = palette("end_city_overworld", Biomes.OCEAN);
+        Map<Long, BlockState> world = new HashMap<>();
+        WorldGenLevel level = worldOver(world);
+        BlockState purpur = Blocks.PURPUR_BLOCK.defaultBlockState();
+        List<StructureTemplate.StructureBlockInfo> infos = new ArrayList<>();
+        for (int x = 0; x <= 1; x++) {
+            for (int z = 0; z <= 1; z++) {
+                infos.add(
+                        new StructureTemplate.StructureBlockInfo(
+                                new BlockPos(x, 0, z), purpur, null));
+            }
+        }
+        if (neighbourGenerated) {
+            for (int z = 0; z <= 1; z++) {
+                world.put(EDGE_FLOOR.offset(1, 1, z).asLong(), Blocks.STONE.defaultBlockState());
+            }
+        }
+        StructurePalettes.Palette previous = StructurePalettes.push(palette);
+        StructurePalettes.SurfaceWrites previousSurfaces =
+                StructurePalettes.pushSurfaceWrites(palette);
+        try {
+            StructurePalettes.prepareTemplateSurfaces(
+                    level, EDGE_FLOOR, new StructurePlaceSettings(), infos);
+            for (int z = 0; z <= 1; z++) {
+                BlockPos pos = EDGE_FLOOR.offset(0, 0, z);
+                world.put(pos.asLong(), StructurePalettes.remap(purpur, pos));
+            }
+            palette.finishSurfaces(level);
+        } finally {
+            StructurePalettes.restoreSurfaceWrites(previousSurfaces);
+            StructurePalettes.restore(previous);
+        }
+        return world.get(EDGE_FLOOR.asLong());
+    }
+
+    /** A level that answers {@code getBlockState} and {@code setBlock} from {@code world}. */
+    private static WorldGenLevel worldOver(Map<Long, BlockState> world) {
+        return (WorldGenLevel)
+                Proxy.newProxyInstance(
+                        StructurePalettesTest.class.getClassLoader(),
+                        new Class<?>[] {WorldGenLevel.class},
+                        (proxy, method, args) -> {
+                            switch (method.getName()) {
+                                case "getBlockState":
+                                    return world.getOrDefault(
+                                            ((BlockPos) args[0]).asLong(),
+                                            Blocks.AIR.defaultBlockState());
+                                case "setBlock":
+                                    world.put(((BlockPos) args[0]).asLong(), (BlockState) args[1]);
+                                    return true;
+                                default:
+                                    throw new UnsupportedOperationException(method.toString());
+                            }
+                        });
     }
 
     private static StructurePalettes.Palette palette(String variant, ResourceKey<Biome> biome) {
