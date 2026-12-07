@@ -35,6 +35,13 @@ public final class SolidGroundGameTests {
     /** Chunks between the sampled starts across the outer islands. */
     private static final int OUTER_SAMPLE_STEP = 5;
 
+    /**
+     * Generated starts of each kind (island reaches them, island does not) that are enough to judge
+     * the refusal. Every generated start measures the island under its pieces, so the sampled
+     * chunks are not all generated once both kinds are seen.
+     */
+    private static final int STARTS_PER_KIND = 8;
+
     private SolidGroundGameTests() {}
 
     /**
@@ -125,6 +132,9 @@ public final class SolidGroundGameTests {
             int reaching = 0;
             int perched = 0;
             for (ChunkPos chunk : sampleChunks()) {
+                if (reaching >= STARTS_PER_KIND && perched >= STARTS_PER_KIND) {
+                    break;
+                }
                 Optional<Structure.GenerationStub> stub =
                         structure.value().findValidGenerationPoint(context(end, chunk));
                 if (stub.isEmpty()) {
