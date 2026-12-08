@@ -7,7 +7,7 @@
     "JigsawStructureMixin",
     "StructureBlockMixin",
     "StructurePieceMixin",
-    "SinglePoolElementAccess",
+    "SinglePoolElementMixin",
     "RandomizableContainerBlockEntityMixin",
     "StructureTemplateMixin",
     "MonsterThroneMixin",
@@ -16,7 +16,7 @@
     "IcebergFeatureMixin",
     "BlueIceFeatureMixin",
     "EndCityPieceMixin",
-    "TemplateStructurePieceAccess"
+    "TemplateStructurePieceMixin"
   ],
   "injectors": {
     "defaultRequire": 1

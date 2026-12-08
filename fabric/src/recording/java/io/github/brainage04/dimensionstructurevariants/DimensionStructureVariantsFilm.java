@@ -258,13 +258,13 @@ public final class DimensionStructureVariantsFilm {
         return trackingWindow;
     }
 
-    public interface StageChunkTracking {
+    public interface IStageChunkTracking {
         void dimensionstructurevariants$updateTracking(ServerPlayer player);
 
         Stream<ChunkHolder> dimensionstructurevariants$fullChunks(ChunkStatus status);
     }
 
-    public interface StageTickets {
+    public interface IStageTickets {
         void dimensionstructurevariants$forEachTicket(BiConsumer<ChunkPos, Ticket> consumer);
     }
 
@@ -298,7 +298,7 @@ public final class DimensionStructureVariantsFilm {
     /** Ticks the changed blocks take to reach the client after the palette switch. */
     private static final int SWITCH_ARRIVAL_TICKS = 4;
 
-    private enum Dimension {
+    private enum EnumDimension {
         OVERWORLD(Level.OVERWORLD, BiomeTags.IS_OVERWORLD, "Overworld"),
         NETHER(Level.NETHER, BiomeTags.IS_NETHER, "Nether"),
         END(Level.END, BiomeTags.IS_END, "End");
@@ -307,7 +307,8 @@ public final class DimensionStructureVariantsFilm {
         final TagKey<Biome> biomes;
         final String label;
 
-        Dimension(final ResourceKey<Level> level, final TagKey<Biome> biomes, final String label) {
+        EnumDimension(
+                final ResourceKey<Level> level, final TagKey<Biome> biomes, final String label) {
             this.level = level;
             this.biomes = biomes;
             this.label = label;
@@ -315,7 +316,7 @@ public final class DimensionStructureVariantsFilm {
     }
 
     /** What the flat Overworld's grass top becomes around a stage. */
-    private enum Ground {
+    private enum EnumGround {
         NATURAL(null, null),
         SAND(Blocks.SAND, null),
         RED_SAND(Blocks.RED_SAND, null),
@@ -328,7 +329,7 @@ public final class DimensionStructureVariantsFilm {
         final Block top;
         final Block below;
 
-        Ground(final Block top, final Block below) {
+        EnumGround(final Block top, final Block below) {
             this.top = top;
             this.below = below;
         }
@@ -338,13 +339,13 @@ public final class DimensionStructureVariantsFilm {
      * Overworld biomes that look the same on the flat ground: same ground block, about the same
      * grass, water and sky colour. Every Overworld biome must be in exactly one group.
      */
-    private record Group(String id, Ground ground, List<String> biomes) {}
+    private record Group(String id, EnumGround ground, List<String> biomes) {}
 
     private static final List<Group> OVERWORLD_GROUPS =
             List.of(
                     new Group(
                             "plains",
-                            Ground.NATURAL,
+                            EnumGround.NATURAL,
                             List.of(
                                     "plains",
                                     "sunflower_plains",
@@ -374,19 +375,19 @@ public final class DimensionStructureVariantsFilm {
                                     "lush_caves",
                                     "deep_dark",
                                     "sulfur_caves")),
-                    new Group("desert", Ground.SAND, List.of("desert")),
+                    new Group("desert", EnumGround.SAND, List.of("desert")),
                     new Group(
                             "badlands",
-                            Ground.RED_SAND,
+                            EnumGround.RED_SAND,
                             List.of("badlands", "eroded_badlands", "wooded_badlands")),
                     new Group(
                             "jungle",
-                            Ground.NATURAL,
+                            EnumGround.NATURAL,
                             List.of("jungle", "sparse_jungle", "bamboo_jungle")),
-                    new Group("swamp", Ground.NATURAL, List.of("swamp", "mangrove_swamp")),
+                    new Group("swamp", EnumGround.NATURAL, List.of("swamp", "mangrove_swamp")),
                     new Group(
                             "snowy",
-                            Ground.SNOW,
+                            EnumGround.SNOW,
                             List.of(
                                     "snowy_plains",
                                     "ice_spikes",
@@ -397,18 +398,18 @@ public final class DimensionStructureVariantsFilm {
                                     "jagged_peaks",
                                     "frozen_river",
                                     "snowy_beach")),
-                    new Group("mushroom", Ground.MYCELIUM, List.of("mushroom_fields")),
+                    new Group("mushroom", EnumGround.MYCELIUM, List.of("mushroom_fields")),
                     new Group(
                             "warm_ocean",
-                            Ground.WARM_SEA,
+                            EnumGround.WARM_SEA,
                             List.of("warm_ocean", "lukewarm_ocean", "deep_lukewarm_ocean")),
                     new Group(
                             "ocean",
-                            Ground.SEA,
+                            EnumGround.SEA,
                             List.of("ocean", "deep_ocean", "cold_ocean", "deep_cold_ocean")),
                     new Group(
                             "frozen_ocean",
-                            Ground.ICE,
+                            EnumGround.ICE,
                             List.of("frozen_ocean", "deep_frozen_ocean")));
 
     /** The one ocean each Overworld variant is filmed in: the plain ocean for all three. */
@@ -439,11 +440,11 @@ public final class DimensionStructureVariantsFilm {
     private record Stage(
             String id,
             String variant,
-            Dimension dimension,
+            EnumDimension dimension,
             String group,
             ResourceKey<Biome> biome,
             List<ResourceKey<Biome>> members,
-            Ground ground,
+            EnumGround ground,
             int ordinal) {
         String title() {
             return structureName(this.variant) + " in the " + this.dimension.label;
@@ -458,11 +459,13 @@ public final class DimensionStructureVariantsFilm {
         }
 
         boolean hasGround() {
-            return this.dimension != Dimension.END;
+            return this.dimension != EnumDimension.END;
         }
 
         double visibleRange() {
-            return this.dimension == Dimension.NETHER ? FOG_END_NETHER + 10.0D : Double.MAX_VALUE;
+            return this.dimension == EnumDimension.NETHER
+                    ? FOG_END_NETHER + 10.0D
+                    : Double.MAX_VALUE;
         }
     }
 
@@ -544,7 +547,7 @@ public final class DimensionStructureVariantsFilm {
                                 final ServerPlayer player = player(minecraftServer);
                                 player.setGameMode(GameType.SPECTATOR);
                                 trackingWindow = ChunkTrackingView.EMPTY;
-                                ((StageChunkTracking)
+                                ((IStageChunkTracking)
                                                 (Object) player.level().getChunkSource().chunkMap)
                                         .dimensionstructurevariants$updateTracking(player);
                                 player.addEffect(
@@ -632,7 +635,7 @@ public final class DimensionStructureVariantsFilm {
      */
     private static List<Stage> smokeStages(final List<Stage> all) {
         final Set<String> structures = new HashSet<>();
-        final Set<Dimension> dimensions = EnumSet.noneOf(Dimension.class);
+        final Set<EnumDimension> dimensions = EnumSet.noneOf(EnumDimension.class);
         final Set<Stage> picked = new HashSet<>();
         for (Stage stage : all) {
             final String structure = structureOf(stage);
@@ -657,7 +660,7 @@ public final class DimensionStructureVariantsFilm {
     private static List<Stage> allStages(
             final MinecraftServer server, final List<ResourceKey<Structure>> variants) {
         final var structures = server.registryAccess().lookupOrThrow(Registries.STRUCTURE);
-        record Key(Dimension dimension, String variant, int groupIndex) {}
+        record Key(EnumDimension dimension, String variant, int groupIndex) {}
         final TreeMap<Key, List<ResourceKey<Biome>>> byGroup =
                 new TreeMap<>(
                         Comparator.comparing(Key::dimension)
@@ -668,8 +671,8 @@ public final class DimensionStructureVariantsFilm {
             final String id = variant.identifier().getPath();
             for (Holder<Biome> biome : structure.biomes()) {
                 final ResourceKey<Biome> key = biome.unwrapKey().orElseThrow();
-                Dimension dimension = null;
-                for (Dimension candidate : Dimension.values()) {
+                EnumDimension dimension = null;
+                for (EnumDimension candidate : EnumDimension.values()) {
                     if (biome.is(candidate.biomes)) {
                         dimension = candidate;
                     }
@@ -683,7 +686,7 @@ public final class DimensionStructureVariantsFilm {
             }
         }
         final List<Stage> stages = new ArrayList<>();
-        final Map<Dimension, Integer> ordinals = new HashMap<>();
+        final Map<EnumDimension, Integer> ordinals = new HashMap<>();
         // One End stage per variant stands for its biome groups: the End has no other materials.
         final Set<String> filmedEnd = new HashSet<>();
         for (Map.Entry<Key, List<ResourceKey<Biome>>> entry : byGroup.entrySet()) {
@@ -693,8 +696,8 @@ public final class DimensionStructureVariantsFilm {
                     Comparator.comparingInt(
                             biome -> memberIndex(key.dimension(), biome.identifier().getPath())));
             final String group;
-            final Ground ground;
-            if (key.dimension() == Dimension.OVERWORLD) {
+            final EnumGround ground;
+            if (key.dimension() == EnumDimension.OVERWORLD) {
                 final Group definition = OVERWORLD_GROUPS.get(key.groupIndex());
                 group = definition.id();
                 ground = definition.ground();
@@ -704,11 +707,11 @@ public final class DimensionStructureVariantsFilm {
                     continue;
                 }
             } else {
-                if (key.dimension() == Dimension.END && !filmedEnd.add(key.variant())) {
+                if (key.dimension() == EnumDimension.END && !filmedEnd.add(key.variant())) {
                     continue;
                 }
                 group = members.getFirst().identifier().getPath();
-                ground = Ground.NATURAL;
+                ground = EnumGround.NATURAL;
             }
             final int ordinal = ordinals.merge(key.dimension(), 1, Integer::sum) - 1;
             stages.add(
@@ -725,7 +728,7 @@ public final class DimensionStructureVariantsFilm {
         return stages;
     }
 
-    private static int groupIndex(final Dimension dimension, final ResourceKey<Biome> biome) {
+    private static int groupIndex(final EnumDimension dimension, final ResourceKey<Biome> biome) {
         final String path = biome.identifier().getPath();
         if (!"minecraft".equals(biome.identifier().getNamespace())) {
             throw new AssertionError("No biome group for " + biome);
@@ -750,7 +753,7 @@ public final class DimensionStructureVariantsFilm {
     }
 
     /** Where a biome stands in its group, so the group's first biome is the one filmed. */
-    private static int memberIndex(final Dimension dimension, final String path) {
+    private static int memberIndex(final EnumDimension dimension, final String path) {
         return switch (dimension) {
             case OVERWORLD -> {
                 for (Group group : OVERWORLD_GROUPS) {
@@ -920,7 +923,7 @@ public final class DimensionStructureVariantsFilm {
                     final ChunkPos chunk = location(build, stage, endStages);
                     build.start = start(build, stage, chunk);
                     build.startBox = build.start.getBoundingBox();
-                    if (stage.dimension() == Dimension.END) {
+                    if (stage.dimension() == EnumDimension.END) {
                         giveStartToTerrain(build);
                     }
                     build.pieces =
@@ -1021,7 +1024,7 @@ public final class DimensionStructureVariantsFilm {
         prepared = withForced(prepared, build.forced);
         server.runOnServer(
                 minecraftServer -> fillBiome(build.level, filled, stage.biome(), stage.id()));
-        if (stage.ground() != Ground.NATURAL) {
+        if (stage.ground() != EnumGround.NATURAL) {
             final List<ChunkPos> ground = chunks(filled);
             for (int from = 0; from < ground.size(); from += CHUNK_BATCH) {
                 final List<ChunkPos> batch =
@@ -1246,7 +1249,7 @@ public final class DimensionStructureVariantsFilm {
                         | Block.UPDATE_KNOWN_SHAPE
                         | Block.UPDATE_SUPPRESS_DROPS
                         | Block.UPDATE_SKIP_BLOCK_ENTITY_SIDEEFFECTS;
-        if (stage.dimension() == Dimension.NETHER) {
+        if (stage.dimension() == EnumDimension.NETHER) {
             // The box may hold the ground's own layer, where a piece stands on it; the ground
             // itself is the world's, not the structure's, so the sweep starts above it.
             final int from =
@@ -1591,7 +1594,7 @@ public final class DimensionStructureVariantsFilm {
         }
         // Overworld and Nether stages stand on ground the test gives the stage's biome afterwards.
         final StructureStart start =
-                stage.dimension() == Dimension.END
+                stage.dimension() == EnumDimension.END
                         ? generate(build, chunk, biome -> biome.is(stage.biome()))
                         : generate(build, chunk, biome -> true);
         if (!start.isValid()) {
@@ -1690,7 +1693,7 @@ public final class DimensionStructureVariantsFilm {
                                                 level.getMaxY() + 1,
                                                 chunk.getMaxBlockZ()),
                                         chunk));
-        if (stage.dimension() == Dimension.OVERWORLD) {
+        if (stage.dimension() == EnumDimension.OVERWORLD) {
             final int dy = dropToGround(level, stage, box);
             if (dy != 0) {
                 for (StructurePiece piece : build.start.getPieces()) {
@@ -1959,7 +1962,7 @@ public final class DimensionStructureVariantsFilm {
                 });
         final int budget = stage.bastion() ? BASTION_SPAWN_BUDGET : Integer.MAX_VALUE;
         int used = 0;
-        final boolean overworld = stage.dimension() == Dimension.OVERWORLD;
+        final boolean overworld = stage.dimension() == EnumDimension.OVERWORLD;
         if (overworld && !stage.bastion()) {
             server.runOnServer(minecraftServer -> setDayTime(minecraftServer, NOON));
             sprint(context, server, DAY_SPAWN_TICKS);
@@ -2298,7 +2301,7 @@ public final class DimensionStructureVariantsFilm {
      */
     private static int removeStrays(
             final ServerLevel level, final Stage stage, final BoundingBox start) {
-        final boolean nether = stage.dimension() == Dimension.NETHER;
+        final boolean nether = stage.dimension() == EnumDimension.NETHER;
         final int lowest = nether ? 128 : start.minY();
         final int highest = start.maxY() + 8;
         final int x0 = start.minX() - 4;
@@ -2491,7 +2494,7 @@ public final class DimensionStructureVariantsFilm {
                         releaseLease(level, chunk);
                     }
                     trackingWindow = ChunkTrackingView.EMPTY;
-                    ((StageChunkTracking) (Object) level.getChunkSource().chunkMap)
+                    ((IStageChunkTracking) (Object) level.getChunkSource().chunkMap)
                             .dimensionstructurevariants$updateTracking(player(minecraftServer));
                 });
     }
@@ -2861,7 +2864,7 @@ public final class DimensionStructureVariantsFilm {
                     trackingWindow =
                             new StageTrackingView(stageWindow, List.copyOf(chunks(stageWindow)));
                     final ServerPlayer player = player(minecraftServer);
-                    ((StageChunkTracking) (Object) player.level().getChunkSource().chunkMap)
+                    ((IStageChunkTracking) (Object) player.level().getChunkSource().chunkMap)
                             .dimensionstructurevariants$updateTracking(player);
                 });
         waitForRegionLoaded(context, stage, prepared);
@@ -3029,7 +3032,7 @@ public final class DimensionStructureVariantsFilm {
                 "[DSV] caption panel left edge "
                         + context.computeOnClient(client -> StageCaptionPanel.screenLeft())
                         + " px");
-        if (stage.dimension() == Dimension.NETHER) {
+        if (stage.dimension() == EnumDimension.NETHER) {
             assertNetherFog(context);
         }
 
@@ -3224,7 +3227,7 @@ public final class DimensionStructureVariantsFilm {
         if (!swap.endRods().isEmpty()) {
             captureDetail(context, server, stage, prepared, Blocks.END_ROD, "end-rods", output);
         }
-        if (stage.dimension() == Dimension.OVERWORLD && !swap.ladders().isEmpty()) {
+        if (stage.dimension() == EnumDimension.OVERWORLD && !swap.ladders().isEmpty()) {
             captureDetail(context, server, stage, prepared, Blocks.LADDER, "ocean-ladders", output);
         }
         if (stage.variant().equals("end_city_overworld")) {
@@ -3982,7 +3985,7 @@ public final class DimensionStructureVariantsFilm {
             final String[] violation = new String[1];
             final TicketStorage tickets =
                     level.getDataStorage().computeIfAbsent(TicketStorage.TYPE);
-            ((StageTickets) (Object) tickets)
+            ((IStageTickets) (Object) tickets)
                     .dimensionstructurevariants$forEachTicket(
                             (position, ticket) -> {
                                 if (violation[0] != null) {
@@ -4035,7 +4038,7 @@ public final class DimensionStructureVariantsFilm {
                 }
             }
             try (Stream<ChunkHolder> full =
-                    ((StageChunkTracking) (Object) level.getChunkSource().chunkMap)
+                    ((IStageChunkTracking) (Object) level.getChunkSource().chunkMap)
                             .dimensionstructurevariants$fullChunks(ChunkStatus.FULL)) {
                 final ChunkHolder outside =
                         full.filter(
@@ -4065,7 +4068,7 @@ public final class DimensionStructureVariantsFilm {
     /** The tickets whose level, plus their distance to the chunk, makes it FULL. */
     private static String ticketsReaching(final TicketStorage tickets, final ChunkPos chunk) {
         final List<String> reaching = new ArrayList<>();
-        ((StageTickets) (Object) tickets)
+        ((IStageTickets) (Object) tickets)
                 .dimensionstructurevariants$forEachTicket(
                         (position, ticket) -> {
                             final int distance =

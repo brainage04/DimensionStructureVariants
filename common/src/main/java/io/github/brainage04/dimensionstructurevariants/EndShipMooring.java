@@ -1,6 +1,6 @@
 package io.github.brainage04.dimensionstructurevariants;
 
-import io.github.brainage04.dimensionstructurevariants.mixin.TemplateStructurePieceAccess;
+import io.github.brainage04.dimensionstructurevariants.mixin.TemplateStructurePieceMixin;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import java.util.List;
 import java.util.OptionalInt;
@@ -33,7 +33,7 @@ public final class EndShipMooring {
      * replaces ({@code StructureTemplateManager.java:116-118}).
      */
     public static boolean isShip(final StructurePiece piece) {
-        return piece instanceof TemplateStructurePieceAccess template
+        return piece instanceof TemplateStructurePieceMixin template
                 && SHIP_TEMPLATE.equals(template.dimensionstructurevariants$templateLocation());
     }
 

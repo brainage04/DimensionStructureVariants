@@ -132,7 +132,7 @@ public final class EndShipIceGameTests {
             final GameTestHelper helper,
             final World world,
             final ChunkPos chunk,
-            final ShipMove dy) {
+            final IShipMove dy) {
         return registerShip(helper, world, chunk, dy, box -> 0);
     }
 
@@ -141,8 +141,8 @@ public final class EndShipIceGameTests {
             final GameTestHelper helper,
             final World world,
             final ChunkPos chunk,
-            final ShipMove dy,
-            final ShipMove dx) {
+            final IShipMove dy,
+            final IShipMove dx) {
         return registerShip(helper, world, chunk, dy, dx, box -> 0);
     }
 
@@ -151,9 +151,9 @@ public final class EndShipIceGameTests {
             final GameTestHelper helper,
             final World world,
             final ChunkPos chunk,
-            final ShipMove dy,
-            final ShipMove dx,
-            final ShipMove dz) {
+            final IShipMove dy,
+            final IShipMove dx,
+            final IShipMove dz) {
         final ServerLevel level = helper.getLevel();
         for (long seed = 0; seed < EndCityAtSeaGameTests.FLAT_SEEDS; seed++) {
             final Optional<Structure.GenerationStub> stub =
@@ -192,7 +192,7 @@ public final class EndShipIceGameTests {
         throw new AssertionError("the flat sea made no city with a ship");
     }
 
-    private interface ShipMove {
+    private interface IShipMove {
         int by(BoundingBox ship);
     }
 
@@ -491,7 +491,7 @@ public final class EndShipIceGameTests {
             final World world,
             final ChunkPos centre,
             final ChunkPos start,
-            final ShipMove dy) {
+            final IShipMove dy) {
         return registerShip(
                 helper,
                 world,

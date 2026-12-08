@@ -25,6 +25,9 @@ import net.minecraft.world.level.levelgen.synth.SimplexNoise;
  * of the pieces grows the palette's ground feature. Every choice follows from the position alone.
  */
 public final class StructureGround {
+    private static final long ROLL_FRACTION_MASK = 0xFFFFFF;
+    private static final float ROLL_FRACTION_DIVISOR = 0x1000000;
+
     /** Mean distance the ground reaches past the nearest piece. */
     private static final double EDGE = 4.0D;
 
@@ -152,7 +155,7 @@ public final class StructureGround {
 
     private static float roll(final int x, final int y, final int z) {
         final long mixed = HashCommon.mix(BlockPos.asLong(x, y, z) ^ FEATURE_SALT);
-        return (mixed & 0xFFFFFF) / (float) 0x1000000;
+        return (mixed & ROLL_FRACTION_MASK) / ROLL_FRACTION_DIVISOR;
     }
 
     /**

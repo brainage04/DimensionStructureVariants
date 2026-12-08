@@ -52,7 +52,7 @@ import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlac
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessor;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import net.minecraft.world.level.storage.loot.LootTable;
-import org.jspecify.annotations.Nullable;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * Block substitution for the variants, one palette per structure and biome.
@@ -714,7 +714,8 @@ public final class StructurePalettes {
             return palette == null ? this.fallback : palette;
         }
 
-        @Nullable String ruleFor(final Holder<Biome> biome) {
+        @Nullable
+        String ruleFor(final Holder<Biome> biome) {
             for (Rule rule : this.biomes) {
                 for (Matcher matcher : rule.match()) {
                     if (matcher.matches(biome)) {

@@ -28,19 +28,19 @@ import net.minecraft.world.level.levelgen.structure.StructureStart;
  */
 public final class ShipBoxes {
     /** Where a loader keeps the boxes of a chunk. */
-    public interface Storage {
+    public interface IStorage {
         /** The boxes recorded on {@code chunk}; empty when none were. */
         List<BoundingBox> get(ChunkAccess chunk);
 
         void set(ChunkAccess chunk, List<BoundingBox> boxes);
     }
 
-    private static Storage storage;
+    private static IStorage storage;
 
     private ShipBoxes() {}
 
     /** Sets the loader's storage, once, before any chunk generates. */
-    public static void install(final Storage loaderStorage) {
+    public static void install(final IStorage loaderStorage) {
         storage = loaderStorage;
     }
 

@@ -11,7 +11,7 @@ import org.spongepowered.asm.mixin.gen.Invoker;
  * StructureTemplateManager.java:116-118}).
  */
 @Mixin(TemplateStructurePiece.class)
-public interface TemplateStructurePieceAccess {
+public interface TemplateStructurePieceMixin {
     @Invoker("makeTemplateLocation")
     Identifier dimensionstructurevariants$templateLocation();
 }

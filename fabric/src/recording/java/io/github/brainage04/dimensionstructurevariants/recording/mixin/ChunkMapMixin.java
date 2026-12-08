@@ -16,7 +16,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(ChunkMap.class)
-abstract class ChunkMapMixin implements DimensionStructureVariantsFilm.StageChunkTracking {
+abstract class ChunkMapMixin implements DimensionStructureVariantsFilm.IStageChunkTracking {
     @Shadow
     protected abstract void applyChunkTrackingView(ServerPlayer player, ChunkTrackingView next);
 

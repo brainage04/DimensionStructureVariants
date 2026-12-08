@@ -103,12 +103,12 @@ abstract class StructureStartMixin {
         if (StructurePalettes.collectingSurfaces()) {
             if (piece instanceof TemplateStructurePiece) {
                 template =
-                        ((TemplateStructurePieceAccess) piece)
+                        ((TemplateStructurePieceMixin) piece)
                                 .dimensionstructurevariants$templateLocation();
             } else if (piece instanceof PoolElementStructurePiece pool
                     && pool.getElement() instanceof SinglePoolElement single) {
                 template =
-                        ((SinglePoolElementAccess) single)
+                        ((SinglePoolElementMixin) single)
                                 .dimensionstructurevariants$template()
                                 .left()
                                 .orElse(null);

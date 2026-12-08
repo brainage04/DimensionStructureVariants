@@ -9,7 +9,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Invoker;
 
 @Mixin(TicketStorage.class)
-abstract class TicketStorageMixin implements DimensionStructureVariantsFilm.StageTickets {
+abstract class TicketStorageMixin implements DimensionStructureVariantsFilm.IStageTickets {
     @Override
     @Invoker("forEachTicket")
     public abstract void dimensionstructurevariants$forEachTicket(
