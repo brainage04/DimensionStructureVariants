@@ -6,6 +6,7 @@
     "AmbientLoopKeeperMixin",
     "CameraMixin",
     "ClientLevelMixin",
+    "FogRendererMixin",
     "FramerateLimiterMixin",
     "ChunkMapMixin",
     "ConnectionMixin",

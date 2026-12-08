@@ -8,6 +8,7 @@ import io.github.brainage04.minecraftmodconventions.GameCapture;
 import io.github.brainage04.minecraftmodconventions.PerformanceOverlayPlacement;
 import java.lang.management.GarbageCollectorMXBean;
 import java.lang.management.ManagementFactory;
+import java.nio.ByteBuffer;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.BitSet;
@@ -32,6 +33,7 @@ import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.OptionInstance;
 import net.minecraft.client.Options;
 import net.minecraft.client.player.AbstractClientPlayer;
@@ -89,6 +91,7 @@ import net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity;
 import net.minecraft.world.level.block.entity.SpawnerBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.levelgen.LegacyRandomSource;
@@ -105,6 +108,7 @@ import net.minecraft.world.level.levelgen.structure.StructurePiece;
 import net.minecraft.world.level.levelgen.structure.StructureStart;
 import net.minecraft.world.level.levelgen.structure.pieces.PiecesContainer;
 import net.minecraft.world.level.levelgen.structure.structures.EndCityPieces;
+import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
@@ -183,6 +187,33 @@ public final class DimensionStructureVariantsFilm {
 
     /** How far the camera stays from every block of the structure (and the End's islands). */
     private static final double REQUIRED_CLEARANCE = 10.0D;
+
+    /** Degrees the field of view keeps clear of its edge when a shot is framed. */
+    private static final double FOV_EDGE_MARGIN_DEGREES = 2.0D;
+
+    /** Share of the half-view left empty at each edge of a picture. */
+    private static final double PICTURE_MARGIN = 0.03D;
+
+    /** Blocks under the ground's top that a picture's box keeps, so the ground's edge shows. */
+    private static final int PICTURE_GROUND_EDGE_BLOCKS = 5;
+
+    /** {@code DSV_GALLERY} value that saves only the palette pictures. */
+    private static final String GALLERY_PICTURES_ONLY = "pictures";
+
+    /** The camera of a stage's palette pictures and the vertical field of view it is framed for. */
+    private record PictureShot(ShowcaseCamera.Pose pose, double verticalFov) {}
+
+    /** A palette picture's size, rendered by the client at that size and never scaled. */
+    private record PictureSize(String name, int width, int height) {}
+
+    private static final int QHD_WIDTH = 2560;
+    private static final int QHD_HEIGHT = 1440;
+    private static final int UHD_WIDTH = 3840;
+    private static final int UHD_HEIGHT = 2160;
+    private static final List<PictureSize> PICTURE_SIZES =
+            List.of(
+                    new PictureSize("2560x1440", QHD_WIDTH, QHD_HEIGHT),
+                    new PictureSize("3840x2160", UHD_WIDTH, UHD_HEIGHT));
 
     private static final double DETAIL_DISTANCE_BLOCKS = 12.0D;
     private static final double DETAIL_EYE_HEIGHT = 1.5D;
@@ -804,7 +835,8 @@ public final class DimensionStructureVariantsFilm {
             int renderDistance,
             int cacheRadius,
             BlockPos watch,
-            Swap swap) {}
+            Swap swap,
+            PictureShot picture) {}
 
     /**
      * What the shot switches to halfway: the blocks the mod built in {@code box}, x fastest, then
@@ -865,7 +897,7 @@ public final class DimensionStructureVariantsFilm {
                                                                         .floatValue())
                                                         : 1.0F)
                                                 / 2.0D)
-                        - 2.0D;
+                        - FOV_EDGE_MARGIN_DEGREES;
         Build build = new Build();
         // Nothing moves from the moment the structure exists until the shot, except while natural
         // spawning and the spawners run.
@@ -1030,7 +1062,8 @@ public final class DimensionStructureVariantsFilm {
                 prepared.renderDistance(),
                 prepared.cacheRadius(),
                 prepared.watch(),
-                prepared.swap());
+                prepared.swap(),
+                prepared.picture());
     }
 
     private static Prepared withSwap(Prepared prepared, Swap swap) {
@@ -1045,7 +1078,8 @@ public final class DimensionStructureVariantsFilm {
                 prepared.renderDistance(),
                 prepared.cacheRadius(),
                 prepared.watch(),
-                swap);
+                swap,
+                prepared.picture());
     }
 
     /**
@@ -1682,7 +1716,14 @@ public final class DimensionStructureVariantsFilm {
                         stage.hasGround() ? build.groundY : build.occupied.minY());
         int highestSection = SectionPos.blockToSectionCoord(build.occupied.maxY());
         Region region = new Region(padded, lowestSection, highestSection);
-        int renderDistance = Math.max(MIN_RENDER_DISTANCE, requiredDistance(padded, samples));
+        PictureShot picture =
+                System.getenv("DSV_GALLERY") == null ? null : picturePose(build, stage, halfFov);
+        ShowcaseCamera.Pose[] reach =
+                picture == null
+                        ? samples
+                        : Stream.concat(Stream.of(samples), Stream.of(picture.pose()))
+                                .toArray(ShowcaseCamera.Pose[]::new);
+        int renderDistance = Math.max(MIN_RENDER_DISTANCE, requiredDistance(padded, reach));
         int watchY = (int) Math.min(level.getMaxY() - 4, build.occupied.maxY() + WATCH_HEIGHT);
         BlockPos watch = BlockPos.containing(orbit.centreX(), watchY, orbit.centreZ());
         ShowcaseCamera.Pose watchPose =
@@ -1725,7 +1766,8 @@ public final class DimensionStructureVariantsFilm {
                 renderDistance,
                 cacheRadius,
                 watch,
-                null);
+                null,
+                picture);
     }
 
     /**
@@ -2918,13 +2960,9 @@ public final class DimensionStructureVariantsFilm {
                         ClientGameTestRecordingHud.clear();
                         StageCaptionPanel.clear();
                     });
-            context.runOnClient(client -> ShowcaseCamera.hold(orbit, CameraPlan.PALETTE_FRAME));
-            settle(context, stage, prepared);
-            context.takeScreenshot(
-                    TestScreenshotOptions.of(structureOf(stage))
-                            .disableCounterPrefix()
-                            .withDestinationDir(Path.of("build", "dsv-gallery", stage.group())));
-            captureDetails(context, server, stage, prepared);
+            capturePictures(context, server, stage, prepared);
+            if (!GALLERY_PICTURES_ONLY.equals(System.getenv("DSV_GALLERY")))
+                captureDetails(context, server, stage, prepared);
         }
         System.out.println(
                 "[DSV] "
@@ -2965,6 +3003,243 @@ public final class DimensionStructureVariantsFilm {
                             + " ticks:"
                             + problems);
         }
+    }
+
+    /**
+     * The camera of the palette pictures: the closest place from which every chunk the stage loads
+     * (the structure's chunks and the padding around them, from the ground's edge to the top of the
+     * structure) is inside the image of a picture, solved from the field of view and the aspect
+     * ({@link PictureFraming}).
+     */
+    private static PictureShot picturePose(Build build, Stage stage, double halfFov) {
+        ChunkRange padded = build.padded;
+        double bottom =
+                stage.hasGround()
+                        ? build.groundY + 1 - PICTURE_GROUND_EDGE_BLOCKS
+                        : build.occupied.minY();
+        PictureFraming.Box box =
+                new PictureFraming.Box(
+                        SectionPos.sectionToBlockCoord(padded.minX()),
+                        bottom,
+                        SectionPos.sectionToBlockCoord(padded.minZ()),
+                        SectionPos.sectionToBlockCoord(padded.maxX() + 1),
+                        build.occupied.maxY() + 1,
+                        SectionPos.sectionToBlockCoord(padded.maxZ() + 1));
+        double verticalFov = 2.0D * (halfFov + FOV_EDGE_MARGIN_DEGREES);
+        PictureFraming.Framing framing =
+                PictureFraming.frame(
+                        box, verticalFov, (double) QHD_WIDTH / QHD_HEIGHT, PICTURE_MARGIN);
+        ShowcaseCamera.Pose pose = framing.pose();
+        System.out.println(
+                String.format(
+                        Locale.ROOT,
+                        "[DSV] %s picture camera: (%.1f, %.1f, %.1f) looking %.0f degrees down"
+                                + " along %.0f, vertical fov %.1f, box (%.0f, %.0f, %.0f) to"
+                                + " (%.0f, %.0f, %.0f)",
+                        stage.id(),
+                        pose.x(),
+                        pose.y(),
+                        pose.z(),
+                        framing.elevationDegrees(),
+                        framing.azimuthDegrees(),
+                        verticalFov,
+                        box.minX(),
+                        box.minY(),
+                        box.minZ(),
+                        box.maxX(),
+                        box.maxY(),
+                        box.maxZ()));
+        return new PictureShot(pose, verticalFov);
+    }
+
+    /**
+     * Saves the stage's palette picture at every {@link #PICTURE_SIZES} size. The client renders
+     * each one at its own size: the screenshot API resizes the game renderer to it before the frame
+     * is drawn (ClientGameTestContextImpl, {@code GameRenderer.resize}), so no picture is scaled.
+     * Fog is off for the picture, and a Nether stage shows nothing under its roof.
+     */
+    private static void capturePictures(
+            ClientGameTestContext context,
+            TestDedicatedServerContext server,
+            Stage stage,
+            Prepared prepared) {
+        context.runOnClient(client -> ShowcaseCamera.hold(prepared.picture().pose()));
+        if (stage.dimension() == Dimension.NETHER) hideBelowRoof(context, stage, prepared);
+        CaptureFog.setOff(true);
+        try {
+            settle(context, stage, prepared);
+            for (PictureSize size : PICTURE_SIZES) {
+                Path file =
+                        context.takeScreenshot(
+                                TestScreenshotOptions.of(structureOf(stage))
+                                        .disableCounterPrefix()
+                                        .withSize(size.width(), size.height())
+                                        .withDestinationDir(
+                                                Path.of("build", "dsv-gallery", size.name())
+                                                        .resolve(stage.group())));
+                int[] written = pngSize(file);
+                System.out.println(
+                        "[DSV] picture "
+                                + stage.id()
+                                + " requested "
+                                + size.width()
+                                + "x"
+                                + size.height()
+                                + ", file "
+                                + file
+                                + " is "
+                                + written[0]
+                                + "x"
+                                + written[1]);
+                if (written[0] != size.width() || written[1] != size.height())
+                    throw new AssertionError(file + " is not " + size.name());
+            }
+        } finally {
+            CaptureFog.setOff(false);
+        }
+        if (stage.id().equals(System.getenv(CHUNKY_STAGE_ENV))) saveForChunky(server, stage, prepared);
+    }
+
+    /** Names the stage whose world is saved for a Chunky render beside its pictures. */
+    private static final String CHUNKY_STAGE_ENV = "DSV_CHUNKY_STAGE";
+
+    /**
+     * Saves the stage's world and the picture's camera for Chunky: the server's save is flushed and
+     * copied to {@code build/dsv-gallery/chunky/world}, and {@code build/dsv-gallery/chunky/shot.json}
+     * holds the camera, field of view, chunk range and ground height the scene is built from.
+     */
+    private static void saveForChunky(
+            TestDedicatedServerContext server, Stage stage, Prepared prepared) {
+        Path root =
+                server.computeOnServer(
+                        minecraftServer -> {
+                            minecraftServer.saveEverything(true, true, true);
+                            return minecraftServer.getWorldPath(LevelResource.ROOT);
+                        });
+        Path target = Path.of("build", "dsv-gallery", "chunky");
+        try (Stream<Path> files = java.nio.file.Files.walk(root)) {
+            for (Path source : (Iterable<Path>) files::iterator) {
+                Path copy = target.resolve("world").resolve(root.relativize(source).toString());
+                if (java.nio.file.Files.isDirectory(source)) {
+                    java.nio.file.Files.createDirectories(copy);
+                } else if (!source.getFileName().toString().equals("session.lock")) {
+                    java.nio.file.Files.copy(
+                            source, copy, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                }
+            }
+            ShowcaseCamera.Pose pose = prepared.picture().pose();
+            ChunkRange chunks = prepared.padded();
+            java.nio.file.Files.writeString(
+                    target.resolve("shot.json"),
+                    String.format(
+                            Locale.ROOT,
+                            "{\"stage\":\"%s\",\"dimension\":\"%s\",\"x\":%.4f,\"y\":%.4f,"
+                                    + "\"z\":%.4f,\"yaw\":%.4f,\"pitch\":%.4f,"
+                                    + "\"verticalFov\":%.4f,\"chunks\":[%d,%d,%d,%d],"
+                                    + "\"groundY\":%d,\"occupiedMaxY\":%d}%n",
+                            stage.id(),
+                            stage.dimension().level.identifier(),
+                            pose.x(),
+                            pose.y(),
+                            pose.z(),
+                            pose.yaw(),
+                            pose.pitch(),
+                            prepared.picture().verticalFov(),
+                            chunks.minX(),
+                            chunks.maxX(),
+                            chunks.minZ(),
+                            chunks.maxZ(),
+                            prepared.groundY(),
+                            prepared.occupied().maxY()));
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+        System.out.println("[DSV] " + stage.id() + " world saved for Chunky from " + root);
+    }
+
+    private static final int PNG_HEADER_BYTES = 24;
+    private static final int PNG_WIDTH_OFFSET = 16;
+    private static final int PNG_HEIGHT_OFFSET = 20;
+
+    /** The width and height in a PNG's header. */
+    private static int[] pngSize(Path file) {
+        try (java.io.InputStream in = java.nio.file.Files.newInputStream(file)) {
+            ByteBuffer header = ByteBuffer.wrap(in.readNBytes(PNG_HEADER_BYTES));
+            return new int[] {header.getInt(PNG_WIDTH_OFFSET), header.getInt(PNG_HEIGHT_OFFSET)};
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+    }
+
+    /**
+     * Clears everything under the Nether roof from the client's copy of the stage's chunks: in each
+     * column the bedrock layer that holds the ground stays and every block below it goes. The
+     * server's world is untouched. Stands in for the recording clip of MinecraftModConventions'
+     * FogOffRecordings helper (feat/no-fog-recordings), which skips section rendering, whole
+     * sections only: the roof's bedrock ends at y 123 inside a section, so a section clip would
+     * keep what hangs under it.
+     */
+    private static void hideBelowRoof(
+            ClientGameTestContext context, Stage stage, Prepared prepared) {
+        int cleared =
+                context.computeOnClient(
+                        client -> {
+                            ClientLevel level = client.level;
+                            ChunkRange chunks = prepared.padded();
+                            BlockState air = Blocks.AIR.defaultBlockState();
+                            BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+                            int count = 0;
+                            for (int chunkX = chunks.minX(); chunkX <= chunks.maxX(); chunkX++) {
+                                for (int chunkZ = chunks.minZ(); chunkZ <= chunks.maxZ(); chunkZ++) {
+                                    LevelChunk chunk = level.getChunk(chunkX, chunkZ);
+                                    for (int dx = 0; dx < SectionPos.SECTION_SIZE; dx++) {
+                                        for (int dz = 0; dz < SectionPos.SECTION_SIZE; dz++) {
+                                            int x = SectionPos.sectionToBlockCoord(chunkX) + dx;
+                                            int z = SectionPos.sectionToBlockCoord(chunkZ) + dz;
+                                            int y = prepared.groundY();
+                                            if (!chunk.getBlockState(cursor.set(x, y, z))
+                                                    .is(Blocks.BEDROCK)) {
+                                                throw new AssertionError(
+                                                        stage.id()
+                                                                + ": the ground at "
+                                                                + x
+                                                                + ", "
+                                                                + y
+                                                                + ", "
+                                                                + z
+                                                                + " is not bedrock");
+                                            }
+                                            while (y >= level.getMinY()
+                                                    && chunk.getBlockState(cursor.set(x, y, z))
+                                                            .is(Blocks.BEDROCK)) {
+                                                y--;
+                                            }
+                                            for (; y >= level.getMinY(); y--) {
+                                                if (chunk.getBlockState(cursor.set(x, y, z))
+                                                        .isAir()) continue;
+                                                chunk.getSection(chunk.getSectionIndex(y))
+                                                        .setBlockState(
+                                                                dx,
+                                                                SectionPos.sectionRelative(y),
+                                                                dz,
+                                                                air,
+                                                                false);
+                                                count++;
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            level.setSectionRangeDirty(
+                                    chunks.minX(),
+                                    level.getMinSectionY(),
+                                    chunks.minZ(),
+                                    chunks.maxX(),
+                                    SectionPos.blockToSectionCoord(prepared.groundY()),
+                                    chunks.maxZ());
+                            return count;
+                        });
+        System.out.println("[DSV] " + stage.id() + " cleared " + cleared + " blocks under the roof");
     }
 
     private static void captureDetails(
