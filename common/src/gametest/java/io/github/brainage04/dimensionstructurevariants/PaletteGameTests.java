@@ -135,7 +135,13 @@ public final class PaletteGameTests {
             for (Holder.Reference<Biome> biome : biomes.listElements().toList()) {
                 StructurePalettes.Palette palette = StructurePalettes.palette(id, biome);
                 if (palette == null || !seen.add(palette)) continue;
-                checkWallsAndFences(id + " in " + biome.key().identifier(), palette, problems);
+                String label = id + " in " + biome.key().identifier();
+                checkWallsAndFences(label, palette, problems);
+                for (Block wall : placedWalls(id.getPath())) {
+                    if (palette.remap(wall.defaultBlockState(), BlockPos.ZERO).is(wall)) {
+                        problems.add(label + ": the vanilla " + wall + " is not remapped");
+                    }
+                }
             }
         }
         helper.assertTrue(variants > 0, "No structure variant is registered");
@@ -164,15 +170,33 @@ public final class PaletteGameTests {
                 for (int x = 0; x < WALL_SAMPLE_SIZE; x++) {
                     for (int z = 0; z < WALL_SAMPLE_SIZE; z++) {
                         BlockState result = palette.remap(state, new BlockPos(x, 0, z));
-                        if (result == state && !state.is(BlockTags.WALLS)) continue;
+                        if (result == state) continue;
                         String problem = fenceProblem(result, wood, netherBrick);
                         if (problem != null) {
                             problems.add(label + ": " + state + " -> " + result + " " + problem);
+                            return;
                         }
                     }
                 }
             }
         }
+    }
+
+    /**
+     * The vanilla walls the structure's templates place: the village's cobblestone walls and the
+     * bastion's blackstone walls. A palette that does not map one leaves it standing.
+     */
+    private static List<Block> placedWalls(String variant) {
+        if (variant.startsWith("village")) {
+            return List.of(Blocks.COBBLESTONE_WALL, Blocks.MOSSY_COBBLESTONE_WALL);
+        }
+        if (variant.startsWith("bastion")) {
+            return List.of(
+                    Blocks.BLACKSTONE_WALL,
+                    Blocks.POLISHED_BLACKSTONE_WALL,
+                    Blocks.POLISHED_BLACKSTONE_BRICK_WALL);
+        }
+        return List.of();
     }
 
     /** What is wrong with {@code result} standing for a wall or a fence, or null. */
