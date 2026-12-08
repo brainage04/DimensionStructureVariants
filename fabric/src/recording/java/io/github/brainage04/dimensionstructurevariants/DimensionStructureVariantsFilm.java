@@ -216,6 +216,7 @@ public final class DimensionStructureVariantsFilm {
     private static final int UHD_HEIGHT = 2160;
     private static final List<PictureSize> PICTURE_SIZES =
             List.of(
+                    new PictureSize("1920x1080", 1920, 1080),
                     new PictureSize("2560x1440", QHD_WIDTH, QHD_HEIGHT),
                     new PictureSize("3840x2160", UHD_WIDTH, UHD_HEIGHT));
 
