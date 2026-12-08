@@ -3086,7 +3086,7 @@ public final class DimensionStructureVariantsFilm {
                             + context.computeOnClient(
                                     client -> {
                                         net.minecraft.client.Camera camera =
-                                                client.gameRenderer.getMainCamera();
+                                                client.gameRenderer.mainCamera();
                                         return String.format(
                                                 Locale.ROOT,
                                                 "(%.1f, %.1f, %.1f) yaw %.1f pitch %.1f fov %.1f,"
