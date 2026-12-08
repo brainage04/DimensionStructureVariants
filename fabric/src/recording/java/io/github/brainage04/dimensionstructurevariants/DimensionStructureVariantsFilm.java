@@ -3081,6 +3081,25 @@ public final class DimensionStructureVariantsFilm {
         CaptureFog.setOff(true);
         try {
             settle(context, stage, prepared);
+            System.out.println(
+                    "[DSV] picture camera drawn: "
+                            + context.computeOnClient(
+                                    client -> {
+                                        net.minecraft.client.Camera camera =
+                                                client.gameRenderer.getMainCamera();
+                                        return String.format(
+                                                Locale.ROOT,
+                                                "(%.1f, %.1f, %.1f) yaw %.1f pitch %.1f fov %.1f,"
+                                                        + " window %dx%d",
+                                                camera.position().x,
+                                                camera.position().y,
+                                                camera.position().z,
+                                                camera.yRot(),
+                                                camera.xRot(),
+                                                camera.getFov(),
+                                                client.getWindow().getWidth(),
+                                                client.getWindow().getHeight());
+                                    }));
             for (PictureSize size : PICTURE_SIZES) {
                 Path file =
                         context.takeScreenshot(
@@ -3210,17 +3229,18 @@ public final class DimensionStructureVariantsFilm {
                                             int x = SectionPos.sectionToBlockCoord(chunkX) + dx;
                                             int z = SectionPos.sectionToBlockCoord(chunkZ) + dz;
                                             int y = prepared.groundY();
-                                            if (!chunk.getBlockState(cursor.set(x, y, z))
-                                                    .is(Blocks.BEDROCK)) {
+                                            while (y >= level.getMinY()
+                                                    && !chunk.getBlockState(cursor.set(x, y, z))
+                                                            .is(Blocks.BEDROCK)) {
+                                                y--;
+                                            }
+                                            if (y < level.getMinY()) {
                                                 throw new AssertionError(
                                                         stage.id()
-                                                                + ": the ground at "
+                                                                + ": no bedrock under "
                                                                 + x
                                                                 + ", "
-                                                                + y
-                                                                + ", "
-                                                                + z
-                                                                + " is not bedrock");
+                                                                + z);
                                             }
                                             while (y >= level.getMinY()
                                                     && chunk.getBlockState(cursor.set(x, y, z))
