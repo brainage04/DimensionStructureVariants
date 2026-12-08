@@ -1748,8 +1748,7 @@ public final class DimensionStructureVariantsFilm {
                         stage.hasGround() ? build.groundY : build.occupied.minY());
         int highestSection = SectionPos.blockToSectionCoord(build.occupied.maxY());
         Region region = new Region(padded, lowestSection, highestSection);
-        PictureShot picture =
-                picturesOnly() ? picturePose(build, stage, halfFov) : null;
+        PictureShot picture = picturesOnly() ? picturePose(build, stage, halfFov) : null;
         ShowcaseCamera.Pose[] reach =
                 picture == null
                         ? samples
@@ -3309,10 +3308,9 @@ public final class DimensionStructureVariantsFilm {
      * VanillaMaterialRules). The server's world is untouched, block entities under the roof go with
      * their blocks, and light and heightmaps of the client chunk are not updated, which a still
      * picture does not show. The pictures run takes no close-ups, so none sees the cleared roof.
-     * Stands in for the recording clip of
-     * MinecraftModConventions' FogOffRecordings helper (feat/no-fog-recordings), which skips
-     * section rendering, whole sections only: the roof's bedrock ends at y 123 inside a section, so
-     * a section clip would keep what hangs under it.
+     * Stands in for the recording clip of MinecraftModConventions' FogOffRecordings helper
+     * (feat/no-fog-recordings), which skips section rendering, whole sections only: the roof's
+     * bedrock ends at y 123 inside a section, so a section clip would keep what hangs under it.
      */
     private static void hideBelowRoof(
             ClientGameTestContext context, Stage stage, Prepared prepared) {

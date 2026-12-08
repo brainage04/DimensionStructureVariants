@@ -8,8 +8,8 @@ public final class PictureRoof {
 
     /**
      * The height of the roof's flat top layer in a column: the first bedrock found going down from
-     * {@code fromY}, or {@code minY - 1} when there is none. The ragged bedrock layers under it
-     * are cleared with everything else, so the picture keeps only this layer.
+     * {@code fromY}, or {@code minY - 1} when there is none. The ragged bedrock layers under it are
+     * cleared with everything else, so the picture keeps only this layer.
      */
     public static int flatLayerY(int fromY, int minY, IntPredicate isBedrock) {
         int y = fromY;

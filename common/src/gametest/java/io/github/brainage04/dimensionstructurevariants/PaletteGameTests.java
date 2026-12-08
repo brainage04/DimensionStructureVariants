@@ -37,6 +37,7 @@ import net.minecraft.world.level.block.entity.BannerBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.Half;
+import net.minecraft.world.level.block.state.properties.WallSide;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.levelgen.densityfunction.SamplerContext;
@@ -138,7 +139,8 @@ public final class PaletteGameTests {
             }
         }
         helper.assertTrue(variants > 0, "No structure variant is registered");
-        helper.assertTrue(problems.isEmpty(), "Palettes place walls or mismatched fences: " + problems);
+        helper.assertTrue(
+                problems.isEmpty(), "Palettes place walls or mismatched fences: " + problems);
         helper.succeed();
     }
 
@@ -178,7 +180,9 @@ public final class PaletteGameTests {
         if (result.is(BlockTags.WALLS)) return "is a wall";
         if (!result.is(BlockTags.FENCES)) return null;
         if (result.is(Blocks.NETHER_BRICK_FENCE)) {
-            return netherBrick ? null : "is a nether brick fence in a palette without nether bricks";
+            return netherBrick
+                    ? null
+                    : "is a nether brick fence in a palette without nether bricks";
         }
         String path = BuiltInRegistries.BLOCK.getKey(result.getBlock()).getPath();
         boolean matches = wood != null && wood.equals(path.replace("_fence", "_planks"));
