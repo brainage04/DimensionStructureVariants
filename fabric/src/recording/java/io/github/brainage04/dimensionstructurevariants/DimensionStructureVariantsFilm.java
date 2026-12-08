@@ -3130,6 +3130,40 @@ public final class DimensionStructureVariantsFilm {
                                                 held.y(),
                                                 held.z());
                                     }));
+            context.runOnClient(
+                    client -> {
+                        net.minecraft.client.Camera camera = client.gameRenderer.mainCamera();
+                        org.joml.Matrix4f matrix =
+                                camera.getViewRotationProjectionMatrix(new org.joml.Matrix4f());
+                        ChunkRange chunks = prepared.padded();
+                        for (double[] corner :
+                                new double[][] {
+                                    {chunks.minX(), chunks.minZ()},
+                                    {chunks.maxX() + 1, chunks.minZ()},
+                                    {chunks.minX(), chunks.maxZ() + 1},
+                                    {chunks.maxX() + 1, chunks.maxZ() + 1}
+                                }) {
+                            double x = SectionPos.sectionToBlockCoord((int) corner[0]);
+                            double z = SectionPos.sectionToBlockCoord((int) corner[1]);
+                            org.joml.Vector4f clip =
+                                    new org.joml.Vector4f(
+                                            (float) (x - camera.position().x),
+                                            (float) (prepared.groundY() + 1 - camera.position().y),
+                                            (float) (z - camera.position().z),
+                                            1.0F);
+                            matrix.transform(clip);
+                            System.out.println(
+                                    String.format(
+                                            Locale.ROOT,
+                                            "[DSV] picture probe corner (%.0f, %.0f): ndc (%.3f,"
+                                                    + " %.3f) w %.1f",
+                                            x,
+                                            z,
+                                            clip.x / clip.w,
+                                            clip.y / clip.w,
+                                            clip.w));
+                        }
+                    });
             for (PictureSize size : PICTURE_SIZES) {
                 Path file =
                         context.takeScreenshot(
