@@ -33,9 +33,9 @@ import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.OptionInstance;
 import net.minecraft.client.Options;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
@@ -3104,7 +3104,8 @@ public final class DimensionStructureVariantsFilm {
             // The field of view the client draws is only known from a frame it has drawn: frame
             // the picture for that one, and check the next frame is drawn with it.
             double drawnFov =
-                    context.computeOnClient(client -> (double) client.gameRenderer.mainCamera().getFov());
+                    context.computeOnClient(
+                            client -> (double) client.gameRenderer.mainCamera().getFov());
             PictureFraming.Framing framing =
                     PictureFraming.frame(
                             shot.points(),
@@ -3112,7 +3113,8 @@ public final class DimensionStructureVariantsFilm {
                             (double) QHD_WIDTH / QHD_HEIGHT,
                             PICTURE_MARGIN);
             shot = new PictureShot(framing.pose(), drawnFov, shot.points());
-            int needed = requiredDistance(prepared.padded(), new ShowcaseCamera.Pose[] {shot.pose()});
+            int needed =
+                    requiredDistance(prepared.padded(), new ShowcaseCamera.Pose[] {shot.pose()});
             if (needed > prepared.renderDistance())
                 throw new AssertionError(
                         stage.id()
@@ -3186,8 +3188,9 @@ public final class DimensionStructureVariantsFilm {
 
     /**
      * Saves the stage's world and the picture's camera for Chunky: the server's save is flushed and
-     * copied to {@code build/dsv-gallery/chunky/world}, and {@code build/dsv-gallery/chunky/shot.json}
-     * holds the camera, field of view, chunk range and ground height the scene is built from.
+     * copied to {@code build/dsv-gallery/chunky/world}, and {@code
+     * build/dsv-gallery/chunky/shot.json} holds the camera, field of view, chunk range and ground
+     * height the scene is built from.
      */
     private static void saveForChunky(
             TestDedicatedServerContext server, Stage stage, Prepared prepared, PictureShot shot) {
@@ -3278,7 +3281,9 @@ public final class DimensionStructureVariantsFilm {
                             BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
                             int count = 0;
                             for (int chunkX = chunks.minX(); chunkX <= chunks.maxX(); chunkX++) {
-                                for (int chunkZ = chunks.minZ(); chunkZ <= chunks.maxZ(); chunkZ++) {
+                                for (int chunkZ = chunks.minZ();
+                                        chunkZ <= chunks.maxZ();
+                                        chunkZ++) {
                                     LevelChunk chunk = level.getChunk(chunkX, chunkZ);
                                     for (int dx = 0; dx < SectionPos.SECTION_SIZE; dx++) {
                                         for (int dz = 0; dz < SectionPos.SECTION_SIZE; dz++) {
@@ -3328,7 +3333,8 @@ public final class DimensionStructureVariantsFilm {
                                     chunks.maxZ());
                             return count;
                         });
-        System.out.println("[DSV] " + stage.id() + " cleared " + cleared + " blocks under the roof");
+        System.out.println(
+                "[DSV] " + stage.id() + " cleared " + cleared + " blocks under the roof");
     }
 
     private static void captureDetails(

@@ -28,7 +28,8 @@ public final class PictureFraming {
     /**
      * The least distance, along the horizontal direction the camera looks, between the camera and
      * every point. The renderer draws no section of the column the camera hangs over (a camera
-     * above the loaded ground shows the ground from the next chunk on), so the camera stays outside.
+     * above the loaded ground shows the ground from the next chunk on), so the camera stays
+     * outside.
      */
     public static final double MIN_AHEAD_BLOCKS = 16.0D;
 
@@ -60,7 +61,8 @@ public final class PictureFraming {
      * @param elevationDegrees degrees the camera looks down
      * @param azimuthDegrees the horizontal direction the camera looks along, 0 being +x and 90 +z
      */
-    public record Framing(ShowcaseCamera.Pose pose, double elevationDegrees, double azimuthDegrees) {}
+    public record Framing(
+            ShowcaseCamera.Pose pose, double elevationDegrees, double azimuthDegrees) {}
 
     /**
      * @param verticalFovDegrees the vertical field of view the client draws
@@ -81,15 +83,17 @@ public final class PictureFraming {
         double[] centre = centre(points);
         double closest = Double.POSITIVE_INFINITY;
         Framing best = null;
-        for (double azimuth = 0.0D;
-                azimuth < FULL_TURN_DEGREES;
-                azimuth += AZIMUTH_STEP_DEGREES) {
+        for (double azimuth = 0.0D; azimuth < FULL_TURN_DEGREES; azimuth += AZIMUTH_STEP_DEGREES) {
             for (double elevation = MIN_ELEVATION_DEGREES;
                     elevation <= MAX_ELEVATION_DEGREES;
                     elevation += ELEVATION_STEP_DEGREES) {
                 double[][] basis = basis(azimuth, elevation);
                 double[] solved = solve(points, centre, basis, tanH, tanV);
-                double distance = Math.sqrt(solved[0] * solved[0] + solved[1] * solved[1] + solved[2] * solved[2]);
+                double distance =
+                        Math.sqrt(
+                                solved[0] * solved[0]
+                                        + solved[1] * solved[1]
+                                        + solved[2] * solved[2]);
                 if (distance < closest) {
                     closest = distance;
                     best =
@@ -105,7 +109,9 @@ public final class PictureFraming {
 
     /** The middle of the points' bounding box. */
     private static double[] centre(List<Point> points) {
-        double[] low = {Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY};
+        double[] low = {
+            Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY
+        };
         double[] high = {
             Double.NEGATIVE_INFINITY, Double.NEGATIVE_INFINITY, Double.NEGATIVE_INFINITY
         };
@@ -122,7 +128,9 @@ public final class PictureFraming {
         };
     }
 
-    /** The unit vectors {@code {right, up, forward}} of a camera looking down at {@code elevation}. */
+    /**
+     * The unit vectors {@code {right, up, forward}} of a camera looking down at {@code elevation}.
+     */
     private static double[][] basis(double azimuth, double elevation) {
         double theta = Math.toRadians(azimuth);
         double pitch = Math.toRadians(elevation);
@@ -157,7 +165,9 @@ public final class PictureFraming {
             double dz = p.z() - centre[2];
             q[i] =
                     new double[] {
-                        dot(basis[0], dx, dy, dz), dot(basis[1], dx, dy, dz), dot(basis[2], dx, dy, dz)
+                        dot(basis[0], dx, dy, dz),
+                        dot(basis[1], dx, dy, dz),
+                        dot(basis[2], dx, dy, dz)
                     };
         }
         double t = Double.POSITIVE_INFINITY;
@@ -208,6 +218,7 @@ public final class PictureFraming {
             }
         }
         float yaw = (float) (azimuth - 90.0D);
-        return new ShowcaseCamera.Pose(position[0], position[1], position[2], yaw, (float) elevation);
+        return new ShowcaseCamera.Pose(
+                position[0], position[1], position[2], yaw, (float) elevation);
     }
 }

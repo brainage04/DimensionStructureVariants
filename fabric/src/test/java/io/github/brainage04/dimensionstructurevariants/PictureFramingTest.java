@@ -55,7 +55,12 @@ class PictureFramingTest {
                         PictureFraming.corners(x, 60, z, x + width, 66, z + depth));
         points.addAll(
                 PictureFraming.corners(
-                        x + width / 4, 66, z + depth / 4, x + width * 3 / 4, 66 + height, z + depth * 3 / 4));
+                        x + width / 4,
+                        66,
+                        z + depth / 4,
+                        x + width * 3 / 4,
+                        66 + height,
+                        z + depth * 3 / 4));
         return points;
     }
 
@@ -107,8 +112,12 @@ class PictureFramingTest {
     @Example
     void aBadFieldOfViewIsRefused() {
         java.util.List<PictureFraming.Point> points = stage(0, 0, 16, 16, 16);
-        assertThrows(IllegalArgumentException.class, () -> PictureFraming.frame(points, 0.0D, ASPECT, MARGIN));
-        assertThrows(IllegalArgumentException.class, () -> PictureFraming.frame(points, FOV, ASPECT, 1.0D));
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> PictureFraming.frame(points, 0.0D, ASPECT, MARGIN));
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> PictureFraming.frame(points, FOV, ASPECT, 1.0D));
         assertThrows(
                 IllegalArgumentException.class,
                 () -> PictureFraming.frame(java.util.List.of(), FOV, ASPECT, MARGIN));
