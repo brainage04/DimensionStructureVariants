@@ -194,6 +194,9 @@ public final class DimensionStructureVariantsFilm {
     /** Share of the half-view left empty at each edge of a picture. */
     private static final double PICTURE_MARGIN = 0.03D;
 
+    /** How steeply the picture camera looks down, in degrees below the horizon. */
+    private static final double PICTURE_ELEVATION_DEGREES = 45.0D;
+
     /** Blocks under the ground's top that a picture's box keeps, so the ground's edge shows. */
     private static final int PICTURE_GROUND_EDGE_BLOCKS = 5;
 
@@ -868,6 +871,10 @@ public final class DimensionStructureVariantsFilm {
         BoundingBox startBox;
         BoundingBox pieces;
         BoundingBox occupied;
+
+        /** The chunks that hold a block of the structure above the ground. */
+        Set<ChunkPos> structureChunks = new HashSet<>();
+
         int groundY;
         ChunkRange padded;
 
@@ -1666,7 +1673,8 @@ public final class DimensionStructureVariantsFilm {
                 stage.hasGround()
                         ? groundHeight(level, chunkRange(build.startBox, 1))
                         : level.getMinY() - 1;
-        build.occupied = occupiedBounds(level, build.pieces, build.groundY);
+        build.occupied =
+                occupiedBounds(level, build.pieces, build.groundY, build.structureChunks);
         build.padded = chunkRange(build.occupied, STAGE_PADDING);
         if (stage.hasGround()) assertGround(level, stage, build.padded, build.groundY);
         System.out.println(
@@ -2165,7 +2173,8 @@ public final class DimensionStructureVariantsFilm {
      * the real surface, which may lie above their box, so the scan reaches 64 blocks above the
      * ground at least.
      */
-    private static BoundingBox occupiedBounds(ServerLevel level, BoundingBox pieces, int groundY) {
+    private static BoundingBox occupiedBounds(
+            ServerLevel level, BoundingBox pieces, int groundY, Set<ChunkPos> chunks) {
         BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         int minX = Integer.MAX_VALUE;
         int minY = Integer.MAX_VALUE;
@@ -2179,6 +2188,7 @@ public final class DimensionStructureVariantsFilm {
             for (int z = pieces.minZ() - 4; z <= pieces.maxZ() + 4; z++) {
                 for (int y = lowest; y <= highest; y++) {
                     if (level.getBlockState(cursor.set(x, y, z)).isAir()) continue;
+                    chunks.add(new ChunkPos(cursor));
                     minX = Math.min(minX, x);
                     minY = Math.min(minY, y);
                     minZ = Math.min(minZ, z);
@@ -3030,41 +3040,38 @@ public final class DimensionStructureVariantsFilm {
     }
 
     private static PictureShot picturePose(Build build, Stage stage, double halfFov) {
-        ChunkRange padded = build.padded;
         double bottom =
                 stage.hasGround()
                         ? build.groundY + 1 - PICTURE_GROUND_EDGE_BLOCKS
                         : build.occupied.minY() - PICTURE_UNGROUNDED_DEPTH_BLOCKS;
-        double top = stage.hasGround() ? build.groundY + 1 : build.occupied.minY();
-        ChunkRange drawn = drawnChunks(padded);
-        double minX = SectionPos.sectionToBlockCoord(drawn.minX());
-        double maxX = SectionPos.sectionToBlockCoord(drawn.maxX() + 1);
-        double minZ = SectionPos.sectionToBlockCoord(drawn.minZ());
-        double maxZ = SectionPos.sectionToBlockCoord(drawn.maxZ() + 1);
-        BoundingBox built = build.occupied;
-        // The loaded chunks' ground and the structure; the air over the ground is not in the
-        // picture, so a camera may stand in it.
-        List<PictureFraming.Point> points =
-                new ArrayList<>(PictureFraming.corners(minX, bottom, minZ, maxX, top, maxZ));
-        points.addAll(
-                PictureFraming.corners(
-                        built.minX(),
-                        built.minY(),
-                        built.minZ(),
-                        built.maxX() + 1,
-                        built.maxY() + 1,
-                        built.maxZ() + 1));
+        // The chunks that hold a block of the structure, from the ground's edge to the structure's
+        // top. Chunks without a block of it may fall outside the picture.
+        List<PictureFraming.Point> points = new ArrayList<>();
+        for (ChunkPos chunk : build.structureChunks) {
+            points.addAll(
+                    PictureFraming.corners(
+                            chunk.getMinBlockX(),
+                            bottom,
+                            chunk.getMinBlockZ(),
+                            chunk.getMaxBlockX() + 1,
+                            build.occupied.maxY() + 1,
+                            chunk.getMaxBlockZ() + 1));
+        }
         double verticalFov = 2.0D * (halfFov + FOV_EDGE_MARGIN_DEGREES);
         PictureFraming.Framing framing =
                 PictureFraming.frame(
-                        points, verticalFov, (double) QHD_WIDTH / QHD_HEIGHT, PICTURE_MARGIN);
+                        points,
+                        verticalFov,
+                        (double) QHD_WIDTH / QHD_HEIGHT,
+                        PICTURE_MARGIN,
+                        PICTURE_ELEVATION_DEGREES);
         ShowcaseCamera.Pose pose = framing.pose();
         System.out.println(
                 String.format(
                         Locale.ROOT,
                         "[DSV] %s picture camera: (%.1f, %.1f, %.1f) looking %.0f degrees down"
-                                + " along %.0f, vertical fov %.1f, ground (%.0f, %.0f) to"
-                                + " (%.0f, %.0f) at y %.0f, structure top y %d",
+                                + " along %.0f, vertical fov %.1f, %d structure chunks, structure"
+                                + " top y %d",
                         stage.id(),
                         pose.x(),
                         pose.y(),
@@ -3072,12 +3079,8 @@ public final class DimensionStructureVariantsFilm {
                         framing.elevationDegrees(),
                         framing.azimuthDegrees(),
                         verticalFov,
-                        minX,
-                        minZ,
-                        maxX,
-                        maxZ,
-                        top,
-                        built.maxY()));
+                        build.structureChunks.size(),
+                        build.occupied.maxY()));
         return new PictureShot(pose, verticalFov, points);
     }
 
@@ -3111,7 +3114,8 @@ public final class DimensionStructureVariantsFilm {
                             shot.points(),
                             drawnFov,
                             (double) QHD_WIDTH / QHD_HEIGHT,
-                            PICTURE_MARGIN);
+                            PICTURE_MARGIN,
+                            PICTURE_ELEVATION_DEGREES);
             shot = new PictureShot(framing.pose(), drawnFov, shot.points());
             int needed =
                     requiredDistance(prepared.padded(), new ShowcaseCamera.Pose[] {shot.pose()});
@@ -3264,7 +3268,10 @@ public final class DimensionStructureVariantsFilm {
 
     /**
      * Clears everything under the Nether roof from the client's copy of the stage's chunks: in each
-     * column the bedrock layer that holds the ground stays and every block below it goes. The
+     * column the flat top layer of bedrock that holds the ground stays and every block below it
+     * goes, the ragged bedrock layers under it too (the roof is bedrock at the level's top block and
+     * at random below it down to 4 blocks, from the {@code bedrock_roof} material rule in
+     * VanillaMaterialRules). The
      * server's world is untouched. Stands in for the recording clip of MinecraftModConventions'
      * FogOffRecordings helper (feat/no-fog-recordings), which skips section rendering, whole
      * sections only: the roof's bedrock ends at y 123 inside a section, so a section clip would
@@ -3303,11 +3310,10 @@ public final class DimensionStructureVariantsFilm {
                                                                 + ", "
                                                                 + z);
                                             }
-                                            while (y >= level.getMinY()
-                                                    && chunk.getBlockState(cursor.set(x, y, z))
-                                                            .is(Blocks.BEDROCK)) {
-                                                y--;
-                                            }
+                                            // The first bedrock under the ground is the roof's flat top
+                                            // layer. The layers under it are ragged bedrock, so
+                                            // everything below the flat layer goes.
+                                            y--;
                                             for (; y >= level.getMinY(); y--) {
                                                 if (chunk.getBlockState(cursor.set(x, y, z))
                                                         .isAir()) continue;

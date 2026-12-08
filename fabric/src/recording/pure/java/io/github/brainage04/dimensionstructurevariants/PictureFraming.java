@@ -11,14 +11,6 @@ import java.util.List;
  * candidate whose camera ends up closest to the points' centre wins.
  */
 public final class PictureFraming {
-    /** The shortest elevation tried, in degrees above the horizon. */
-    public static final double MIN_ELEVATION_DEGREES = 15.0D;
-
-    /** The steepest elevation tried, in degrees above the horizon. */
-    public static final double MAX_ELEVATION_DEGREES = 60.0D;
-
-    public static final double ELEVATION_STEP_DEGREES = 1.0D;
-
     /** Directions tried around the points, in degrees. */
     public static final double AZIMUTH_STEP_DEGREES = 45.0D;
 
@@ -34,6 +26,7 @@ public final class PictureFraming {
     public static final double MIN_AHEAD_BLOCKS = 16.0D;
 
     private static final double FULL_TURN_DEGREES = 360.0D;
+    private static final double QUARTER_TURN_DEGREES = 90.0D;
 
     private PictureFraming() {}
 
@@ -68,15 +61,21 @@ public final class PictureFraming {
      * @param verticalFovDegrees the vertical field of view the client draws
      * @param aspect image width over height
      * @param margin share of the half-view left empty at each edge, such as 0.02
+     * @param elevationDegrees how steeply the camera looks down, in degrees below the horizon
      */
     public static Framing frame(
-            List<Point> points, double verticalFovDegrees, double aspect, double margin) {
+            List<Point> points,
+            double verticalFovDegrees,
+            double aspect,
+            double margin,
+            double elevationDegrees) {
         if (points.isEmpty()
                 || !(verticalFovDegrees > 0.0D && verticalFovDegrees < 180.0D)
                 || !(aspect > 0.0D)
-                || !(margin >= 0.0D && margin < 1.0D)) {
+                || !(margin >= 0.0D && margin < 1.0D)
+                || !(elevationDegrees > 0.0D && elevationDegrees < QUARTER_TURN_DEGREES)) {
             throw new IllegalArgumentException(
-                    "Points, field of view, aspect and margin must be given and in range");
+                    "Points, field of view, aspect, margin and elevation must be given and in range");
         }
         double tanV = Math.tan(Math.toRadians(verticalFovDegrees) / 2.0D) * (1.0D - margin);
         double tanH = tanV * aspect;
@@ -84,24 +83,19 @@ public final class PictureFraming {
         double closest = Double.POSITIVE_INFINITY;
         Framing best = null;
         for (double azimuth = 0.0D; azimuth < FULL_TURN_DEGREES; azimuth += AZIMUTH_STEP_DEGREES) {
-            for (double elevation = MIN_ELEVATION_DEGREES;
-                    elevation <= MAX_ELEVATION_DEGREES;
-                    elevation += ELEVATION_STEP_DEGREES) {
-                double[][] basis = basis(azimuth, elevation);
-                double[] solved = solve(points, centre, basis, tanH, tanV);
-                double distance =
-                        Math.sqrt(
-                                solved[0] * solved[0]
-                                        + solved[1] * solved[1]
-                                        + solved[2] * solved[2]);
-                if (distance < closest) {
-                    closest = distance;
-                    best =
-                            new Framing(
-                                    poseOf(centre, basis, solved, azimuth, elevation),
-                                    elevation,
-                                    azimuth);
-                }
+            double elevation = elevationDegrees;
+            double[][] basis = basis(azimuth, elevation);
+            double[] solved = solve(points, centre, basis, tanH, tanV);
+            double distance =
+                    Math.sqrt(
+                            solved[0] * solved[0] + solved[1] * solved[1] + solved[2] * solved[2]);
+            if (distance < closest) {
+                closest = distance;
+                best =
+                        new Framing(
+                                poseOf(centre, basis, solved, azimuth, elevation),
+                                elevation,
+                                azimuth);
             }
         }
         return best;

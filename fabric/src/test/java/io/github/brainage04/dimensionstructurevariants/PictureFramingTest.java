@@ -1,5 +1,6 @@
 package io.github.brainage04.dimensionstructurevariants;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -9,6 +10,7 @@ class PictureFramingTest {
     private static final double FOV = 70.0D;
     private static final double ASPECT = 16.0D / 9.0D;
     private static final double MARGIN = 0.02D;
+    private static final double ELEVATION = 45.0D;
     private static final double EPSILON = 1.0E-6D;
 
     private static double[] project(ShowcaseCamera.Pose pose, double x, double y, double z) {
@@ -72,7 +74,7 @@ class PictureFramingTest {
                         stage(-300, 40, 320, 80, 40),
                         stage(0, 0, 144, 288, 30));
         for (java.util.List<PictureFraming.Point> points : sets) {
-            ShowcaseCamera.Pose pose = PictureFraming.frame(points, FOV, ASPECT, MARGIN).pose();
+            ShowcaseCamera.Pose pose = PictureFraming.frame(points, FOV, ASPECT, MARGIN, ELEVATION).pose();
             double[] extent = extent(points, pose);
             double limit = 1.0D - MARGIN;
             assertTrue(
@@ -89,7 +91,7 @@ class PictureFramingTest {
     @Example
     void theCameraStaysOutsideTheLoadedGround() {
         java.util.List<PictureFraming.Point> points = stage(0, 0, 240, 288, 30);
-        PictureFraming.Framing framing = PictureFraming.frame(points, FOV, ASPECT, MARGIN);
+        PictureFraming.Framing framing = PictureFraming.frame(points, FOV, ASPECT, MARGIN, ELEVATION);
         double yaw = Math.toRadians(framing.pose().yaw());
         for (PictureFraming.Point point : points) {
             double ahead =
@@ -104,9 +106,17 @@ class PictureFramingTest {
     @Example
     void aWidePlateIsViewedAcrossItsLongSide() {
         java.util.List<PictureFraming.Point> plate = stage(0, 0, 320, 40, 10);
-        PictureFraming.Framing framing = PictureFraming.frame(plate, FOV, ASPECT, MARGIN);
+        PictureFraming.Framing framing = PictureFraming.frame(plate, FOV, ASPECT, MARGIN, ELEVATION);
         double[] extent = extent(plate, framing.pose());
         assertTrue(extent[0] > 0.9D, "the long side spans the width: " + extent[0]);
+    }
+
+    @Example
+    void theCameraLooksDownAtTheGivenElevation() {
+        PictureFraming.Framing framing =
+                PictureFraming.frame(stage(0, 0, 160, 96, 40), FOV, ASPECT, MARGIN, ELEVATION);
+        assertEquals(ELEVATION, framing.elevationDegrees(), EPSILON);
+        assertEquals(ELEVATION, framing.pose().pitch(), EPSILON);
     }
 
     @Example
@@ -114,12 +124,12 @@ class PictureFramingTest {
         java.util.List<PictureFraming.Point> points = stage(0, 0, 16, 16, 16);
         assertThrows(
                 IllegalArgumentException.class,
-                () -> PictureFraming.frame(points, 0.0D, ASPECT, MARGIN));
+                () -> PictureFraming.frame(points, 0.0D, ASPECT, MARGIN, ELEVATION));
         assertThrows(
                 IllegalArgumentException.class,
-                () -> PictureFraming.frame(points, FOV, ASPECT, 1.0D));
+                () -> PictureFraming.frame(points, FOV, ASPECT, 1.0D, ELEVATION));
         assertThrows(
                 IllegalArgumentException.class,
-                () -> PictureFraming.frame(java.util.List.of(), FOV, ASPECT, MARGIN));
+                () -> PictureFraming.frame(java.util.List.of(), FOV, ASPECT, MARGIN, ELEVATION));
     }
 }
