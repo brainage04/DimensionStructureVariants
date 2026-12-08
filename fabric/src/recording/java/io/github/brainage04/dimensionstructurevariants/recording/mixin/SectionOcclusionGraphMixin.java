@@ -41,14 +41,15 @@ abstract class SectionOcclusionGraphMixin {
                                     "Lnet/minecraft/client/renderer/ViewArea;getRenderSection(J)Lnet/minecraft/client/renderer/chunk/SectionRenderDispatcher$RenderSection;",
                             ordinal = 0))
     private SectionRenderDispatcher.RenderSection dimensionstructurevariants$startFromLoaded(
-            ViewArea area,
-            long sectionNode,
-            Operation<SectionRenderDispatcher.RenderSection> original) {
-        dimensionstructurevariants$seedFromCameraLayer =
+            final ViewArea area,
+            final long sectionNode,
+            final Operation<SectionRenderDispatcher.RenderSection> original) {
+        this.dimensionstructurevariants$seedFromCameraLayer =
                 !this.loadedChunks.contains(ChunkPos.fromSectionNode(sectionNode));
-        if (!dimensionstructurevariants$seedFromCameraLayer)
+        if (!this.dimensionstructurevariants$seedFromCameraLayer) {
             return original.call(area, sectionNode);
-        dimensionstructurevariants$cameraSectionY = SectionPos.y(sectionNode);
+        }
+        this.dimensionstructurevariants$cameraSectionY = SectionPos.y(sectionNode);
         return null;
     }
 
@@ -59,9 +60,14 @@ abstract class SectionOcclusionGraphMixin {
                             value = "INVOKE",
                             target = "Lnet/minecraft/client/renderer/ViewArea;maxSectionY()I",
                             ordinal = 0))
-    private int dimensionstructurevariants$seedLayer(ViewArea area, Operation<Integer> original) {
-        if (!dimensionstructurevariants$seedFromCameraLayer) return original.call(area);
+    private int dimensionstructurevariants$seedLayer(
+            final ViewArea area, final Operation<Integer> original) {
+        if (!this.dimensionstructurevariants$seedFromCameraLayer) {
+            return original.call(area);
+        }
         return Mth.clamp(
-                dimensionstructurevariants$cameraSectionY, area.minSectionY(), original.call(area));
+                this.dimensionstructurevariants$cameraSectionY,
+                area.minSectionY(),
+                original.call(area));
     }
 }

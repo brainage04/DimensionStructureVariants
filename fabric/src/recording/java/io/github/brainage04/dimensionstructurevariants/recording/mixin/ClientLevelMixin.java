@@ -14,8 +14,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 abstract class ClientLevelMixin {
     @Inject(method = "getUncachedNoiseBiome", at = @At("HEAD"), cancellable = true)
     private void dimensionstructurevariants$stageBiome(
-            int quartX, int quartY, int quartZ, CallbackInfoReturnable<Holder<Biome>> cir) {
-        Holder<Biome> biome = StageBiome.get();
-        if (biome != null) cir.setReturnValue(biome);
+            final int quartX,
+            final int quartY,
+            final int quartZ,
+            final CallbackInfoReturnable<Holder<Biome>> cir) {
+        final Holder<Biome> biome = StageBiome.get();
+        if (biome != null) {
+            cir.setReturnValue(biome);
+        }
     }
 }

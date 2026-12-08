@@ -30,17 +30,18 @@ abstract class MonsterThroneMixin {
                                     "Lnet/minecraft/world/level/block/entity/SpawnerBlockEntity;"
                                             + "setEntityId(Lnet/minecraft/world/entity/EntityType;"
                                             + "Lnet/minecraft/util/RandomSource;)V"))
-    private void dimensionstructurevariants$biomeMonster(
-            SpawnerBlockEntity spawner,
-            EntityType<?> type,
-            RandomSource random,
-            Operation<Void> original,
-            @Local(argsOnly = true) WorldGenLevel level) {
+    private void postProcess$biomeMonster(
+            final SpawnerBlockEntity spawner,
+            final EntityType<?> type,
+            final RandomSource random,
+            final Operation<Void> original,
+            @Local(argsOnly = true) final WorldGenLevel level) {
         if (!StructureMobs.replaces()) {
             original.call(spawner, type, random);
             return;
         }
-        Optional<EntityType<?>> monster = StructureMobs.monsterAt(level, spawner.getBlockPos());
+        final Optional<EntityType<?>> monster =
+                StructureMobs.monsterAt(level, spawner.getBlockPos());
         if (monster.isPresent()) {
             original.call(spawner, monster.get(), random);
         } else {

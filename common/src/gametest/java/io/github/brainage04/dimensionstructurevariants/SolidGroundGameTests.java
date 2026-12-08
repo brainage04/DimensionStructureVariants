@@ -49,19 +49,19 @@ public final class SolidGroundGameTests {
      * outer islands. Every accepted start must sit above the dimension floor, and the outer islands
      * must still accept some starts so the variants keep generating.
      */
-    public static void endIslandVariantsOnlyStartOnSolidGround(GameTestHelper helper) {
-        ServerLevel end = helper.getLevel().getServer().getLevel(Level.END);
+    public static void endIslandVariantsOnlyStartOnSolidGround(final GameTestHelper helper) {
+        final ServerLevel end = helper.getLevel().getServer().getLevel(Level.END);
         helper.assertTrue(end != null, "The End must be loaded");
-        ChunkGenerator generator = end.getChunkSource().getGenerator();
-        var registries = end.registryAccess();
-        var structures = registries.lookupOrThrow(Registries.STRUCTURE);
-        int floor = end.getMinY();
-        RandomState randomState = end.getChunkSource().randomState();
+        final ChunkGenerator generator = end.getChunkSource().getGenerator();
+        final var registries = end.registryAccess();
+        final var structures = registries.lookupOrThrow(Registries.STRUCTURE);
+        final int floor = end.getMinY();
+        final RandomState randomState = end.getChunkSource().randomState();
         for (ResourceKey<Structure> key : END_ISLAND_VARIANTS) {
-            Structure structure = structures.getOrThrow(key).value();
+            final Structure structure = structures.getOrThrow(key).value();
             int acceptedOnIslands = 0;
             for (ChunkPos chunk : sampleChunks()) {
-                Structure.GenerationContext context =
+                final Structure.GenerationContext context =
                         new Structure.GenerationContext(
                                 registries,
                                 generator,
@@ -74,12 +74,12 @@ public final class SolidGroundGameTests {
                                 chunk,
                                 end,
                                 structure.biomes()::contains);
-                Optional<Structure.GenerationStub> stub =
+                final Optional<Structure.GenerationStub> stub =
                         structure.findValidGenerationPoint(context);
                 if (stub.isEmpty()) {
                     continue;
                 }
-                int startY = stub.get().position().getY();
+                final int startY = stub.get().position().getY();
                 helper.assertTrue(
                         startY > floor,
                         key.identifier()
@@ -90,7 +90,7 @@ public final class SolidGroundGameTests {
                                 + ")");
                 for (int dx = -32; dx <= 32; dx += 16) {
                     for (int dz = -32; dz <= 32; dz += 16) {
-                        int surface =
+                        final int surface =
                                 generator.getFirstOccupiedHeight(
                                         chunk.getMinBlockX() + dx,
                                         chunk.getMinBlockZ() + dz,
@@ -120,34 +120,35 @@ public final class SolidGroundGameTests {
      * bastion "had to extend the island for all of it to fit"). The sampled chunks hold starts at
      * an island's edge that the footprint check rejects: the start point alone accepts them.
      */
-    public static void endIslandStartsSitOnAnIslandThatReachesThem(GameTestHelper helper) {
-        ServerLevel end = helper.getLevel().getServer().getLevel(Level.END);
+    public static void endIslandStartsSitOnAnIslandThatReachesThem(final GameTestHelper helper) {
+        final ServerLevel end = helper.getLevel().getServer().getLevel(Level.END);
         helper.assertTrue(end != null, "The End must be loaded");
-        ChunkGenerator generator = end.getChunkSource().getGenerator();
-        var registries = end.registryAccess();
-        var structures = registries.lookupOrThrow(Registries.STRUCTURE);
-        RandomState randomState = end.getChunkSource().randomState();
+        final ChunkGenerator generator = end.getChunkSource().getGenerator();
+        final var registries = end.registryAccess();
+        final var structures = registries.lookupOrThrow(Registries.STRUCTURE);
+        final RandomState randomState = end.getChunkSource().randomState();
         for (ResourceKey<Structure> key : ISLAND_UNDER_FOOTPRINT_VARIANTS) {
-            Holder<Structure> structure = structures.getOrThrow(key);
+            final Holder<Structure> structure = structures.getOrThrow(key);
             int reaching = 0;
             int perched = 0;
             for (ChunkPos chunk : sampleChunks()) {
                 if (reaching >= STARTS_PER_KIND && perched >= STARTS_PER_KIND) {
                     break;
                 }
-                Optional<Structure.GenerationStub> stub =
+                final Optional<Structure.GenerationStub> stub =
                         structure.value().findValidGenerationPoint(context(end, chunk));
                 if (stub.isEmpty()) {
                     continue;
                 }
-                StructureStart assembled =
+                final StructureStart assembled =
                         new StructureStart(
                                 structure.value(), chunk, 0, stub.get().getPiecesBuilder().build());
                 if (!assembled.isValid()) {
                     continue;
                 }
-                boolean reaches = SolidGround.isLevelUnder(assembled, generator, end, randomState);
-                StructureStart generated =
+                final boolean reaches =
+                        SolidGround.isLevelUnder(assembled, generator, end, randomState);
+                final StructureStart generated =
                         structure
                                 .value()
                                 .generate(
@@ -191,9 +192,10 @@ public final class SolidGroundGameTests {
         helper.succeed();
     }
 
-    private static Structure.GenerationContext context(ServerLevel end, ChunkPos chunk) {
-        ChunkGenerator generator = end.getChunkSource().getGenerator();
-        RandomState randomState = end.getChunkSource().randomState();
+    private static Structure.GenerationContext context(
+            final ServerLevel end, final ChunkPos chunk) {
+        final ChunkGenerator generator = end.getChunkSource().getGenerator();
+        final RandomState randomState = end.getChunkSource().randomState();
         return new Structure.GenerationContext(
                 end.registryAccess(),
                 generator,
@@ -208,7 +210,7 @@ public final class SolidGroundGameTests {
     }
 
     private static List<ChunkPos> sampleChunks() {
-        List<ChunkPos> chunks = new ArrayList<>();
+        final List<ChunkPos> chunks = new ArrayList<>();
         // Void ring between the main island and the outer islands (chunk radius < 64).
         for (int radius = 16; radius <= 56; radius += 8) {
             for (int dx = -1; dx <= 1; dx++) {

@@ -7,25 +7,28 @@ public final class WeightedPick {
     private final int[] upTo;
 
     /** {@code weights} are positive; option {@code i} is picked with weight {@code weights[i]}. */
-    public WeightedPick(int[] weights) {
-        upTo = new int[weights.length];
+    public WeightedPick(final int[] weights) {
+        this.upTo = new int[weights.length];
         int total = 0;
         for (int i = 0; i < weights.length; i++) {
             total += weights[i];
-            upTo[i] = total;
+            this.upTo[i] = total;
         }
     }
 
     /** The option a roll of {@code seed} lands on; the same seed always lands on the same one. */
-    public int index(long seed) {
-        int roll = (int) Math.floorMod(HashCommon.mix(seed), (long) upTo[upTo.length - 1]);
-        for (int i = 0; i < upTo.length; i++) {
-            if (roll < upTo[i]) return i;
+    public int index(final long seed) {
+        final int roll =
+                (int) Math.floorMod(HashCommon.mix(seed), (long) this.upTo[this.upTo.length - 1]);
+        for (int i = 0; i < this.upTo.length; i++) {
+            if (roll < this.upTo[i]) {
+                return i;
+            }
         }
-        return upTo.length - 1;
+        return this.upTo.length - 1;
     }
 
-    public int weight(int index) {
-        return upTo[index] - (index == 0 ? 0 : upTo[index - 1]);
+    public int weight(final int index) {
+        return this.upTo[index] - (index == 0 ? 0 : this.upTo[index - 1]);
     }
 }

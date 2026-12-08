@@ -12,10 +12,11 @@ import net.minecraft.world.level.biome.Biomes;
 public final class BiomeRestrictionGameTests {
     private BiomeRestrictionGameTests() {}
 
-    public static void oceanAndIslandVariantsStayInTheirBiomes(GameTestHelper helper) {
-        var biomes = helper.getLevel().registryAccess().lookupOrThrow(Registries.BIOME);
-        var structures = helper.getLevel().registryAccess().lookupOrThrow(Registries.STRUCTURE);
-        Set<ResourceKey<Biome>> endCityOceans =
+    public static void oceanAndIslandVariantsStayInTheirBiomes(final GameTestHelper helper) {
+        final var biomes = helper.getLevel().registryAccess().lookupOrThrow(Registries.BIOME);
+        final var structures =
+                helper.getLevel().registryAccess().lookupOrThrow(Registries.STRUCTURE);
+        final Set<ResourceKey<Biome>> endCityOceans =
                 Set.of(
                         Biomes.OCEAN,
                         Biomes.DEEP_OCEAN,
@@ -23,12 +24,12 @@ public final class BiomeRestrictionGameTests {
                         Biomes.DEEP_FROZEN_OCEAN,
                         Biomes.COLD_OCEAN,
                         Biomes.DEEP_COLD_OCEAN);
-        Set<ResourceKey<Biome>> islands = Set.of(Biomes.END_HIGHLANDS, Biomes.END_MIDLANDS);
+        final Set<ResourceKey<Biome>> islands = Set.of(Biomes.END_HIGHLANDS, Biomes.END_MIDLANDS);
         for (String id :
                 List.of("bastion_overworld", "end_city_overworld", "village_end", "bastion_end")) {
-            var structure = structures.getValue(DimensionStructureVariants.of(id));
+            final var structure = structures.getValue(DimensionStructureVariants.of(id));
             for (var biome : biomes.listElements().toList()) {
-                boolean expected =
+                final boolean expected =
                         switch (id) {
                             case "bastion_overworld" -> biome.is(BiomeTags.IS_OCEAN);
                             case "end_city_overworld" -> endCityOceans.contains(biome.key());

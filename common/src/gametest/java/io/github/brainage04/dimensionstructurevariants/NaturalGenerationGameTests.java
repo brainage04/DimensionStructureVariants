@@ -65,19 +65,20 @@ public final class NaturalGenerationGameTests {
      * keeps its nether bricks, the variant wears the palette of the biome at its centre (plains,
      * the flat Overworld's only biome).
      */
-    public static void structuresPlaceFromAChunkAwayFromTheirCentre(GameTestHelper helper) {
-        ServerLevel level = helper.getLevel();
-        BlockState netherBricks = Blocks.NETHER_BRICKS.defaultBlockState();
+    public static void structuresPlaceFromAChunkAwayFromTheirCentre(final GameTestHelper helper) {
+        final ServerLevel level = helper.getLevel();
+        final BlockState netherBricks = Blocks.NETHER_BRICKS.defaultBlockState();
 
-        StructureStart vanilla = start(helper, level, BuiltinStructures.FORTRESS, VANILLA_START);
-        ChunkAccess vanillaChunk = placeFarFromCentre(helper, level, vanilla);
+        final StructureStart vanilla =
+                start(helper, level, BuiltinStructures.FORTRESS, VANILLA_START);
+        final ChunkAccess vanillaChunk = placeFarFromCentre(helper, level, vanilla);
         helper.assertTrue(
                 count(level, vanillaChunk, netherBricks::equals) > 0,
                 "The vanilla fortress must keep its nether bricks");
 
-        StructureStart variant = start(helper, level, FORTRESS_OVERWORLD, VARIANT_START);
-        ChunkAccess variantChunk = placeFarFromCentre(helper, level, variant);
-        StructurePalettes.Choice bricks =
+        final StructureStart variant = start(helper, level, FORTRESS_OVERWORLD, VARIANT_START);
+        final ChunkAccess variantChunk = placeFarFromCentre(helper, level, variant);
+        final StructurePalettes.Choice bricks =
                 StructurePalettes.palette(
                                 FORTRESS_OVERWORLD.identifier(),
                                 level.registryAccess()
@@ -99,12 +100,13 @@ public final class NaturalGenerationGameTests {
      * Overworld puts that block far below the vanilla Nether roof, where the village used to start
      * whatever the terrain.
      */
-    public static void theNetherVillageStandsOnItsGeneratorsSurface(GameTestHelper helper) {
-        ServerLevel level = helper.getLevel();
-        StructureStart start = start(helper, level, VILLAGE_NETHER, VILLAGE_START);
-        PoolElementStructurePiece centre = (PoolElementStructurePiece) start.getPieces().getFirst();
-        BoundingBox box = centre.getBoundingBox();
-        int surface =
+    public static void theNetherVillageStandsOnItsGeneratorsSurface(final GameTestHelper helper) {
+        final ServerLevel level = helper.getLevel();
+        final StructureStart start = start(helper, level, VILLAGE_NETHER, VILLAGE_START);
+        final PoolElementStructurePiece centre =
+                (PoolElementStructurePiece) start.getPieces().getFirst();
+        final BoundingBox box = centre.getBoundingBox();
+        final int surface =
                 level.getChunkSource()
                         .getGenerator()
                         .getFirstFreeHeight(
@@ -121,12 +123,15 @@ public final class NaturalGenerationGameTests {
     }
 
     private static StructureStart start(
-            GameTestHelper helper, ServerLevel level, ResourceKey<Structure> key, ChunkPos chunk) {
-        Holder<Structure> structure =
+            final GameTestHelper helper,
+            final ServerLevel level,
+            final ResourceKey<Structure> key,
+            final ChunkPos chunk) {
+        final Holder<Structure> structure =
                 level.registryAccess().lookupOrThrow(Registries.STRUCTURE).getOrThrow(key);
-        ChunkGenerator generator = level.getChunkSource().getGenerator();
-        RandomState randomState = level.getChunkSource().randomState();
-        StructureStart start =
+        final ChunkGenerator generator = level.getChunkSource().getGenerator();
+        final RandomState randomState = level.getChunkSource().randomState();
+        final StructureStart start =
                 structure
                         .value()
                         .generate(
@@ -153,20 +158,20 @@ public final class NaturalGenerationGameTests {
      * through a FEATURES region around that chunk, and returns the chunk.
      */
     private static ChunkAccess placeFarFromCentre(
-            GameTestHelper helper, ServerLevel level, StructureStart start) {
-        ChunkPos centre = ChunkPos.containing(start.getBoundingBox().getCenter());
+            final GameTestHelper helper, final ServerLevel level, final StructureStart start) {
+        final ChunkPos centre = ChunkPos.containing(start.getBoundingBox().getCenter());
         ChunkPos target = null;
         int farthest = -1;
         long filled = 0L;
         for (StructurePiece piece : start.getPieces()) {
-            BoundingBox box = piece.getBoundingBox();
+            final BoundingBox box = piece.getBoundingBox();
             for (ChunkPos chunk :
                     ChunkPos.rangeClosed(
                                     ChunkPos.containing(new BlockPos(box.minX(), 0, box.minZ())),
                                     ChunkPos.containing(new BlockPos(box.maxX(), 0, box.maxZ())))
                             .toList()) {
-                int distance = centre.getChessboardDistance(chunk);
-                long volume = volumeIn(start, chunk);
+                final int distance = centre.getChessboardDistance(chunk);
+                final long volume = volumeIn(start, chunk);
                 if (distance > farthest || (distance == farthest && volume > filled)) {
                     target = chunk;
                     farthest = distance;
@@ -178,17 +183,17 @@ public final class NaturalGenerationGameTests {
                 target != null && farthest >= 2,
                 "The structure must reach two chunks past its centre, not " + farthest);
 
-        ChunkStep step = ChunkPyramid.GENERATION_PYRAMID.getStepTo(ChunkStatus.FEATURES);
-        ChunkPos decorated = target;
-        StaticCache2D<GenerationChunkHolder> cache =
+        final ChunkStep step = ChunkPyramid.GENERATION_PYRAMID.getStepTo(ChunkStatus.FEATURES);
+        final ChunkPos decorated = target;
+        final StaticCache2D<GenerationChunkHolder> cache =
                 StaticCache2D.create(
                         decorated.x(),
                         decorated.z(),
                         step.directDependencies().size() - 1,
                         (x, z) ->
                                 new LoadedChunk(new ChunkPos(x, z), chunk(level, decorated, x, z)));
-        ChunkAccess chunk = level.getChunk(decorated.x(), decorated.z());
-        WorldGenRegion region = new WorldGenRegion(level, cache, step, chunk);
+        final ChunkAccess chunk = level.getChunk(decorated.x(), decorated.z());
+        final WorldGenRegion region = new WorldGenRegion(level, cache, step, chunk);
         start.placeInChunk(
                 region,
                 level.structureManager().forWorldGenRegion(region),
@@ -209,30 +214,36 @@ public final class NaturalGenerationGameTests {
      * The chunks a FEATURES region holds: the decorated chunk and its neighbours whole, so the
      * pieces' writes land in the level, and the rest as far as {@code structure_starts}.
      */
-    private static ChunkAccess chunk(ServerLevel level, ChunkPos decorated, int x, int z) {
-        if (decorated.getChessboardDistance(x, z) <= 1) return level.getChunk(x, z);
+    private static ChunkAccess chunk(
+            final ServerLevel level, final ChunkPos decorated, final int x, final int z) {
+        if (decorated.getChessboardDistance(x, z) <= 1) {
+            return level.getChunk(x, z);
+        }
         return level.getChunkSource().getChunk(x, z, ChunkStatus.STRUCTURE_STARTS, true);
     }
 
-    private static long volumeIn(StructureStart start, ChunkPos chunk) {
+    private static long volumeIn(final StructureStart start, final ChunkPos chunk) {
         long volume = 0L;
         for (StructurePiece piece : start.getPieces()) {
-            BoundingBox box = piece.getBoundingBox();
-            long x =
+            final BoundingBox box = piece.getBoundingBox();
+            final long x =
                     Math.min(box.maxX(), chunk.getMaxBlockX())
                             - Math.max(box.minX(), chunk.getMinBlockX())
                             + 1L;
-            long z =
+            final long z =
                     Math.min(box.maxZ(), chunk.getMaxBlockZ())
                             - Math.max(box.minZ(), chunk.getMinBlockZ())
                             + 1L;
-            if (x > 0L && z > 0L) volume += x * z * box.getYSpan();
+            if (x > 0L && z > 0L) {
+                volume += x * z * box.getYSpan();
+            }
         }
         return volume;
     }
 
-    private static int count(ServerLevel level, ChunkAccess chunk, Predicate<BlockState> wanted) {
-        ChunkPos pos = chunk.getPos();
+    private static int count(
+            final ServerLevel level, final ChunkAccess chunk, final Predicate<BlockState> wanted) {
+        final ChunkPos pos = chunk.getPos();
         int count = 0;
         for (BlockPos block :
                 BlockPos.betweenClosed(
@@ -242,7 +253,9 @@ public final class NaturalGenerationGameTests {
                         pos.getMaxBlockX(),
                         level.getMaxY(),
                         pos.getMaxBlockZ())) {
-            if (wanted.test(chunk.getBlockState(block))) count++;
+            if (wanted.test(chunk.getBlockState(block))) {
+                count++;
+            }
         }
         return count;
     }
@@ -251,18 +264,18 @@ public final class NaturalGenerationGameTests {
     private static final class LoadedChunk extends GenerationChunkHolder {
         private final ChunkAccess chunk;
 
-        private LoadedChunk(ChunkPos pos, ChunkAccess chunk) {
+        private LoadedChunk(final ChunkPos pos, final ChunkAccess chunk) {
             super(pos);
             this.chunk = chunk;
         }
 
         @Override
-        public @Nullable ChunkAccess getChunkIfPresentUnchecked(ChunkStatus status) {
-            return chunk;
+        public @Nullable ChunkAccess getChunkIfPresentUnchecked(final ChunkStatus status) {
+            return this.chunk;
         }
 
         @Override
-        protected void addSaveDependency(CompletableFuture<?> sync) {}
+        protected void addSaveDependency(final CompletableFuture<?> sync) {}
 
         @Override
         public int getTicketLevel() {

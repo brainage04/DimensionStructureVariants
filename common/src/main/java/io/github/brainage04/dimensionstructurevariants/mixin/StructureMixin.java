@@ -27,22 +27,22 @@ import org.spongepowered.asm.mixin.Mixin;
 @Mixin(Structure.class)
 abstract class StructureMixin {
     @WrapMethod(method = "generate")
-    private StructureStart dimensionstructurevariants$requireLevelGround(
-            Holder<Structure> selected,
-            ResourceKey<Level> dimension,
-            RegistryAccess registryAccess,
-            ChunkGenerator chunkGenerator,
-            BiomeSource biomeSource,
-            Climate.Sampler climateSampler,
-            RandomState randomState,
-            StructureTemplateManager structureTemplateManager,
-            long seed,
-            ChunkPos sourceChunkPos,
-            int references,
-            LevelHeightAccessor heightAccessor,
-            Predicate<Holder<Biome>> validBiome,
-            Operation<StructureStart> original) {
-        StructureStart start =
+    private StructureStart generate$requireLevelGround(
+            final Holder<Structure> selected,
+            final ResourceKey<Level> dimension,
+            final RegistryAccess registryAccess,
+            final ChunkGenerator chunkGenerator,
+            final BiomeSource biomeSource,
+            final Climate.Sampler climateSampler,
+            final RandomState randomState,
+            final StructureTemplateManager structureTemplateManager,
+            final long seed,
+            final ChunkPos sourceChunkPos,
+            final int references,
+            final LevelHeightAccessor heightAccessor,
+            final Predicate<Holder<Biome>> validBiome,
+            final Operation<StructureStart> original) {
+        final StructureStart start =
                 original.call(
                         selected,
                         dimension,

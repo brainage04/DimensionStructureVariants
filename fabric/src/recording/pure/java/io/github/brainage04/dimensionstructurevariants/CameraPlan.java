@@ -19,7 +19,7 @@ public final class CameraPlan {
 
     private CameraPlan() {}
 
-    public static double framingRadius(double sphereRadius, double halfFovRadians) {
+    public static double framingRadius(final double sphereRadius, final double halfFovRadians) {
         if (!Double.isFinite(sphereRadius) || sphereRadius <= 0.0D) {
             throw new IllegalArgumentException(
                     "Enclosing sphere radius must be finite and positive");
@@ -42,20 +42,20 @@ public final class CameraPlan {
             double startAngle) {
         /** {@code endY} supplies the minimum safe height, not a descent destination. */
         public static Plan of(
-                double centreX,
-                double centreY,
-                double centreZ,
-                double radius,
-                double endY,
-                double ceilingY,
-                double startAngle) {
+                final double centreX,
+                final double centreY,
+                final double centreZ,
+                final double radius,
+                final double endY,
+                final double ceilingY,
+                final double startAngle) {
             if (!Double.isFinite(endY) || !Double.isFinite(ceilingY)) {
                 throw new IllegalArgumentException("Camera height limits must be finite");
             }
             if (endY > ceilingY) {
                 throw new IllegalArgumentException("Minimum safe camera height exceeds ceiling");
             }
-            double height =
+            final double height =
                     Math.min(
                             ceilingY,
                             Math.max(
@@ -67,14 +67,17 @@ public final class CameraPlan {
         }
 
         /** The camera at {@code frame}, a film frame number or a point between two of them. */
-        public ShowcaseCamera.Pose at(double frame) {
-            double u = frame / SHOT_FRAMES;
-            double angle = startAngle + 2.0D * Math.PI * REVOLUTIONS * u;
-            double x = centreX + Math.cos(angle) * radius;
-            double z = centreZ + Math.sin(angle) * radius;
-            double y = startY + (endY - startY) * u;
-            float yaw = (float) (Math.toDegrees(Math.atan2(centreZ - z, centreX - x)) - 90.0D);
-            float pitch = (float) Math.toDegrees(Math.atan2(y - centreY, radius));
+        public ShowcaseCamera.Pose at(final double frame) {
+            final double u = frame / SHOT_FRAMES;
+            final double angle = this.startAngle + 2.0D * Math.PI * REVOLUTIONS * u;
+            final double x = this.centreX + Math.cos(angle) * this.radius;
+            final double z = this.centreZ + Math.sin(angle) * this.radius;
+            final double y = this.startY + (this.endY - this.startY) * u;
+            final float yaw =
+                    (float)
+                            (Math.toDegrees(Math.atan2(this.centreZ - z, this.centreX - x))
+                                    - 90.0D);
+            final float pitch = (float) Math.toDegrees(Math.atan2(y - this.centreY, this.radius));
             return new ShowcaseCamera.Pose(x, y, z, yaw, pitch);
         }
     }

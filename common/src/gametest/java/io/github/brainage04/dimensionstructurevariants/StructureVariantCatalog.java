@@ -30,14 +30,16 @@ public final class StructureVariantCatalog {
     private StructureVariantCatalog() {}
 
     private static Variant variant(
-            String id, ResourceKey<Biome> targetBiome, ResourceKey<Biome> excludedBiome) {
+            final String id,
+            final ResourceKey<Biome> targetBiome,
+            final ResourceKey<Biome> excludedBiome) {
         return new Variant(
                 ResourceKey.create(Registries.STRUCTURE, DimensionStructureVariants.of(id)),
                 targetBiome,
                 excludedBiome);
     }
 
-    private static ResourceKey<StructureSet> structureSet(String id) {
+    private static ResourceKey<StructureSet> structureSet(final String id) {
         return ResourceKey.create(Registries.STRUCTURE_SET, DimensionStructureVariants.of(id));
     }
 

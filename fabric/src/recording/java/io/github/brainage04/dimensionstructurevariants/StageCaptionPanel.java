@@ -36,7 +36,9 @@ final class StageCaptionPanel {
     private StageCaptionPanel() {}
 
     static void register() {
-        if (registered) return;
+        if (registered) {
+            return;
+        }
         HudElementRegistry.attachElementBefore(
                 VanillaHudElements.SCOREBOARD,
                 DimensionStructureVariants.of("stage_caption_panel"),
@@ -45,14 +47,15 @@ final class StageCaptionPanel {
     }
 
     /** Shows the panel for a shot: its biomes (none when it stands for one) and the off status. */
-    static void show(String biomeHeading, List<String> biomeNames, String offStatus) {
+    static void show(
+            final String biomeHeading, final List<String> biomeNames, final String offStatus) {
         heading = biomeHeading;
         biomes = List.copyOf(biomeNames);
         status = offStatus;
         on = false;
     }
 
-    static void switchOn(String onStatus) {
+    static void switchOn(final String onStatus) {
         status = onStatus;
         on = true;
     }
@@ -64,23 +67,29 @@ final class StageCaptionPanel {
      * turns that into screen pixels.
      */
     static int screenLeft() {
-        Minecraft client = Minecraft.getInstance();
-        Font font = client.font;
+        final Minecraft client = Minecraft.getInstance();
+        final Font font = client.font;
         int width = 0;
-        for (String row : rows(font)) width = Math.max(width, font.width(row));
-        int guiLeft =
+        for (String row : rows(font)) {
+            width = Math.max(width, font.width(row));
+        }
+        final int guiLeft =
                 client.getWindow().getGuiScaledWidth() - (width + PADDING * 2) - SCREEN_MARGIN;
         return guiLeft * client.getWindow().getGuiScale();
     }
 
     /** The panel's lines, in the order it draws them. */
-    private static List<String> rows(Font font) {
-        List<String> rows = new ArrayList<>();
+    private static List<String> rows(final Font font) {
+        final List<String> rows = new ArrayList<>();
         if (heading != null) {
             rows.add(heading);
-            for (String row : wrap(font, String.join(", ", biomes))) rows.add(row);
+            for (String row : wrap(font, String.join(", ", biomes))) {
+                rows.add(row);
+            }
         }
-        if (status != null) rows.add(status);
+        if (status != null) {
+            rows.add(status);
+        }
         return rows;
     }
 
@@ -91,24 +100,29 @@ final class StageCaptionPanel {
     }
 
     private static void render(
-            GuiGraphicsExtractor graphics, net.minecraft.client.DeltaTracker deltaTracker) {
-        String line = status;
-        if (line == null) return;
-        Font font = Minecraft.getInstance().font;
-        List<String> rows = rows(font);
-        List<Integer> colors = new ArrayList<>();
+            final GuiGraphicsExtractor graphics,
+            final net.minecraft.client.DeltaTracker deltaTracker) {
+        final String line = status;
+        if (line == null) {
+            return;
+        }
+        final Font font = Minecraft.getInstance().font;
+        final List<String> rows = rows(font);
+        final List<Integer> colors = new ArrayList<>();
         for (int i = 0; i < rows.size(); i++) {
             colors.add(i == rows.size() - 1 ? (on ? ON_COLOR : OFF_COLOR) : LIST_COLOR);
         }
         int width = 0;
-        for (String row : rows) width = Math.max(width, font.width(row));
-        int panelWidth = width + PADDING * 2;
-        int panelHeight = rows.size() * LINE_HEIGHT + PADDING * 2 - 2;
-        int x =
+        for (String row : rows) {
+            width = Math.max(width, font.width(row));
+        }
+        final int panelWidth = width + PADDING * 2;
+        final int panelHeight = rows.size() * LINE_HEIGHT + PADDING * 2 - 2;
+        final int x =
                 Minecraft.getInstance().getWindow().getGuiScaledWidth()
                         - panelWidth
                         - SCREEN_MARGIN;
-        int y = SCREEN_MARGIN + CAPTION_LINES * LINE_HEIGHT + PADDING * 2 - 2 + 2;
+        final int y = SCREEN_MARGIN + CAPTION_LINES * LINE_HEIGHT + PADDING * 2 - 2 + 2;
         graphics.fill(x, y, x + panelWidth, y + panelHeight, BACKGROUND);
         for (int i = 0; i < rows.size(); i++) {
             graphics.text(
@@ -122,11 +136,11 @@ final class StageCaptionPanel {
     }
 
     /** Breaks the list after a comma so no row is wider than the caption panel's widest line. */
-    private static List<String> wrap(Font font, String text) {
-        List<String> rows = new ArrayList<>();
+    private static List<String> wrap(final Font font, final String text) {
+        final List<String> rows = new ArrayList<>();
         StringBuilder row = new StringBuilder();
         for (String word : text.split(" ")) {
-            String candidate = row.isEmpty() ? word : row + " " + word;
+            final String candidate = row.isEmpty() ? word : row + " " + word;
             if (!row.isEmpty() && font.width(candidate) > MAX_WIDTH) {
                 rows.add(row.toString());
                 row = new StringBuilder(word);
@@ -134,7 +148,9 @@ final class StageCaptionPanel {
                 row = new StringBuilder(candidate);
             }
         }
-        if (!row.isEmpty()) rows.add(row.toString());
+        if (!row.isEmpty()) {
+            rows.add(row.toString());
+        }
         return rows;
     }
 }

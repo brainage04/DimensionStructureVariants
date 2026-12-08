@@ -15,7 +15,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 abstract class FramerateLimiterMixin {
     @Inject(method = "limitDisplayFPS", at = @At("HEAD"))
     private static void dimensionstructurevariants$spaceFrames(
-            int framerateLimit, CallbackInfo ci) {
+            final int framerateLimit, final CallbackInfo ci) {
         ShowcaseCamera.spaceFrames();
     }
 }

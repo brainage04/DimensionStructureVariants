@@ -15,13 +15,13 @@ final class FabricShipBoxStorage implements ShipBoxes.Storage {
                     DimensionStructureVariants.of("ship_boxes"), BoundingBox.CODEC.listOf());
 
     @Override
-    public List<BoundingBox> get(ChunkAccess chunk) {
-        List<BoundingBox> boxes = chunk.getAttached(BOXES);
+    public List<BoundingBox> get(final ChunkAccess chunk) {
+        final List<BoundingBox> boxes = chunk.getAttached(BOXES);
         return boxes == null ? List.of() : boxes;
     }
 
     @Override
-    public void set(ChunkAccess chunk, List<BoundingBox> boxes) {
+    public void set(final ChunkAccess chunk, final List<BoundingBox> boxes) {
         chunk.setAttached(BOXES, boxes);
         chunk.markUnsaved();
     }

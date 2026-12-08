@@ -16,7 +16,7 @@ public final class DimensionStructureVariants {
         LOGGER.info("{} initialized.", MOD_NAME);
     }
 
-    public static Identifier of(String path) {
+    public static Identifier of(final String path) {
         return Identifier.fromNamespaceAndPath(MOD_ID, path);
     }
 }

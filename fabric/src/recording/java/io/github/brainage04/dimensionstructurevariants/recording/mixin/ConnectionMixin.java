@@ -17,7 +17,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 abstract class ConnectionMixin {
     @Inject(method = "exceptionCaught", at = @At("HEAD"), cancellable = true)
     private void dimensionstructurevariants$ignoreReadTimeout(
-            ChannelHandlerContext ctx, Throwable cause, CallbackInfo ci) {
-        if (cause instanceof TimeoutException) ci.cancel();
+            final ChannelHandlerContext ctx, final Throwable cause, final CallbackInfo ci) {
+        if (cause instanceof TimeoutException) {
+            ci.cancel();
+        }
     }
 }

@@ -34,8 +34,8 @@ abstract class ServerCommonPacketListenerImplMixin {
                                     "Lnet/minecraft/server/network/ServerCommonPacketListenerImpl;disconnect(Lnet/minecraft/network/chat/Component;)V",
                             ordinal = 0))
     private void dimensionstructurevariants$sendAnotherKeepAlive(
-            ServerCommonPacketListenerImpl listener, Component reason) {
-        keepAlivePending = false;
+            final ServerCommonPacketListenerImpl listener, final Component reason) {
+        this.keepAlivePending = false;
     }
 
     @Redirect(
@@ -47,7 +47,7 @@ abstract class ServerCommonPacketListenerImplMixin {
                                     "Lnet/minecraft/server/network/ServerCommonPacketListenerImpl;disconnect(Lnet/minecraft/network/chat/Component;)V",
                             ordinal = 0))
     private void dimensionstructurevariants$ignoreLateKeepAlive(
-            ServerCommonPacketListenerImpl listener, Component reason) {}
+            final ServerCommonPacketListenerImpl listener, final Component reason) {}
 
     /**
      * Drops the hurt flash of a mob hit by a spear. Minecraft 26.3 registers the spear damage type
@@ -61,7 +61,9 @@ abstract class ServerCommonPacketListenerImplMixin {
             at = @At("HEAD"),
             cancellable = true)
     private void dimensionstructurevariants$skipDamageEvents(
-            Packet<?> packet, ChannelFutureListener listener, CallbackInfo ci) {
-        if (packet instanceof ClientboundDamageEventPacket) ci.cancel();
+            final Packet<?> packet, final ChannelFutureListener listener, final CallbackInfo ci) {
+        if (packet instanceof ClientboundDamageEventPacket) {
+            ci.cancel();
+        }
     }
 }

@@ -17,6 +17,7 @@ import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemp
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate.StructureBlockInfo;
 import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 
 /**
  * The mobs a template places. A bastion's piglins, brutes and hoglins are template entities ({@code
@@ -27,14 +28,18 @@ import org.spongepowered.asm.mixin.Mixin;
 @Mixin(StructureTemplate.class)
 abstract class StructureTemplateMixin {
     @WrapMethod(method = "createEntityIgnoreException")
-    private static Optional<Entity> dimensionstructurevariants$biomeMob(
-            ProblemReporter reporter,
-            ServerLevelAccessor level,
-            CompoundTag tag,
-            Operation<Optional<Entity>> original) {
-        if (!StructureMobs.replaces()) return original.call(reporter, level, tag);
-        Optional<Vec3> at = tag.read("Pos", Vec3.CODEC);
-        if (at.isEmpty()) return original.call(reporter, level, tag);
+    private static Optional<Entity> createEntityIgnoreException$biomeMob(
+            final ProblemReporter reporter,
+            final ServerLevelAccessor level,
+            final CompoundTag tag,
+            final Operation<Optional<Entity>> original) {
+        if (!StructureMobs.replaces()) {
+            return original.call(reporter, level, tag);
+        }
+        final Optional<Vec3> at = tag.read("Pos", Vec3.CODEC);
+        if (at.isEmpty()) {
+            return original.call(reporter, level, tag);
+        }
         return StructureMobs.biomeMob(level, BlockPos.containing(at.get()), tag)
                 .flatMap(mob -> original.call(reporter, level, mob));
     }
@@ -51,15 +56,16 @@ abstract class StructureTemplateMixin {
                             + "Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/BlockPos;"
                             + "Lnet/minecraft/world/level/levelgen/structure/templatesystem/StructurePlaceSettings;"
                             + "Ljava/util/List;)Ljava/util/List;")
-    private static List<StructureBlockInfo> dimensionstructurevariants$biomeSpawners(
-            ServerLevelAccessor level,
-            BlockPos position,
-            BlockPos referencePos,
-            StructurePlaceSettings settings,
-            List<StructureBlockInfo> infos,
-            Operation<List<StructureBlockInfo>> original) {
+    private static List<StructureBlockInfo> processBlockInfos$biomeSpawners(
+            final ServerLevelAccessor level,
+            final BlockPos position,
+            final BlockPos referencePos,
+            final StructurePlaceSettings settings,
+            final List<StructureBlockInfo> infos,
+            final Operation<List<StructureBlockInfo>> original) {
         StructurePalettes.prepareTemplateSurfaces(level, position, settings, infos);
-        return swapSpawners(level, original.call(level, position, referencePos, settings, infos));
+        return dimensionstructurevariants$swapSpawners(
+                level, original.call(level, position, referencePos, settings, infos));
     }
 
     @WrapMethod(
@@ -71,23 +77,26 @@ abstract class StructureTemplateMixin {
                             + "Lnet/minecraft/world/level/levelgen/structure/templatesystem/StructureTemplate;)"
                             + "Ljava/util/List;",
             require = 0)
-    private static List<StructureBlockInfo> dimensionstructurevariants$biomeSpawnersNeoForge(
-            ServerLevelAccessor level,
-            BlockPos position,
-            BlockPos referencePos,
-            StructurePlaceSettings settings,
-            List<StructureBlockInfo> infos,
-            StructureTemplate template,
-            Operation<List<StructureBlockInfo>> original) {
+    private static List<StructureBlockInfo> processBlockInfos$biomeSpawnersNeoForge(
+            final ServerLevelAccessor level,
+            final BlockPos position,
+            final BlockPos referencePos,
+            final StructurePlaceSettings settings,
+            final List<StructureBlockInfo> infos,
+            final StructureTemplate template,
+            final Operation<List<StructureBlockInfo>> original) {
         StructurePalettes.prepareTemplateSurfaces(level, position, settings, infos);
-        return swapSpawners(
+        return dimensionstructurevariants$swapSpawners(
                 level, original.call(level, position, referencePos, settings, infos, template));
     }
 
-    private static List<StructureBlockInfo> swapSpawners(
-            ServerLevelAccessor level, List<StructureBlockInfo> processed) {
-        if (!StructureMobs.replaces()) return processed;
-        List<StructureBlockInfo> swapped = new ArrayList<>(processed.size());
+    @Unique
+    private static List<StructureBlockInfo> dimensionstructurevariants$swapSpawners(
+            final ServerLevelAccessor level, final List<StructureBlockInfo> processed) {
+        if (!StructureMobs.replaces()) {
+            return processed;
+        }
+        final List<StructureBlockInfo> swapped = new ArrayList<>(processed.size());
         for (StructureBlockInfo info : processed) {
             swapped.add(StructureMobs.biomeSpawner(level, info));
         }

@@ -37,26 +37,32 @@ abstract class StructureStartMixin {
     public abstract java.util.List<StructurePiece> getPieces();
 
     @WrapMethod(method = "placeInChunk")
-    private void dimensionstructurevariants$placeWithPalette(
-            WorldGenLevel level,
-            StructureManager structures,
-            ChunkGenerator generator,
-            RandomSource random,
-            BoundingBox bounds,
-            ChunkPos chunk,
-            Operation<Void> original) {
+    private void placeInChunk$placeWithPalette(
+            final WorldGenLevel level,
+            final StructureManager structures,
+            final ChunkGenerator generator,
+            final RandomSource random,
+            final BoundingBox bounds,
+            final ChunkPos chunk,
+            final Operation<Void> original) {
         // The start's own centre picks the biome, so every chunk of one structure gets one palette.
-        BlockPos centre = getBoundingBox().getCenter();
-        StructurePalettes.Palette palette =
-                StructurePalettes.palette(level, getStructure(), centre);
-        StructurePalettes.Palette previous = StructurePalettes.push(palette);
-        StructurePalettes.SurfaceWrites previousSurfaces =
+        final BlockPos centre = this.getBoundingBox().getCenter();
+        final StructurePalettes.Palette palette =
+                StructurePalettes.palette(level, this.getStructure(), centre);
+        final StructurePalettes.Palette previous = StructurePalettes.push(palette);
+        final StructurePalettes.SurfaceWrites previousSurfaces =
                 StructurePalettes.pushSurfaceWrites(palette, chunk);
         try {
-            if (palette != null) StructureGround.lay(level, generator, palette, getPieces(), chunk);
+            if (palette != null) {
+                StructureGround.lay(level, generator, palette, this.getPieces(), chunk);
+            }
             original.call(level, structures, generator, random, bounds, chunk);
-            if (palette != null) palette.finishSurfaces(level);
-            if (palette != null) StructureVines.grow(level, palette, getPieces(), chunk);
+            if (palette != null) {
+                palette.finishSurfaces(level);
+            }
+            if (palette != null) {
+                StructureVines.grow(level, palette, this.getPieces(), chunk);
+            }
         } finally {
             StructurePalettes.restoreSurfaceWrites(previousSurfaces);
             StructurePalettes.restore(previous);
@@ -82,17 +88,17 @@ abstract class StructureStartMixin {
                                             + "Lnet/minecraft/world/level/levelgen/structure/BoundingBox;"
                                             + "Lnet/minecraft/world/level/ChunkPos;"
                                             + "Lnet/minecraft/core/BlockPos;)V"))
-    private void dimensionstructurevariants$placeWithPiece(
-            StructurePiece piece,
-            WorldGenLevel level,
-            StructureManager structures,
-            ChunkGenerator generator,
-            RandomSource random,
-            BoundingBox bounds,
-            ChunkPos chunk,
-            BlockPos pivot,
-            Operation<Void> original) {
-        Identifier id = BuiltInRegistries.STRUCTURE_PIECE.getKey(piece.getType());
+    private void placeInChunk$placeWithPiece(
+            final StructurePiece piece,
+            final WorldGenLevel level,
+            final StructureManager structures,
+            final ChunkGenerator generator,
+            final RandomSource random,
+            final BoundingBox bounds,
+            final ChunkPos chunk,
+            final BlockPos pivot,
+            final Operation<Void> original) {
+        final Identifier id = BuiltInRegistries.STRUCTURE_PIECE.getKey(piece.getType());
         Identifier template = null;
         if (StructurePalettes.collectingSurfaces()) {
             if (piece instanceof TemplateStructurePiece) {
@@ -108,8 +114,8 @@ abstract class StructureStartMixin {
                                 .orElse(null);
             }
         }
-        boolean previousRoof = StructurePalettes.pushRoofTemplate(template);
-        Identifier previous = StructurePalettes.pushPiece(id);
+        final boolean previousRoof = StructurePalettes.pushRoofTemplate(template);
+        final Identifier previous = StructurePalettes.pushPiece(id);
         try {
             original.call(piece, level, structures, generator, random, bounds, chunk, pivot);
         } finally {

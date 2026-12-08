@@ -75,32 +75,32 @@ public final class EndCityNetherGameTests {
      * Every block state of every End city template is mapped by the Nether palette, and no purpur
      * is among the blocks that palette can place.
      */
-    public static void endCityInTheNetherLeavesNoPurpur(GameTestHelper helper) {
-        ServerLevel nether = helper.getLevel().getServer().getLevel(Level.NETHER);
+    public static void endCityInTheNetherLeavesNoPurpur(final GameTestHelper helper) {
+        final ServerLevel nether = helper.getLevel().getServer().getLevel(Level.NETHER);
         helper.assertTrue(nether != null, "The Nether must be loaded");
-        Holder<Structure> city =
+        final Holder<Structure> city =
                 nether.registryAccess()
                         .lookupOrThrow(Registries.STRUCTURE)
                         .getOrThrow(END_CITY_NETHER);
-        var biomes = nether.registryAccess().lookupOrThrow(Registries.BIOME);
-        List<ResourceKey<Biome>> netherBiomes =
+        final var biomes = nether.registryAccess().lookupOrThrow(Registries.BIOME);
+        final List<ResourceKey<Biome>> netherBiomes =
                 List.of(
                         Biomes.NETHER_WASTES,
                         Biomes.CRIMSON_FOREST,
                         Biomes.WARPED_FOREST,
                         Biomes.SOUL_SAND_VALLEY,
                         Biomes.BASALT_DELTAS);
-        Set<BlockState> templateStates = new LinkedHashSet<>();
+        final Set<BlockState> templateStates = new LinkedHashSet<>();
         for (String name : TEMPLATES) {
             templateStates.addAll(purpurStates(nether, name));
         }
         helper.assertTrue(
                 templateStates.size() > 4,
                 "The End city templates must hold purpur, read " + templateStates);
-        List<String> unmapped = new ArrayList<>();
-        List<String> purpur = new ArrayList<>();
+        final List<String> unmapped = new ArrayList<>();
+        final List<String> purpur = new ArrayList<>();
         for (ResourceKey<Biome> biome : netherBiomes) {
-            StructurePalettes.Palette palette =
+            final StructurePalettes.Palette palette =
                     StructurePalettes.palette(
                             DimensionStructureVariants.of("end_city_nether"),
                             biomes.getOrThrow(biome));
@@ -131,12 +131,12 @@ public final class EndCityNetherGameTests {
      * The purpur block states of one End city template, read through the game's template manager,
      * which loads the vanilla jar's templates on both loaders.
      */
-    private static Set<BlockState> purpurStates(ServerLevel level, String name) {
-        StructureTemplate template =
+    private static Set<BlockState> purpurStates(final ServerLevel level, final String name) {
+        final StructureTemplate template =
                 level.getStructureTemplateManager()
                         .get(Identifier.withDefaultNamespace("end_city/" + name))
                         .orElseThrow(() -> new AssertionError("Missing End city template " + name));
-        Set<BlockState> states = new LinkedHashSet<>();
+        final Set<BlockState> states = new LinkedHashSet<>();
         for (Block block : PURPUR) {
             for (StructureTemplate.StructureBlockInfo info :
                     template.filterBlocks(

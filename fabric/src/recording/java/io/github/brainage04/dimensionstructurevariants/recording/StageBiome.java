@@ -16,7 +16,7 @@ public final class StageBiome {
 
     private StageBiome() {}
 
-    public static void set(Holder<Biome> biome) {
+    public static void set(final Holder<Biome> biome) {
         BIOME.set(biome);
     }
 

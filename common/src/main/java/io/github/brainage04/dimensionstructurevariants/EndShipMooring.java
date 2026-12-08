@@ -32,34 +32,42 @@ public final class EndShipMooring {
      * piece a start kept holds the template object it was made with, which a resource reload
      * replaces ({@code StructureTemplateManager.java:116-118}).
      */
-    public static boolean isShip(StructurePiece piece) {
+    public static boolean isShip(final StructurePiece piece) {
         return piece instanceof TemplateStructurePieceAccess template
                 && SHIP_TEMPLATE.equals(template.dimensionstructurevariants$templateLocation());
     }
 
     static OptionalInt moor(
-            Structure.GenerationContext context, List<StructurePiece> pieces, int waterSurfaceY) {
+            final Structure.GenerationContext context,
+            final List<StructurePiece> pieces,
+            final int waterSurfaceY) {
         int dy = 0;
         boolean hasShip = false;
         for (StructurePiece piece : pieces) {
-            if (!isShip(piece)) continue;
-            int shipShift = waterSurfaceY - SHIP_DRAFT - piece.getBoundingBox().minY();
-            if (hasShip && dy != shipShift) return OptionalInt.empty();
+            if (!isShip(piece)) {
+                continue;
+            }
+            final int shipShift = waterSurfaceY - SHIP_DRAFT - piece.getBoundingBox().minY();
+            if (hasShip && dy != shipShift) {
+                return OptionalInt.empty();
+            }
             dy = shipShift;
             hasShip = true;
         }
-        if (!hasShip) return OptionalInt.of(0);
+        if (!hasShip) {
+            return OptionalInt.of(0);
+        }
 
-        BoundingBox area = placeableArea(context);
-        Long2IntOpenHashMap seabed = new Long2IntOpenHashMap();
+        final BoundingBox area = placeableArea(context);
+        final Long2IntOpenHashMap seabed = new Long2IntOpenHashMap();
         seabed.defaultReturnValue(Integer.MIN_VALUE);
         for (StructurePiece piece : pieces) {
-            BoundingBox moved = piece.getBoundingBox().moved(0, dy, 0);
+            final BoundingBox moved = piece.getBoundingBox().moved(0, dy, 0);
             if (!inside(area, moved) || moved.minY() < area.minY() || moved.maxY() > area.maxY()) {
                 return OptionalInt.empty();
             }
-            boolean ship = isShip(piece);
-            int highestFloor = moved.minY() - (ship ? MOORING_CLEARANCE : 0);
+            final boolean ship = isShip(piece);
+            final int highestFloor = moved.minY() - (ship ? MOORING_CLEARANCE : 0);
             for (int x = moved.minX(); x <= moved.maxX(); x++) {
                 for (int z = moved.minZ(); z <= moved.maxZ(); z++) {
                     if (seabed(context, seabed, x, z) > highestFloor) {
@@ -71,7 +79,9 @@ public final class EndShipMooring {
                 }
             }
         }
-        for (StructurePiece piece : pieces) piece.move(0, dy, 0);
+        for (StructurePiece piece : pieces) {
+            piece.move(0, dy, 0);
+        }
         return OptionalInt.of(dy);
     }
 
@@ -81,9 +91,9 @@ public final class EndShipMooring {
      * a ship pushed further than that would be placed only as far as the radius reaches and stand
      * in the world half built.
      */
-    private static BoundingBox placeableArea(Structure.GenerationContext context) {
-        ChunkPos chunk = context.chunkPos();
-        int distance = SectionPos.sectionToBlockCoord(ChunkStatus.MAX_STRUCTURE_DISTANCE);
+    private static BoundingBox placeableArea(final Structure.GenerationContext context) {
+        final ChunkPos chunk = context.chunkPos();
+        final int distance = SectionPos.sectionToBlockCoord(ChunkStatus.MAX_STRUCTURE_DISTANCE);
         return new BoundingBox(
                 chunk.getMinBlockX() - distance,
                 context.heightAccessor().getMinY(),
@@ -93,7 +103,7 @@ public final class EndShipMooring {
                 chunk.getMaxBlockZ() + distance);
     }
 
-    private static boolean inside(BoundingBox area, BoundingBox box) {
+    private static boolean inside(final BoundingBox area, final BoundingBox box) {
         return box.minX() >= area.minX()
                 && box.maxX() <= area.maxX()
                 && box.minZ() >= area.minZ()
@@ -101,8 +111,11 @@ public final class EndShipMooring {
     }
 
     private static boolean hasWaterSurface(
-            Structure.GenerationContext context, int x, int z, int waterSurfaceY) {
-        NoiseColumn column =
+            final Structure.GenerationContext context,
+            final int x,
+            final int z,
+            final int waterSurfaceY) {
+        final NoiseColumn column =
                 context.chunkGenerator()
                         .getBaseColumn(x, z, context.heightAccessor(), context.randomState());
         return column.getBlock(waterSurfaceY).getFluidState().is(FluidTags.WATER)
@@ -110,8 +123,11 @@ public final class EndShipMooring {
     }
 
     private static int seabed(
-            Structure.GenerationContext context, Long2IntOpenHashMap seabed, int x, int z) {
-        long key = BlockPos.asLong(x, 0, z);
+            final Structure.GenerationContext context,
+            final Long2IntOpenHashMap seabed,
+            final int x,
+            final int z) {
+        final long key = BlockPos.asLong(x, 0, z);
         int height = seabed.get(key);
         if (height == Integer.MIN_VALUE) {
             height =
