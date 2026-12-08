@@ -1,8 +1,5 @@
 package io.github.brainage04.dimensionstructurevariants;
 
-import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -13,6 +10,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
+import net.minecraft.core.Registry;
 import net.minecraft.core.SectionPos;
 import net.minecraft.core.Vec3i;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -115,49 +113,105 @@ public final class PaletteGameTests {
         helper.succeed();
     }
 
+    private static final int WALL_SAMPLE_SIZE = 16;
+
     /**
-     * No block a palette can place is in {@link BlockTags#WALLS}: a wall is replaced by a fence in
-     * the palette's own wood or nether brick, and by iron bars everywhere else. Every block name in
-     * the palette tables is checked, and a wall role may not keep the vanilla block (null).
+     * Every palette of every variant, in every biome, turns each vanilla wall and fence into no
+     * wall: a fence only where it matches the palette (nether brick fence where the bricks are
+     * nether bricks, a wooden fence where the planks are the same wood) and iron bars or a block
+     * that is neither wall nor fence elsewhere. Weighted roles are sampled over positions.
      */
     public static void noPaletteBlockIsAWall(GameTestHelper helper) {
-        List<String> walls = new ArrayList<>();
-        try (java.io.InputStream stream =
-                StructurePalettes.class.getResourceAsStream(
-                        "/" + DimensionStructureVariants.MOD_ID + "/palettes.json")) {
-            JsonObject root =
-                    JsonParser.parseReader(new java.io.InputStreamReader(stream)).getAsJsonObject();
-            for (Map.Entry<String, JsonElement> palette :
-                    root.getAsJsonObject("palettes").entrySet()) {
-                collectWalls(palette.getKey(), palette.getValue(), walls);
+        Registry<Biome> biomes = helper.getLevel().registryAccess().lookupOrThrow(Registries.BIOME);
+        Registry<Structure> structures =
+                helper.getLevel().registryAccess().lookupOrThrow(Registries.STRUCTURE);
+        Set<StructurePalettes.Palette> seen = new HashSet<>();
+        List<String> problems = new ArrayList<>();
+        int variants = 0;
+        for (Identifier id : structures.keySet()) {
+            if (!id.getNamespace().equals(DimensionStructureVariants.MOD_ID)) continue;
+            variants++;
+            for (Holder.Reference<Biome> biome : biomes.listElements().toList()) {
+                StructurePalettes.Palette palette = StructurePalettes.palette(id, biome);
+                if (palette == null || !seen.add(palette)) continue;
+                checkWallsAndFences(id + " in " + biome.key().identifier(), palette, problems);
             }
-        } catch (java.io.IOException exception) {
-            throw new IllegalStateException(exception);
         }
-        helper.assertTrue(walls.isEmpty(), "Palette blocks in minecraft:walls: " + walls);
+        helper.assertTrue(variants > 0, "No structure variant is registered");
+        helper.assertTrue(problems.isEmpty(), "Palettes place walls or mismatched fences: " + problems);
         helper.succeed();
     }
 
-    private static void collectWalls(String path, JsonElement element, List<String> walls) {
-        if (element.isJsonObject()) {
-            for (Map.Entry<String, JsonElement> entry : element.getAsJsonObject().entrySet()) {
-                String key = entry.getKey();
-                if (entry.getValue().isJsonNull()
-                        && key.endsWith("_wall")
-                        && !key.endsWith("wall_banner")) {
-                    walls.add(path + "/" + key + " keeps the vanilla block");
-                }
-                collectWalls(path + "/" + key, entry.getValue(), walls);
-            }
-        } else if (element.isJsonArray()) {
-            for (JsonElement child : element.getAsJsonArray()) collectWalls(path, child, walls);
-        } else if (element.isJsonPrimitive() && element.getAsString().contains(":")) {
-            Identifier id = Identifier.parse(element.getAsString());
-            BuiltInRegistries.BLOCK
-                    .getOptional(id)
-                    .filter(block -> block.defaultBlockState().is(BlockTags.WALLS))
-                    .ifPresent(block -> walls.add(path + " = " + id));
+    private static void checkWallsAndFences(
+            String label, StructurePalettes.Palette palette, List<String> problems) {
+        BlockPos origin = BlockPos.ZERO;
+        BlockState planks = palette.remap(Blocks.OAK_PLANKS.defaultBlockState(), origin);
+        String wood =
+                planks.is(Blocks.OAK_PLANKS)
+                        ? null
+                        : BuiltInRegistries.BLOCK.getKey(planks.getBlock()).getPath();
+        BlockState brick = palette.remap(Blocks.COBBLESTONE.defaultBlockState(), origin);
+        if (brick.is(Blocks.COBBLESTONE)) {
+            brick = palette.remap(Blocks.NETHER_BRICKS.defaultBlockState(), origin);
         }
+        boolean netherBrick = brick.is(Blocks.NETHER_BRICKS);
+        for (Block source : BuiltInRegistries.BLOCK) {
+            BlockState sourceState = source.defaultBlockState();
+            if (!sourceState.is(BlockTags.WALLS) && !sourceState.is(BlockTags.FENCES)) continue;
+            for (BlockState state : source.getStateDefinition().getPossibleStates()) {
+                for (int x = 0; x < WALL_SAMPLE_SIZE; x++) {
+                    for (int z = 0; z < WALL_SAMPLE_SIZE; z++) {
+                        BlockState result = palette.remap(state, new BlockPos(x, 0, z));
+                        if (result == state && !state.is(BlockTags.WALLS)) continue;
+                        String problem = fenceProblem(result, wood, netherBrick);
+                        if (problem != null) {
+                            problems.add(label + ": " + state + " -> " + result + " " + problem);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /** What is wrong with {@code result} standing for a wall or a fence, or null. */
+    private static String fenceProblem(BlockState result, String wood, boolean netherBrick) {
+        if (result.is(BlockTags.WALLS)) return "is a wall";
+        if (!result.is(BlockTags.FENCES)) return null;
+        if (result.is(Blocks.NETHER_BRICK_FENCE)) {
+            return netherBrick ? null : "is a nether brick fence in a palette without nether bricks";
+        }
+        String path = BuiltInRegistries.BLOCK.getKey(result.getBlock()).getPath();
+        boolean matches = wood != null && wood.equals(path.replace("_fence", "_planks"));
+        return matches ? null : "is a fence that does not match the palette's wood";
+    }
+
+    /** A wall's low and tall sides become the connections of the bars or fence that replaces it. */
+    public static void wallSidesBecomeBarsAndFenceConnections(GameTestHelper helper) {
+        WallSide[] sides = {WallSide.LOW, WallSide.TALL, WallSide.NONE, WallSide.LOW};
+        BlockState wall =
+                Blocks.COBBLESTONE_WALL
+                        .defaultBlockState()
+                        .setValue(BlockStateProperties.NORTH_WALL, sides[0])
+                        .setValue(BlockStateProperties.EAST_WALL, sides[1])
+                        .setValue(BlockStateProperties.SOUTH_WALL, sides[2])
+                        .setValue(BlockStateProperties.WEST_WALL, sides[3]);
+        BlockState bars =
+                Blocks.IRON_BARS
+                        .defaultBlockState()
+                        .setValue(BlockStateProperties.NORTH, true)
+                        .setValue(BlockStateProperties.EAST, true)
+                        .setValue(BlockStateProperties.SOUTH, false)
+                        .setValue(BlockStateProperties.WEST, true);
+        assertRemap(helper, "village_end", Biomes.END_HIGHLANDS, wall, bars);
+        BlockState fence =
+                Blocks.NETHER_BRICK_FENCE
+                        .defaultBlockState()
+                        .setValue(BlockStateProperties.NORTH, true)
+                        .setValue(BlockStateProperties.EAST, true)
+                        .setValue(BlockStateProperties.SOUTH, false)
+                        .setValue(BlockStateProperties.WEST, true);
+        assertRemap(helper, "village_nether", Biomes.NETHER_WASTES, wall, fence);
+        helper.succeed();
     }
 
     public static void dimensionMaterialsAndProperties(GameTestHelper helper) {

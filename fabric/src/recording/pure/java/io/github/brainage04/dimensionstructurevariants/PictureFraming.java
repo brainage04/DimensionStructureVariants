@@ -4,9 +4,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Places the camera of a still picture so a set of points (the corners of the loaded chunks' ground
- * and of the structure) fills as much of the image as possible with none of it cut off. For each
- * candidate viewing direction the position that keeps every point inside the view and as far
+ * Places the camera of a still picture so a set of points (the corners of the chunks that hold the
+ * structure, from the ground's edge to the structure's top) fills as much of the image as possible
+ * with none of it cut off, looking down at a given elevation. For each candidate direction around
+ * the points the position that keeps every point inside the view and as far
  * forward as possible is solved exactly (a small linear programme over the position), and the
  * candidate whose camera ends up closest to the points' centre wins.
  */

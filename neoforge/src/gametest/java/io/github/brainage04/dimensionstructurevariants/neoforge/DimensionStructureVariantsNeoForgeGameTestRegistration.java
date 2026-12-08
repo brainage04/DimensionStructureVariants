@@ -70,6 +70,10 @@ public final class DimensionStructureVariantsNeoForgeGameTestRegistration {
                 () -> PaletteGameTests::noPaletteBlockIsAWall);
         event.register(
                 BuiltInRegistries.TEST_FUNCTION.key(),
+                DimensionStructureVariants.of("wall_sides_become_bars_and_fence_connections"),
+                () -> PaletteGameTests::wallSidesBecomeBarsAndFenceConnections);
+        event.register(
+                BuiltInRegistries.TEST_FUNCTION.key(),
                 DimensionStructureVariants.of("fence_connections_survive_wall_conversion"),
                 () -> PaletteGameTests::fenceConnectionsSurviveWallConversion);
         event.register(

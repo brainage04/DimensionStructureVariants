@@ -1119,7 +1119,10 @@ public final class StructurePalettes {
         return capped;
     }
 
-    /** Retains facing values and converts fence connections into low wall sides. */
+    /**
+     * Retains facing values, converts fence connections into low wall sides and wall sides into
+     * fence or bars connections (a low or tall side connects).
+     */
     private static <T extends Comparable<T>, U extends Comparable<U>>
             BlockState copyCompatibleValue(
                     BlockState source,
@@ -1130,6 +1133,9 @@ public final class StructurePalettes {
         if (sourceProperty instanceof BooleanProperty
                 && WallSide.class.equals(targetProperty.getValueClass())) {
             value = source.getValue(sourceProperty).equals(Boolean.TRUE) ? "low" : "none";
+        } else if (sourceProperty.getValueClass().equals(WallSide.class)
+                && targetProperty instanceof BooleanProperty) {
+            value = source.getValue(sourceProperty).equals(WallSide.NONE) ? "false" : "true";
         }
         return targetProperty
                 .getValue(value)

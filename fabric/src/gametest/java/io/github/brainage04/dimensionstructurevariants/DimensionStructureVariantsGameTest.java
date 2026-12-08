@@ -70,6 +70,11 @@ public final class DimensionStructureVariantsGameTest {
     }
 
     @GameTest
+    public void wallSidesBecomeBarsAndFenceConnections(GameTestHelper helper) {
+        PaletteGameTests.wallSidesBecomeBarsAndFenceConnections(helper);
+    }
+
+    @GameTest
     public void fenceConnectionsSurviveWallConversion(GameTestHelper helper) {
         PaletteGameTests.fenceConnectionsSurviveWallConversion(helper);
     }

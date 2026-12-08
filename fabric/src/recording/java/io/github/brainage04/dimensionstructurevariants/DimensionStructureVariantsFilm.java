@@ -213,6 +213,20 @@ public final class DimensionStructureVariantsFilm {
     /** {@code DSV_GALLERY} value that saves only the palette pictures. */
     private static final String GALLERY_PICTURES_ONLY = "pictures";
 
+    /**
+     * The recorder's capture mode that follows the window instead of the client's frame. The
+     * pictures resize the renderer, and the recorder's own game capture fails a run whose frame
+     * changes size.
+     */
+    private static final String SCREEN_CAPTURE_ENV = "GTR_RECORDING_CAPTURE";
+
+    private static final String SCREEN_CAPTURE = "x11grab";
+
+    /** Whether this run takes the hi-res palette pictures (and nothing else of the gallery). */
+    private static boolean picturesOnly() {
+        return GALLERY_PICTURES_ONLY.equals(System.getenv("DSV_GALLERY"));
+    }
+
     /** The camera of a stage's palette pictures and the vertical field of view it is framed for. */
     private record PictureShot(
             ShowcaseCamera.Pose pose, double verticalFov, List<PictureFraming.Point> points) {}
@@ -1735,7 +1749,7 @@ public final class DimensionStructureVariantsFilm {
         int highestSection = SectionPos.blockToSectionCoord(build.occupied.maxY());
         Region region = new Region(padded, lowestSection, highestSection);
         PictureShot picture =
-                System.getenv("DSV_GALLERY") == null ? null : picturePose(build, stage, halfFov);
+                picturesOnly() ? picturePose(build, stage, halfFov) : null;
         ShowcaseCamera.Pose[] reach =
                 picture == null
                         ? samples
@@ -2987,9 +3001,11 @@ public final class DimensionStructureVariantsFilm {
                         ClientGameTestRecordingHud.clear();
                         StageCaptionPanel.clear();
                     });
-            capturePictures(context, server, stage, prepared);
-            if (!GALLERY_PICTURES_ONLY.equals(System.getenv("DSV_GALLERY")))
+            if (picturesOnly()) {
+                capturePictures(context, server, stage, prepared);
+            } else {
                 captureDetails(context, server, stage, prepared);
+            }
         }
         System.out.println(
                 "[DSV] "
@@ -3033,10 +3049,8 @@ public final class DimensionStructureVariantsFilm {
     }
 
     /**
-     * The camera of the palette pictures: the closest place from which every chunk the stage loads
-     * (the structure's chunks and the padding around them, from the ground's edge to the top of the
-     * structure) is inside the image of a picture, solved from the field of view and the aspect
-     * ({@link PictureFraming}).
+     * The loaded chunks the client builds: the loaded rectangle without its outer ring, whose
+     * sections the renderer leaves out.
      */
     private static ChunkRange drawnChunks(ChunkRange loaded) {
         return new ChunkRange(
@@ -3046,6 +3060,12 @@ public final class DimensionStructureVariantsFilm {
                 loaded.maxZ() - UNBUILT_BORDER_CHUNKS);
     }
 
+    /**
+     * The camera of the palette pictures: 45 degrees down, as close as it can stand with every
+     * chunk that holds a block of the structure inside the image, from the ground's edge to the
+     * structure's top (the solve is {@link PictureFraming}). Chunks without a block of the
+     * structure may be cut off.
+     */
     private static PictureShot picturePose(Build build, Stage stage, double halfFov) {
         double bottom =
                 stage.hasGround()
@@ -3102,6 +3122,14 @@ public final class DimensionStructureVariantsFilm {
             TestDedicatedServerContext server,
             Stage stage,
             Prepared prepared) {
+        if (!SCREEN_CAPTURE.equals(System.getenv(SCREEN_CAPTURE_ENV))) {
+            throw new IllegalStateException(
+                    "DSV_GALLERY=pictures resizes the renderer, so it needs "
+                            + SCREEN_CAPTURE_ENV
+                            + "="
+                            + SCREEN_CAPTURE
+                            + " (the recorder's game capture fails a run whose frame changes size)");
+        }
         context.runOnClient(client -> ShowcaseCamera.hold(prepared.picture().pose()));
         if (stage.dimension() == Dimension.NETHER) hideBelowRoof(context, stage, prepared);
         PictureCapture.setActive(true);
@@ -3278,7 +3306,10 @@ public final class DimensionStructureVariantsFilm {
      * column the flat top layer of bedrock that holds the ground stays and every block below it
      * goes, the ragged bedrock layers under it too (the roof is bedrock at the level's top block
      * and at random below it down to 4 blocks, from the {@code bedrock_roof} material rule in
-     * VanillaMaterialRules). The server's world is untouched. Stands in for the recording clip of
+     * VanillaMaterialRules). The server's world is untouched, block entities under the roof go with
+     * their blocks, and light and heightmaps of the client chunk are not updated, which a still
+     * picture does not show. The pictures run takes no close-ups, so none sees the cleared roof.
+     * Stands in for the recording clip of
      * MinecraftModConventions' FogOffRecordings helper (feat/no-fog-recordings), which skips
      * section rendering, whole sections only: the roof's bedrock ends at y 123 inside a section, so
      * a section clip would keep what hangs under it.
@@ -3322,8 +3353,12 @@ public final class DimensionStructureVariantsFilm {
                                             // everything below the flat layer goes.
                                             y--;
                                             for (; y >= level.getMinY(); y--) {
-                                                if (chunk.getBlockState(cursor.set(x, y, z))
-                                                        .isAir()) continue;
+                                                BlockState below =
+                                                        chunk.getBlockState(cursor.set(x, y, z));
+                                                if (below.isAir()) continue;
+                                                if (below.hasBlockEntity()) {
+                                                    chunk.removeBlockEntity(cursor);
+                                                }
                                                 chunk.getSection(chunk.getSectionIndex(y))
                                                         .setBlockState(
                                                                 dx,
