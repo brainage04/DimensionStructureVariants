@@ -200,6 +200,12 @@ public final class DimensionStructureVariantsFilm {
     /** Blocks under a stage without ground of its own (the End) that its picture keeps. */
     private static final int PICTURE_UNGROUNDED_DEPTH_BLOCKS = 32;
 
+    /**
+     * Chunks at the edge of the loaded rectangle the client never builds (a section is built once
+     * its neighbours are on the client): the picture shows the rectangle without them.
+     */
+    private static final int UNBUILT_BORDER_CHUNKS = 1;
+
     /** {@code DSV_GALLERY} value that saves only the palette pictures. */
     private static final String GALLERY_PICTURES_ONLY = "pictures";
 
@@ -216,7 +222,6 @@ public final class DimensionStructureVariantsFilm {
     private static final int UHD_HEIGHT = 2160;
     private static final List<PictureSize> PICTURE_SIZES =
             List.of(
-                    new PictureSize("1920x1080", 1920, 1080),
                     new PictureSize("2560x1440", QHD_WIDTH, QHD_HEIGHT),
                     new PictureSize("3840x2160", UHD_WIDTH, UHD_HEIGHT));
 
@@ -3016,6 +3021,14 @@ public final class DimensionStructureVariantsFilm {
      * structure) is inside the image of a picture, solved from the field of view and the aspect
      * ({@link PictureFraming}).
      */
+    private static ChunkRange drawnChunks(ChunkRange loaded) {
+        return new ChunkRange(
+                loaded.minX() + UNBUILT_BORDER_CHUNKS,
+                loaded.maxX() - UNBUILT_BORDER_CHUNKS,
+                loaded.minZ() + UNBUILT_BORDER_CHUNKS,
+                loaded.maxZ() - UNBUILT_BORDER_CHUNKS);
+    }
+
     private static PictureShot picturePose(Build build, Stage stage, double halfFov) {
         ChunkRange padded = build.padded;
         double bottom =
@@ -3023,10 +3036,11 @@ public final class DimensionStructureVariantsFilm {
                         ? build.groundY + 1 - PICTURE_GROUND_EDGE_BLOCKS
                         : build.occupied.minY() - PICTURE_UNGROUNDED_DEPTH_BLOCKS;
         double top = stage.hasGround() ? build.groundY + 1 : build.occupied.minY();
-        double minX = SectionPos.sectionToBlockCoord(padded.minX());
-        double maxX = SectionPos.sectionToBlockCoord(padded.maxX() + 1);
-        double minZ = SectionPos.sectionToBlockCoord(padded.minZ());
-        double maxZ = SectionPos.sectionToBlockCoord(padded.maxZ() + 1);
+        ChunkRange drawn = drawnChunks(padded);
+        double minX = SectionPos.sectionToBlockCoord(drawn.minX());
+        double maxX = SectionPos.sectionToBlockCoord(drawn.maxX() + 1);
+        double minZ = SectionPos.sectionToBlockCoord(drawn.minZ());
+        double maxZ = SectionPos.sectionToBlockCoord(drawn.maxZ() + 1);
         BoundingBox built = build.occupied;
         // The loaded chunks' ground and the structure; the air over the ground is not in the
         // picture, so a camera may stand in it.
@@ -3130,40 +3144,6 @@ public final class DimensionStructureVariantsFilm {
                                                 held.y(),
                                                 held.z());
                                     }));
-            context.runOnClient(
-                    client -> {
-                        net.minecraft.client.Camera camera = client.gameRenderer.mainCamera();
-                        org.joml.Matrix4f matrix =
-                                camera.getViewRotationProjectionMatrix(new org.joml.Matrix4f());
-                        ChunkRange chunks = prepared.padded();
-                        for (double[] corner :
-                                new double[][] {
-                                    {chunks.minX(), chunks.minZ()},
-                                    {chunks.maxX() + 1, chunks.minZ()},
-                                    {chunks.minX(), chunks.maxZ() + 1},
-                                    {chunks.maxX() + 1, chunks.maxZ() + 1}
-                                }) {
-                            double x = SectionPos.sectionToBlockCoord((int) corner[0]);
-                            double z = SectionPos.sectionToBlockCoord((int) corner[1]);
-                            org.joml.Vector4f clip =
-                                    new org.joml.Vector4f(
-                                            (float) (x - camera.position().x),
-                                            (float) (prepared.groundY() + 1 - camera.position().y),
-                                            (float) (z - camera.position().z),
-                                            1.0F);
-                            matrix.transform(clip);
-                            System.out.println(
-                                    String.format(
-                                            Locale.ROOT,
-                                            "[DSV] picture probe corner (%.0f, %.0f): ndc (%.3f,"
-                                                    + " %.3f) w %.1f",
-                                            x,
-                                            z,
-                                            clip.x / clip.w,
-                                            clip.y / clip.w,
-                                            clip.w));
-                        }
-                    });
             for (PictureSize size : PICTURE_SIZES) {
                 Path file =
                         context.takeScreenshot(
@@ -3225,7 +3205,7 @@ public final class DimensionStructureVariantsFilm {
                 }
             }
             ShowcaseCamera.Pose pose = shot.pose();
-            ChunkRange chunks = prepared.padded();
+            ChunkRange chunks = drawnChunks(prepared.padded());
             java.nio.file.Files.writeString(
                     target.resolve("shot.json"),
                     String.format(
