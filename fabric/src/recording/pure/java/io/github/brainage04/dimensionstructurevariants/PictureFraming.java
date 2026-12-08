@@ -25,6 +25,13 @@ public final class PictureFraming {
     /** The least depth in front of the camera any point may have, in blocks. */
     public static final double MIN_DEPTH_BLOCKS = 10.0D;
 
+    /**
+     * The least distance, along the horizontal direction the camera looks, between the camera and
+     * every point. The renderer draws no section of the column the camera hangs over (a camera
+     * above the loaded ground shows the ground from the next chunk on), so the camera stays outside.
+     */
+    public static final double MIN_AHEAD_BLOCKS = 16.0D;
+
     private static final double FULL_TURN_DEGREES = 360.0D;
 
     private PictureFraming() {}
@@ -174,7 +181,22 @@ public final class PictureFraming {
             upLow = Math.max(upLow, point[1] - tanV * depth);
             upHigh = Math.min(upHigh, point[1] + tanV * depth);
         }
-        return new double[] {(rightLow + rightHigh) / 2.0D, (upLow + upHigh) / 2.0D, t};
+        double a = (rightLow + rightHigh) / 2.0D;
+        double b = (upLow + upHigh) / 2.0D;
+        // Backing off along the view axis keeps every point inside the view.
+        double horizontal = Math.hypot(basis[2][0], basis[2][2]);
+        double sinPitch = -basis[2][1];
+        double nearest = Double.POSITIVE_INFINITY;
+        for (Point p : points) {
+            double ahead =
+                    ((p.x() - centre[0]) * basis[2][0] + (p.z() - centre[2]) * basis[2][2])
+                                    / horizontal
+                            - b * sinPitch
+                            - t * horizontal;
+            nearest = Math.min(nearest, ahead);
+        }
+        if (nearest < MIN_AHEAD_BLOCKS) t -= (MIN_AHEAD_BLOCKS - nearest) / horizontal;
+        return new double[] {a, b, t};
     }
 
     private static ShowcaseCamera.Pose poseOf(

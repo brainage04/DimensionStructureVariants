@@ -82,6 +82,21 @@ class PictureFramingTest {
     }
 
     @Example
+    void theCameraStaysOutsideTheLoadedGround() {
+        java.util.List<PictureFraming.Point> points = stage(0, 0, 240, 288, 30);
+        PictureFraming.Framing framing = PictureFraming.frame(points, FOV, ASPECT, MARGIN);
+        double yaw = Math.toRadians(framing.pose().yaw());
+        for (PictureFraming.Point point : points) {
+            double ahead =
+                    (point.x() - framing.pose().x()) * -Math.sin(yaw)
+                            + (point.z() - framing.pose().z()) * Math.cos(yaw);
+            assertTrue(
+                    ahead >= PictureFraming.MIN_AHEAD_BLOCKS - EPSILON,
+                    "a point is " + ahead + " blocks ahead of the camera");
+        }
+    }
+
+    @Example
     void aWidePlateIsViewedAcrossItsLongSide() {
         java.util.List<PictureFraming.Point> plate = stage(0, 0, 320, 40, 10);
         PictureFraming.Framing framing = PictureFraming.frame(plate, FOV, ASPECT, MARGIN);

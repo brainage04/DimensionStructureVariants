@@ -204,7 +204,8 @@ public final class DimensionStructureVariantsFilm {
     private static final String GALLERY_PICTURES_ONLY = "pictures";
 
     /** The camera of a stage's palette pictures and the vertical field of view it is framed for. */
-    private record PictureShot(ShowcaseCamera.Pose pose, double verticalFov) {}
+    private record PictureShot(
+            ShowcaseCamera.Pose pose, double verticalFov, List<PictureFraming.Point> points) {}
 
     /** A palette picture's size, rendered by the client at that size and never scaled. */
     private record PictureSize(String name, int width, int height) {}
@@ -3062,7 +3063,7 @@ public final class DimensionStructureVariantsFilm {
                         maxZ,
                         top,
                         built.maxY()));
-        return new PictureShot(pose, verticalFov);
+        return new PictureShot(pose, verticalFov, points);
     }
 
     /**
@@ -3079,7 +3080,30 @@ public final class DimensionStructureVariantsFilm {
         context.runOnClient(client -> ShowcaseCamera.hold(prepared.picture().pose()));
         if (stage.dimension() == Dimension.NETHER) hideBelowRoof(context, stage, prepared);
         CaptureFog.setOff(true);
+        PictureShot shot = prepared.picture();
         try {
+            settle(context, stage, prepared);
+            // The field of view the client draws is only known from a frame it has drawn: frame
+            // the picture for that one, and check the next frame is drawn with it.
+            double drawnFov =
+                    context.computeOnClient(client -> (double) client.gameRenderer.mainCamera().getFov());
+            PictureFraming.Framing framing =
+                    PictureFraming.frame(
+                            shot.points(),
+                            drawnFov,
+                            (double) QHD_WIDTH / QHD_HEIGHT,
+                            PICTURE_MARGIN);
+            shot = new PictureShot(framing.pose(), drawnFov, shot.points());
+            int needed = requiredDistance(prepared.padded(), new ShowcaseCamera.Pose[] {shot.pose()});
+            if (needed > prepared.renderDistance())
+                throw new AssertionError(
+                        stage.id()
+                                + ": the picture camera needs render distance "
+                                + needed
+                                + ", the stage has "
+                                + prepared.renderDistance());
+            ShowcaseCamera.Pose held = shot.pose();
+            context.runOnClient(client -> ShowcaseCamera.hold(held));
             settle(context, stage, prepared);
             System.out.println(
                     "[DSV] picture camera drawn: "
@@ -3090,7 +3114,8 @@ public final class DimensionStructureVariantsFilm {
                                         return String.format(
                                                 Locale.ROOT,
                                                 "(%.1f, %.1f, %.1f) yaw %.1f pitch %.1f fov %.1f,"
-                                                        + " window %dx%d",
+                                                        + " window %dx%d, framed for fov %.1f at"
+                                                        + " (%.1f, %.1f, %.1f)",
                                                 camera.position().x,
                                                 camera.position().y,
                                                 camera.position().z,
@@ -3098,7 +3123,11 @@ public final class DimensionStructureVariantsFilm {
                                                 camera.xRot(),
                                                 camera.getFov(),
                                                 client.getWindow().getWidth(),
-                                                client.getWindow().getHeight());
+                                                client.getWindow().getHeight(),
+                                                drawnFov,
+                                                held.x(),
+                                                held.y(),
+                                                held.z());
                                     }));
             for (PictureSize size : PICTURE_SIZES) {
                 Path file =
@@ -3129,7 +3158,8 @@ public final class DimensionStructureVariantsFilm {
         } finally {
             CaptureFog.setOff(false);
         }
-        if (stage.id().equals(System.getenv(CHUNKY_STAGE_ENV))) saveForChunky(server, stage, prepared);
+        if (stage.id().equals(System.getenv(CHUNKY_STAGE_ENV)))
+            saveForChunky(server, stage, prepared, shot);
     }
 
     /** Names the stage whose world is saved for a Chunky render beside its pictures. */
@@ -3141,7 +3171,7 @@ public final class DimensionStructureVariantsFilm {
      * holds the camera, field of view, chunk range and ground height the scene is built from.
      */
     private static void saveForChunky(
-            TestDedicatedServerContext server, Stage stage, Prepared prepared) {
+            TestDedicatedServerContext server, Stage stage, Prepared prepared, PictureShot shot) {
         Path root =
                 server.computeOnServer(
                         minecraftServer -> {
@@ -3159,7 +3189,7 @@ public final class DimensionStructureVariantsFilm {
                             source, copy, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
                 }
             }
-            ShowcaseCamera.Pose pose = prepared.picture().pose();
+            ShowcaseCamera.Pose pose = shot.pose();
             ChunkRange chunks = prepared.padded();
             java.nio.file.Files.writeString(
                     target.resolve("shot.json"),
@@ -3176,7 +3206,7 @@ public final class DimensionStructureVariantsFilm {
                             pose.z(),
                             pose.yaw(),
                             pose.pitch(),
-                            prepared.picture().verticalFov(),
+                            shot.verticalFov(),
                             chunks.minX(),
                             chunks.maxX(),
                             chunks.minZ(),
