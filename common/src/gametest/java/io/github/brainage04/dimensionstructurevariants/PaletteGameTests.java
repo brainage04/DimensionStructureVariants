@@ -39,7 +39,6 @@ import net.minecraft.world.level.block.entity.BannerBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.Half;
-import net.minecraft.world.level.block.state.properties.WallSide;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.levelgen.densityfunction.SamplerContext;
@@ -118,8 +117,8 @@ public final class PaletteGameTests {
 
     /**
      * No block a palette can place is in {@link BlockTags#WALLS}: a wall is replaced by a fence in
-     * the palette's own wood or nether brick, and by iron bars everywhere else. Every block name
-     * in the palette tables is checked, and a wall role may not keep the vanilla block (null).
+     * the palette's own wood or nether brick, and by iron bars everywhere else. Every block name in
+     * the palette tables is checked, and a wall role may not keep the vanilla block (null).
      */
     public static void noPaletteBlockIsAWall(GameTestHelper helper) {
         List<String> walls = new ArrayList<>();

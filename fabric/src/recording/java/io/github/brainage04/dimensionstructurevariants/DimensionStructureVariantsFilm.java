@@ -1673,8 +1673,7 @@ public final class DimensionStructureVariantsFilm {
                 stage.hasGround()
                         ? groundHeight(level, chunkRange(build.startBox, 1))
                         : level.getMinY() - 1;
-        build.occupied =
-                occupiedBounds(level, build.pieces, build.groundY, build.structureChunks);
+        build.occupied = occupiedBounds(level, build.pieces, build.groundY, build.structureChunks);
         build.padded = chunkRange(build.occupied, STAGE_PADDING);
         if (stage.hasGround()) assertGround(level, stage, build.padded, build.groundY);
         System.out.println(
@@ -2188,7 +2187,10 @@ public final class DimensionStructureVariantsFilm {
             for (int z = pieces.minZ() - 4; z <= pieces.maxZ() + 4; z++) {
                 for (int y = lowest; y <= highest; y++) {
                     if (level.getBlockState(cursor.set(x, y, z)).isAir()) continue;
-                    chunks.add(new ChunkPos(cursor));
+                    chunks.add(
+                            new ChunkPos(
+                                    SectionPos.blockToSectionCoord(x),
+                                    SectionPos.blockToSectionCoord(z)));
                     minX = Math.min(minX, x);
                     minY = Math.min(minY, y);
                     minZ = Math.min(minZ, z);
@@ -3269,13 +3271,12 @@ public final class DimensionStructureVariantsFilm {
     /**
      * Clears everything under the Nether roof from the client's copy of the stage's chunks: in each
      * column the flat top layer of bedrock that holds the ground stays and every block below it
-     * goes, the ragged bedrock layers under it too (the roof is bedrock at the level's top block and
-     * at random below it down to 4 blocks, from the {@code bedrock_roof} material rule in
-     * VanillaMaterialRules). The
-     * server's world is untouched. Stands in for the recording clip of MinecraftModConventions'
-     * FogOffRecordings helper (feat/no-fog-recordings), which skips section rendering, whole
-     * sections only: the roof's bedrock ends at y 123 inside a section, so a section clip would
-     * keep what hangs under it.
+     * goes, the ragged bedrock layers under it too (the roof is bedrock at the level's top block
+     * and at random below it down to 4 blocks, from the {@code bedrock_roof} material rule in
+     * VanillaMaterialRules). The server's world is untouched. Stands in for the recording clip of
+     * MinecraftModConventions' FogOffRecordings helper (feat/no-fog-recordings), which skips
+     * section rendering, whole sections only: the roof's bedrock ends at y 123 inside a section, so
+     * a section clip would keep what hangs under it.
      */
     private static void hideBelowRoof(
             ClientGameTestContext context, Stage stage, Prepared prepared) {
@@ -3310,7 +3311,8 @@ public final class DimensionStructureVariantsFilm {
                                                                 + ", "
                                                                 + z);
                                             }
-                                            // The first bedrock under the ground is the roof's flat top
+                                            // The first bedrock under the ground is the roof's flat
+                                            // top
                                             // layer. The layers under it are ragged bedrock, so
                                             // everything below the flat layer goes.
                                             y--;

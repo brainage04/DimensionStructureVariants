@@ -74,7 +74,8 @@ class PictureFramingTest {
                         stage(-300, 40, 320, 80, 40),
                         stage(0, 0, 144, 288, 30));
         for (java.util.List<PictureFraming.Point> points : sets) {
-            ShowcaseCamera.Pose pose = PictureFraming.frame(points, FOV, ASPECT, MARGIN, ELEVATION).pose();
+            ShowcaseCamera.Pose pose =
+                    PictureFraming.frame(points, FOV, ASPECT, MARGIN, ELEVATION).pose();
             double[] extent = extent(points, pose);
             double limit = 1.0D - MARGIN;
             assertTrue(
@@ -91,7 +92,8 @@ class PictureFramingTest {
     @Example
     void theCameraStaysOutsideTheLoadedGround() {
         java.util.List<PictureFraming.Point> points = stage(0, 0, 240, 288, 30);
-        PictureFraming.Framing framing = PictureFraming.frame(points, FOV, ASPECT, MARGIN, ELEVATION);
+        PictureFraming.Framing framing =
+                PictureFraming.frame(points, FOV, ASPECT, MARGIN, ELEVATION);
         double yaw = Math.toRadians(framing.pose().yaw());
         for (PictureFraming.Point point : points) {
             double ahead =
@@ -106,7 +108,8 @@ class PictureFramingTest {
     @Example
     void aWidePlateIsViewedAcrossItsLongSide() {
         java.util.List<PictureFraming.Point> plate = stage(0, 0, 320, 40, 10);
-        PictureFraming.Framing framing = PictureFraming.frame(plate, FOV, ASPECT, MARGIN, ELEVATION);
+        PictureFraming.Framing framing =
+                PictureFraming.frame(plate, FOV, ASPECT, MARGIN, ELEVATION);
         double[] extent = extent(plate, framing.pose());
         assertTrue(extent[0] > 0.9D, "the long side spans the width: " + extent[0]);
     }
