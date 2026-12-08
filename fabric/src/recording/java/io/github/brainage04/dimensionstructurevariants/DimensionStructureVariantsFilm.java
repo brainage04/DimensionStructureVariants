@@ -3095,6 +3095,9 @@ public final class DimensionStructureVariantsFilm {
         context.runOnClient(client -> ShowcaseCamera.hold(prepared.picture().pose()));
         if (stage.dimension() == Dimension.NETHER) hideBelowRoof(context, stage, prepared);
         CaptureFog.setOff(true);
+        // The GUI layer keeps the window's size when a screenshot resizes the renderer (a vignette
+        // and the overlays would fill only the corner of a larger picture), so the HUD is hidden.
+        boolean hudWasShown = context.computeOnClient(client -> hideHud(client));
         PictureShot shot = prepared.picture();
         try {
             settle(context, stage, prepared);
@@ -3172,6 +3175,7 @@ public final class DimensionStructureVariantsFilm {
             }
         } finally {
             CaptureFog.setOff(false);
+            if (hudWasShown) context.runOnClient(client -> client.gui.hud.toggle());
         }
         if (stage.id().equals(System.getenv(CHUNKY_STAGE_ENV)))
             saveForChunky(server, stage, prepared, shot);
@@ -3232,6 +3236,13 @@ public final class DimensionStructureVariantsFilm {
             throw new java.io.UncheckedIOException(e);
         }
         System.out.println("[DSV] " + stage.id() + " world saved for Chunky from " + root);
+    }
+
+    /** Hides the HUD; whether it was showing. */
+    private static boolean hideHud(Minecraft client) {
+        if (client.gui.hud.isHidden()) return false;
+        client.gui.hud.toggle();
+        return true;
     }
 
     private static final int PNG_HEADER_BYTES = 24;
