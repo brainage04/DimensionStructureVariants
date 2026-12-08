@@ -1,5 +1,8 @@
 package io.github.brainage04.dimensionstructurevariants;
 
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -81,20 +84,12 @@ public final class PaletteGameTests {
             boolean south = (mask & 4) != 0;
             boolean west = (mask & 8) != 0;
             BlockState expected =
-                    Blocks.END_STONE_BRICK_WALL
+                    Blocks.IRON_BARS
                             .defaultBlockState()
-                            .setValue(
-                                    BlockStateProperties.NORTH_WALL,
-                                    north ? WallSide.LOW : WallSide.NONE)
-                            .setValue(
-                                    BlockStateProperties.EAST_WALL,
-                                    east ? WallSide.LOW : WallSide.NONE)
-                            .setValue(
-                                    BlockStateProperties.SOUTH_WALL,
-                                    south ? WallSide.LOW : WallSide.NONE)
-                            .setValue(
-                                    BlockStateProperties.WEST_WALL,
-                                    west ? WallSide.LOW : WallSide.NONE);
+                            .setValue(BlockStateProperties.NORTH, north)
+                            .setValue(BlockStateProperties.EAST, east)
+                            .setValue(BlockStateProperties.SOUTH, south)
+                            .setValue(BlockStateProperties.WEST, west);
             BlockState fence =
                     Blocks.OAK_FENCE
                             .defaultBlockState()
@@ -119,6 +114,51 @@ public final class PaletteGameTests {
             assertRemap(helper, "fortress_end", Biomes.END_HIGHLANDS, netherFence, expected);
         }
         helper.succeed();
+    }
+
+    /**
+     * No block a palette can place is in {@link BlockTags#WALLS}: a wall is replaced by a fence in
+     * the palette's own wood or nether brick, and by iron bars everywhere else. Every block name
+     * in the palette tables is checked, and a wall role may not keep the vanilla block (null).
+     */
+    public static void noPaletteBlockIsAWall(GameTestHelper helper) {
+        List<String> walls = new ArrayList<>();
+        try (java.io.InputStream stream =
+                StructurePalettes.class.getResourceAsStream(
+                        "/" + DimensionStructureVariants.MOD_ID + "/palettes.json")) {
+            JsonObject root =
+                    JsonParser.parseReader(new java.io.InputStreamReader(stream)).getAsJsonObject();
+            for (Map.Entry<String, JsonElement> palette :
+                    root.getAsJsonObject("palettes").entrySet()) {
+                collectWalls(palette.getKey(), palette.getValue(), walls);
+            }
+        } catch (java.io.IOException exception) {
+            throw new IllegalStateException(exception);
+        }
+        helper.assertTrue(walls.isEmpty(), "Palette blocks in minecraft:walls: " + walls);
+        helper.succeed();
+    }
+
+    private static void collectWalls(String path, JsonElement element, List<String> walls) {
+        if (element.isJsonObject()) {
+            for (Map.Entry<String, JsonElement> entry : element.getAsJsonObject().entrySet()) {
+                String key = entry.getKey();
+                if (entry.getValue().isJsonNull()
+                        && key.endsWith("_wall")
+                        && !key.endsWith("wall_banner")) {
+                    walls.add(path + "/" + key + " keeps the vanilla block");
+                }
+                collectWalls(path + "/" + key, entry.getValue(), walls);
+            }
+        } else if (element.isJsonArray()) {
+            for (JsonElement child : element.getAsJsonArray()) collectWalls(path, child, walls);
+        } else if (element.isJsonPrimitive() && element.getAsString().contains(":")) {
+            Identifier id = Identifier.parse(element.getAsString());
+            BuiltInRegistries.BLOCK
+                    .getOptional(id)
+                    .filter(block -> block.defaultBlockState().is(BlockTags.WALLS))
+                    .ifPresent(block -> walls.add(path + " = " + id));
+        }
     }
 
     public static void dimensionMaterialsAndProperties(GameTestHelper helper) {

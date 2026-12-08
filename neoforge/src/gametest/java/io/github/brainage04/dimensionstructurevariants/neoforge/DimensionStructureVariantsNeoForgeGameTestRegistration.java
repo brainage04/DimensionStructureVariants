@@ -66,6 +66,10 @@ public final class DimensionStructureVariantsNeoForgeGameTestRegistration {
                 () -> BiomeRestrictionGameTests::oceanAndIslandVariantsStayInTheirBiomes);
         event.register(
                 BuiltInRegistries.TEST_FUNCTION.key(),
+                DimensionStructureVariants.of("no_palette_block_is_a_wall"),
+                () -> PaletteGameTests::noPaletteBlockIsAWall);
+        event.register(
+                BuiltInRegistries.TEST_FUNCTION.key(),
                 DimensionStructureVariants.of("fence_connections_survive_wall_conversion"),
                 () -> PaletteGameTests::fenceConnectionsSurviveWallConversion);
         event.register(

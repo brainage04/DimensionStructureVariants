@@ -65,6 +65,11 @@ public final class DimensionStructureVariantsGameTest {
     }
 
     @GameTest
+    public void noPaletteBlockIsAWall(GameTestHelper helper) {
+        PaletteGameTests.noPaletteBlockIsAWall(helper);
+    }
+
+    @GameTest
     public void fenceConnectionsSurviveWallConversion(GameTestHelper helper) {
         PaletteGameTests.fenceConnectionsSurviveWallConversion(helper);
     }
