@@ -1,6 +1,5 @@
 package io.github.brainage04.dimensionstructurevariants;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -34,17 +33,13 @@ class PictureFramingTest {
         return new double[] {screenX, screenY, depth};
     }
 
-    private static double[] extent(PictureFraming.Box box, ShowcaseCamera.Pose pose) {
+    private static double[] extent(
+            java.util.List<PictureFraming.Point> points, ShowcaseCamera.Pose pose) {
         double maxX = 0.0D;
         double maxY = 0.0D;
         double minDepth = Double.POSITIVE_INFINITY;
-        for (int i = 0; i < 8; i++) {
-            double[] p =
-                    project(
-                            pose,
-                            (i & 1) == 0 ? box.minX() : box.maxX(),
-                            (i & 2) == 0 ? box.minY() : box.maxY(),
-                            (i & 4) == 0 ? box.minZ() : box.maxZ());
+        for (PictureFraming.Point point : points) {
+            double[] p = project(pose, point.x(), point.y(), point.z());
             maxX = Math.max(maxX, Math.abs(p[0]));
             maxY = Math.max(maxY, Math.abs(p[1]));
             minDepth = Math.min(minDepth, p[2]);
@@ -52,36 +47,55 @@ class PictureFramingTest {
         return new double[] {maxX, maxY, minDepth};
     }
 
+    /** A flat plate with a structure standing on it, like a stage. */
+    private static java.util.List<PictureFraming.Point> stage(
+            double x, double z, double width, double depth, double height) {
+        java.util.List<PictureFraming.Point> points =
+                new java.util.ArrayList<>(
+                        PictureFraming.corners(x, 60, z, x + width, 66, z + depth));
+        points.addAll(
+                PictureFraming.corners(
+                        x + width / 4, 66, z + depth / 4, x + width * 3 / 4, 66 + height, z + depth * 3 / 4));
+        return points;
+    }
+
     @Example
-    void everyCornerIsInsideTheMarginAndOneEdgeTouchesIt() {
-        PictureFraming.Box[] boxes = {
-            new PictureFraming.Box(1024, 120, -512, 1184, 200, -352),
-            new PictureFraming.Box(-300, 60, 40, 20, 140, 120),
-            new PictureFraming.Box(0, 0, 0, 144, 30, 144),
-        };
-        for (PictureFraming.Box box : boxes) {
-            ShowcaseCamera.Pose pose = PictureFraming.frame(box, FOV, ASPECT, MARGIN).pose();
-            double[] extent = extent(box, pose);
+    void everyPointIsInsideTheMarginAndOneEdgeTouchesIt() {
+        java.util.List<java.util.List<PictureFraming.Point>> sets =
+                java.util.List.of(
+                        stage(1024, -512, 160, 160, 80),
+                        stage(-300, 40, 320, 80, 40),
+                        stage(0, 0, 144, 288, 30));
+        for (java.util.List<PictureFraming.Point> points : sets) {
+            ShowcaseCamera.Pose pose = PictureFraming.frame(points, FOV, ASPECT, MARGIN).pose();
+            double[] extent = extent(points, pose);
             double limit = 1.0D - MARGIN;
-            assertTrue(extent[2] > 0.0D, "the box is in front of the camera");
+            assertTrue(
+                    extent[2] >= PictureFraming.MIN_DEPTH_BLOCKS - EPSILON,
+                    "the points are in front of the camera: " + extent[2]);
             assertTrue(extent[0] <= limit + EPSILON, "inside horizontally: " + extent[0]);
             assertTrue(extent[1] <= limit + EPSILON, "inside vertically: " + extent[1]);
-            assertEquals(limit, Math.max(extent[0], extent[1]), EPSILON, "the box fills the view");
+            assertTrue(
+                    Math.max(extent[0], extent[1]) > limit - 0.05D,
+                    "the points fill the view: " + extent[0] + ", " + extent[1]);
         }
     }
 
     @Example
-    void aWideBoxIsViewedAcrossItsLongSide() {
-        PictureFraming.Box box = new PictureFraming.Box(0, 0, 0, 320, 20, 40);
-        PictureFraming.Framing framing = PictureFraming.frame(box, FOV, ASPECT, MARGIN);
-        double[] extent = extent(box, framing.pose());
+    void aWidePlateIsViewedAcrossItsLongSide() {
+        java.util.List<PictureFraming.Point> plate = stage(0, 0, 320, 40, 10);
+        PictureFraming.Framing framing = PictureFraming.frame(plate, FOV, ASPECT, MARGIN);
+        double[] extent = extent(plate, framing.pose());
         assertTrue(extent[0] > 0.9D, "the long side spans the width: " + extent[0]);
     }
 
     @Example
     void aBadFieldOfViewIsRefused() {
-        PictureFraming.Box box = new PictureFraming.Box(0, 0, 0, 16, 16, 16);
-        assertThrows(IllegalArgumentException.class, () -> PictureFraming.frame(box, 0.0D, ASPECT, MARGIN));
-        assertThrows(IllegalArgumentException.class, () -> PictureFraming.frame(box, FOV, ASPECT, 1.0D));
+        java.util.List<PictureFraming.Point> points = stage(0, 0, 16, 16, 16);
+        assertThrows(IllegalArgumentException.class, () -> PictureFraming.frame(points, 0.0D, ASPECT, MARGIN));
+        assertThrows(IllegalArgumentException.class, () -> PictureFraming.frame(points, FOV, ASPECT, 1.0D));
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> PictureFraming.frame(java.util.List.of(), FOV, ASPECT, MARGIN));
     }
 }

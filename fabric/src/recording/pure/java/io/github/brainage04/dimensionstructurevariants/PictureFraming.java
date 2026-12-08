@@ -1,11 +1,14 @@
 package io.github.brainage04.dimensionstructurevariants;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
- * Places the camera of a still picture so a box of loaded chunks fills as much of the image as
- * possible with none of it cut off. The camera looks along a fixed direction; for each candidate
- * direction the closest position that keeps all eight corners of the box inside the view is solved
- * exactly (a small linear programme over the position), and the candidate that lets the camera
- * come closest wins.
+ * Places the camera of a still picture so a set of points (the corners of the loaded chunks' ground
+ * and of the structure) fills as much of the image as possible with none of it cut off. For each
+ * candidate viewing direction the position that keeps every point inside the view and as far
+ * forward as possible is solved exactly (a small linear programme over the position), and the
+ * candidate whose camera ends up closest to the points' centre wins.
  */
 public final class PictureFraming {
     /** The shortest elevation tried, in degrees above the horizon. */
@@ -16,28 +19,31 @@ public final class PictureFraming {
 
     public static final double ELEVATION_STEP_DEGREES = 1.0D;
 
-    /** Directions tried around the box, in degrees. */
+    /** Directions tried around the points, in degrees. */
     public static final double AZIMUTH_STEP_DEGREES = 45.0D;
 
+    /** The least depth in front of the camera any point may have, in blocks. */
+    public static final double MIN_DEPTH_BLOCKS = 10.0D;
+
     private static final double FULL_TURN_DEGREES = 360.0D;
-    private static final int CORNERS = 8;
 
     private PictureFraming() {}
 
-    /** A box in block coordinates; the maxima are the far edges of the last block. */
-    public record Box(
+    /** A point in block coordinates. */
+    public record Point(double x, double y, double z) {}
+
+    /** The eight corners of a box; the maxima are the far edges of the last block. */
+    public static List<Point> corners(
             double minX, double minY, double minZ, double maxX, double maxY, double maxZ) {
-        double centreX() {
-            return (minX + maxX) / 2.0D;
+        List<Point> result = new ArrayList<>();
+        for (double y : new double[] {minY, maxY}) {
+            for (double z : new double[] {minZ, maxZ}) {
+                for (double x : new double[] {minX, maxX}) {
+                    result.add(new Point(x, y, z));
+                }
+            }
         }
-
-        double centreY() {
-            return (minY + maxY) / 2.0D;
-        }
-
-        double centreZ() {
-            return (minZ + maxZ) / 2.0D;
-        }
+        return result;
     }
 
     /**
@@ -54,16 +60,19 @@ public final class PictureFraming {
      * @param aspect image width over height
      * @param margin share of the half-view left empty at each edge, such as 0.02
      */
-    public static Framing frame(Box box, double verticalFovDegrees, double aspect, double margin) {
-        if (!(verticalFovDegrees > 0.0D && verticalFovDegrees < 180.0D)
+    public static Framing frame(
+            List<Point> points, double verticalFovDegrees, double aspect, double margin) {
+        if (points.isEmpty()
+                || !(verticalFovDegrees > 0.0D && verticalFovDegrees < 180.0D)
                 || !(aspect > 0.0D)
                 || !(margin >= 0.0D && margin < 1.0D)) {
             throw new IllegalArgumentException(
-                    "Field of view, aspect and margin must be positive and in range");
+                    "Points, field of view, aspect and margin must be given and in range");
         }
         double tanV = Math.tan(Math.toRadians(verticalFovDegrees) / 2.0D) * (1.0D - margin);
         double tanH = tanV * aspect;
-        double bestBack = Double.NEGATIVE_INFINITY;
+        double[] centre = centre(points);
+        double closest = Double.POSITIVE_INFINITY;
         Framing best = null;
         for (double azimuth = 0.0D;
                 azimuth < FULL_TURN_DEGREES;
@@ -71,18 +80,43 @@ public final class PictureFraming {
             for (double elevation = MIN_ELEVATION_DEGREES;
                     elevation <= MAX_ELEVATION_DEGREES;
                     elevation += ELEVATION_STEP_DEGREES) {
-                double[] solved = solve(box, azimuth, elevation, tanH, tanV);
-                if (solved[0] > bestBack) {
-                    bestBack = solved[0];
-                    best = new Framing(poseOf(box, azimuth, elevation, solved), elevation, azimuth);
+                double[][] basis = basis(azimuth, elevation);
+                double[] solved = solve(points, centre, basis, tanH, tanV);
+                double distance = Math.sqrt(solved[0] * solved[0] + solved[1] * solved[1] + solved[2] * solved[2]);
+                if (distance < closest) {
+                    closest = distance;
+                    best =
+                            new Framing(
+                                    poseOf(centre, basis, solved, azimuth, elevation),
+                                    elevation,
+                                    azimuth);
                 }
             }
         }
         return best;
     }
 
-    /** The camera-space coordinates of the box's corners from its centre: right, up, forward. */
-    private static double[][] corners(Box box, double azimuth, double elevation) {
+    /** The middle of the points' bounding box. */
+    private static double[] centre(List<Point> points) {
+        double[] low = {Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY};
+        double[] high = {
+            Double.NEGATIVE_INFINITY, Double.NEGATIVE_INFINITY, Double.NEGATIVE_INFINITY
+        };
+        for (Point p : points) {
+            low[0] = Math.min(low[0], p.x());
+            low[1] = Math.min(low[1], p.y());
+            low[2] = Math.min(low[2], p.z());
+            high[0] = Math.max(high[0], p.x());
+            high[1] = Math.max(high[1], p.y());
+            high[2] = Math.max(high[2], p.z());
+        }
+        return new double[] {
+            (low[0] + high[0]) / 2.0D, (low[1] + high[1]) / 2.0D, (low[2] + high[2]) / 2.0D
+        };
+    }
+
+    /** The unit vectors {@code {right, up, forward}} of a camera looking down at {@code elevation}. */
+    private static double[][] basis(double azimuth, double elevation) {
         double theta = Math.toRadians(azimuth);
         double pitch = Math.toRadians(elevation);
         double[] forward = {
@@ -94,68 +128,64 @@ public final class PictureFraming {
             right[2] * forward[0] - right[0] * forward[2],
             right[0] * forward[1] - right[1] * forward[0]
         };
-        double[][] result = new double[CORNERS][];
-        for (int i = 0; i < CORNERS; i++) {
-            double dx = ((i & 1) == 0 ? box.minX() : box.maxX()) - box.centreX();
-            double dy = ((i & 2) == 0 ? box.minY() : box.maxY()) - box.centreY();
-            double dz = ((i & 4) == 0 ? box.minZ() : box.maxZ()) - box.centreZ();
-            result[i] =
-                    new double[] {
-                        dx * right[0] + dy * right[1] + dz * right[2],
-                        dx * up[0] + dy * up[1] + dz * up[2],
-                        dx * forward[0] + dy * forward[1] + dz * forward[2]
-                    };
-        }
-        return result;
+        return new double[][] {right, up, forward};
+    }
+
+    private static double dot(double[] a, double x, double y, double z) {
+        return a[0] * x + a[1] * y + a[2] * z;
     }
 
     /**
-     * {@code {t, a, b}}: the camera at the box centre plus {@code a} along right, {@code b} along
-     * up and {@code t} along forward, with {@code t} as large as the corners allow.
+     * {@code {a, b, t}}: the camera at the centre plus {@code a} along right, {@code b} along up
+     * and {@code t} along forward, with {@code t} as large as the points allow.
      */
-    private static double[] solve(Box box, double azimuth, double elevation, double tanH, double tanV) {
-        double[][] q = corners(box, azimuth, elevation);
+    private static double[] solve(
+            List<Point> points, double[] centre, double[][] basis, double tanH, double tanV) {
+        int count = points.size();
+        double[][] q = new double[count][];
+        for (int i = 0; i < count; i++) {
+            Point p = points.get(i);
+            double dx = p.x() - centre[0];
+            double dy = p.y() - centre[1];
+            double dz = p.z() - centre[2];
+            q[i] =
+                    new double[] {
+                        dot(basis[0], dx, dy, dz), dot(basis[1], dx, dy, dz), dot(basis[2], dx, dy, dz)
+                    };
+        }
         double t = Double.POSITIVE_INFINITY;
-        for (int i = 0; i < CORNERS; i++) {
-            for (int j = i; j < CORNERS; j++) {
+        for (int i = 0; i < count; i++) {
+            t = Math.min(t, q[i][2] - MIN_DEPTH_BLOCKS);
+            for (int j = i; j < count; j++) {
                 double depth = (q[i][2] + q[j][2]) / 2.0D;
-                t = Math.min(t, depth - (q[i][0] - q[j][0]) / (2.0D * tanH));
-                t = Math.min(t, depth - (q[i][1] - q[j][1]) / (2.0D * tanV));
-                t = Math.min(t, depth - (q[j][0] - q[i][0]) / (2.0D * tanH));
-                t = Math.min(t, depth - (q[j][1] - q[i][1]) / (2.0D * tanV));
+                double sideways = Math.abs(q[i][0] - q[j][0]) / (2.0D * tanH);
+                double vertical = Math.abs(q[i][1] - q[j][1]) / (2.0D * tanV);
+                t = Math.min(t, depth - Math.max(sideways, vertical));
             }
         }
         double rightLow = Double.NEGATIVE_INFINITY;
         double rightHigh = Double.POSITIVE_INFINITY;
         double upLow = Double.NEGATIVE_INFINITY;
         double upHigh = Double.POSITIVE_INFINITY;
-        for (double[] corner : q) {
-            double depth = corner[2] - t;
-            rightLow = Math.max(rightLow, corner[0] - tanH * depth);
-            rightHigh = Math.min(rightHigh, corner[0] + tanH * depth);
-            upLow = Math.max(upLow, corner[1] - tanV * depth);
-            upHigh = Math.min(upHigh, corner[1] + tanV * depth);
+        for (double[] point : q) {
+            double depth = point[2] - t;
+            rightLow = Math.max(rightLow, point[0] - tanH * depth);
+            rightHigh = Math.min(rightHigh, point[0] + tanH * depth);
+            upLow = Math.max(upLow, point[1] - tanV * depth);
+            upHigh = Math.min(upHigh, point[1] + tanV * depth);
         }
-        return new double[] {t, (rightLow + rightHigh) / 2.0D, (upLow + upHigh) / 2.0D};
+        return new double[] {(rightLow + rightHigh) / 2.0D, (upLow + upHigh) / 2.0D, t};
     }
 
     private static ShowcaseCamera.Pose poseOf(
-            Box box, double azimuth, double elevation, double[] solved) {
-        double theta = Math.toRadians(azimuth);
-        double pitch = Math.toRadians(elevation);
-        double[] forward = {
-            Math.cos(theta) * Math.cos(pitch), -Math.sin(pitch), Math.sin(theta) * Math.cos(pitch)
-        };
-        double[] right = {-Math.sin(theta), 0.0D, Math.cos(theta)};
-        double[] up = {
-            right[1] * forward[2] - right[2] * forward[1],
-            right[2] * forward[0] - right[0] * forward[2],
-            right[0] * forward[1] - right[1] * forward[0]
-        };
-        double x = box.centreX() + solved[1] * right[0] + solved[2] * up[0] + solved[0] * forward[0];
-        double y = box.centreY() + solved[1] * right[1] + solved[2] * up[1] + solved[0] * forward[1];
-        double z = box.centreZ() + solved[1] * right[2] + solved[2] * up[2] + solved[0] * forward[2];
+            double[] centre, double[][] basis, double[] solved, double azimuth, double elevation) {
+        double[] position = centre.clone();
+        for (int axis = 0; axis < solved.length; axis++) {
+            for (int component = 0; component < position.length; component++) {
+                position[component] += solved[axis] * basis[axis][component];
+            }
+        }
         float yaw = (float) (azimuth - 90.0D);
-        return new ShowcaseCamera.Pose(x, y, z, yaw, (float) elevation);
+        return new ShowcaseCamera.Pose(position[0], position[1], position[2], yaw, (float) elevation);
     }
 }

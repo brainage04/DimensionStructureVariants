@@ -197,6 +197,9 @@ public final class DimensionStructureVariantsFilm {
     /** Blocks under the ground's top that a picture's box keeps, so the ground's edge shows. */
     private static final int PICTURE_GROUND_EDGE_BLOCKS = 5;
 
+    /** Blocks under a stage without ground of its own (the End) that its picture keeps. */
+    private static final int PICTURE_UNGROUNDED_DEPTH_BLOCKS = 32;
+
     /** {@code DSV_GALLERY} value that saves only the palette pictures. */
     private static final String GALLERY_PICTURES_ONLY = "pictures";
 
@@ -3016,26 +3019,36 @@ public final class DimensionStructureVariantsFilm {
         double bottom =
                 stage.hasGround()
                         ? build.groundY + 1 - PICTURE_GROUND_EDGE_BLOCKS
-                        : build.occupied.minY();
-        PictureFraming.Box box =
-                new PictureFraming.Box(
-                        SectionPos.sectionToBlockCoord(padded.minX()),
-                        bottom,
-                        SectionPos.sectionToBlockCoord(padded.minZ()),
-                        SectionPos.sectionToBlockCoord(padded.maxX() + 1),
-                        build.occupied.maxY() + 1,
-                        SectionPos.sectionToBlockCoord(padded.maxZ() + 1));
+                        : build.occupied.minY() - PICTURE_UNGROUNDED_DEPTH_BLOCKS;
+        double top = stage.hasGround() ? build.groundY + 1 : build.occupied.minY();
+        double minX = SectionPos.sectionToBlockCoord(padded.minX());
+        double maxX = SectionPos.sectionToBlockCoord(padded.maxX() + 1);
+        double minZ = SectionPos.sectionToBlockCoord(padded.minZ());
+        double maxZ = SectionPos.sectionToBlockCoord(padded.maxZ() + 1);
+        BoundingBox built = build.occupied;
+        // The loaded chunks' ground and the structure; the air over the ground is not in the
+        // picture, so a camera may stand in it.
+        List<PictureFraming.Point> points =
+                new ArrayList<>(PictureFraming.corners(minX, bottom, minZ, maxX, top, maxZ));
+        points.addAll(
+                PictureFraming.corners(
+                        built.minX(),
+                        built.minY(),
+                        built.minZ(),
+                        built.maxX() + 1,
+                        built.maxY() + 1,
+                        built.maxZ() + 1));
         double verticalFov = 2.0D * (halfFov + FOV_EDGE_MARGIN_DEGREES);
         PictureFraming.Framing framing =
                 PictureFraming.frame(
-                        box, verticalFov, (double) QHD_WIDTH / QHD_HEIGHT, PICTURE_MARGIN);
+                        points, verticalFov, (double) QHD_WIDTH / QHD_HEIGHT, PICTURE_MARGIN);
         ShowcaseCamera.Pose pose = framing.pose();
         System.out.println(
                 String.format(
                         Locale.ROOT,
                         "[DSV] %s picture camera: (%.1f, %.1f, %.1f) looking %.0f degrees down"
-                                + " along %.0f, vertical fov %.1f, box (%.0f, %.0f, %.0f) to"
-                                + " (%.0f, %.0f, %.0f)",
+                                + " along %.0f, vertical fov %.1f, ground (%.0f, %.0f) to"
+                                + " (%.0f, %.0f) at y %.0f, structure top y %d",
                         stage.id(),
                         pose.x(),
                         pose.y(),
@@ -3043,12 +3056,12 @@ public final class DimensionStructureVariantsFilm {
                         framing.elevationDegrees(),
                         framing.azimuthDegrees(),
                         verticalFov,
-                        box.minX(),
-                        box.minY(),
-                        box.minZ(),
-                        box.maxX(),
-                        box.maxY(),
-                        box.maxZ()));
+                        minX,
+                        minZ,
+                        maxX,
+                        maxZ,
+                        top,
+                        built.maxY()));
         return new PictureShot(pose, verticalFov);
     }
 
