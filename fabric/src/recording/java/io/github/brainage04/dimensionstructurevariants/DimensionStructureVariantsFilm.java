@@ -3094,7 +3094,7 @@ public final class DimensionStructureVariantsFilm {
             Prepared prepared) {
         context.runOnClient(client -> ShowcaseCamera.hold(prepared.picture().pose()));
         if (stage.dimension() == Dimension.NETHER) hideBelowRoof(context, stage, prepared);
-        CaptureFog.setOff(true);
+        PictureCapture.setActive(true);
         // The GUI layer keeps the window's size when a screenshot resizes the renderer (a vignette
         // and the overlays would fill only the corner of a larger picture), so the HUD is hidden.
         boolean hudWasShown = context.computeOnClient(client -> hideHud(client));
@@ -3174,7 +3174,7 @@ public final class DimensionStructureVariantsFilm {
                     throw new AssertionError(file + " is not " + size.name());
             }
         } finally {
-            CaptureFog.setOff(false);
+            PictureCapture.setActive(false);
             if (hudWasShown) context.runOnClient(client -> client.gui.hud.toggle());
         }
         if (stage.id().equals(System.getenv(CHUNKY_STAGE_ENV)))
