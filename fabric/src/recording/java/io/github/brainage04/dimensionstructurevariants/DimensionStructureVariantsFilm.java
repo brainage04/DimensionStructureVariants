@@ -85,6 +85,7 @@ import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.BiomeResolver;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity;
@@ -2186,11 +2187,15 @@ public final class DimensionStructureVariantsFilm {
         for (int x = pieces.minX() - 4; x <= pieces.maxX() + 4; x++) {
             for (int z = pieces.minZ() - 4; z <= pieces.maxZ() + 4; z++) {
                 for (int y = lowest; y <= highest; y++) {
-                    if (level.getBlockState(cursor.set(x, y, z)).isAir()) continue;
-                    chunks.add(
-                            new ChunkPos(
-                                    SectionPos.blockToSectionCoord(x),
-                                    SectionPos.blockToSectionCoord(z)));
+                    BlockState state = level.getBlockState(cursor.set(x, y, z));
+                    if (state.isAir()) continue;
+                    // The sea around a flooded structure is not a block of it.
+                    if (!(state.getBlock() instanceof LiquidBlock)) {
+                        chunks.add(
+                                new ChunkPos(
+                                        SectionPos.blockToSectionCoord(x),
+                                        SectionPos.blockToSectionCoord(z)));
+                    }
                     minX = Math.min(minX, x);
                     minY = Math.min(minY, y);
                     minZ = Math.min(minZ, z);
