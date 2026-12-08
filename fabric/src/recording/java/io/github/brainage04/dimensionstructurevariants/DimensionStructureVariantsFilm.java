@@ -3333,12 +3333,17 @@ public final class DimensionStructureVariantsFilm {
                                         for (int dz = 0; dz < SectionPos.SECTION_SIZE; dz++) {
                                             int x = SectionPos.sectionToBlockCoord(chunkX) + dx;
                                             int z = SectionPos.sectionToBlockCoord(chunkZ) + dz;
-                                            int y = prepared.groundY();
-                                            while (y >= level.getMinY()
-                                                    && !chunk.getBlockState(cursor.set(x, y, z))
-                                                            .is(Blocks.BEDROCK)) {
-                                                y--;
-                                            }
+                                            int y =
+                                                    PictureRoof.flatLayerY(
+                                                            prepared.groundY(),
+                                                            level.getMinY(),
+                                                            height ->
+                                                                    chunk.getBlockState(
+                                                                                    cursor.set(
+                                                                                            x,
+                                                                                            height,
+                                                                                            z))
+                                                                            .is(Blocks.BEDROCK));
                                             if (y < level.getMinY()) {
                                                 throw new AssertionError(
                                                         stage.id()
@@ -3347,10 +3352,7 @@ public final class DimensionStructureVariantsFilm {
                                                                 + ", "
                                                                 + z);
                                             }
-                                            // The first bedrock under the ground is the roof's flat
-                                            // top
-                                            // layer. The layers under it are ragged bedrock, so
-                                            // everything below the flat layer goes.
+                                            // Everything under the roof's flat top layer goes.
                                             y--;
                                             for (; y >= level.getMinY(); y--) {
                                                 BlockState below =
