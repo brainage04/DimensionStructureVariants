@@ -116,14 +116,8 @@ public final class PaletteGameTests {
 
     private static final int WALL_SAMPLE_SIZE = 16;
 
-    /** The height a gradient palette is asked about when a test names no structure. */
-    private static final BoundingBox TEST_STRUCTURE = new BoundingBox(0, 0, 0, 15, 99, 15);
 
-    /** A structure whose half height is the y of the wall test, where a gradient changes bands. */
-    private static final BoundingBox HALF_HEIGHT_STRUCTURE = new BoundingBox(0, 0, 0, 15, 130, 15);
 
-    private static final int PERCENT = 100;
-    private static final int GRADIENT_TOLERANCE_PERCENT = 12;
 
     /**
      * Every palette of every variant, in every biome, turns each vanilla wall and fence into no
@@ -137,7 +131,6 @@ public final class PaletteGameTests {
                 helper.getLevel().registryAccess().lookupOrThrow(Registries.STRUCTURE);
         Set<StructurePalettes.Palette> seen = new HashSet<>();
         List<String> problems = new ArrayList<>();
-        BoundingBox previousRange = StructurePalettes.pushRange(TEST_STRUCTURE);
         int variants = 0;
         for (Identifier id : structures.keySet()) {
             if (!id.getNamespace().equals(DimensionStructureVariants.MOD_ID)) continue;
@@ -154,7 +147,6 @@ public final class PaletteGameTests {
                 }
             }
         }
-        StructurePalettes.restoreRange(previousRange);
         helper.assertTrue(variants > 0, "No structure variant is registered");
         helper.assertTrue(
                 problems.isEmpty(), "Palettes place walls or mismatched fences: " + problems);
@@ -225,117 +217,242 @@ public final class PaletteGameTests {
     }
 
     /**
-     * The frozen fortress and bastion go from blue ice at the bottom of the structure through
-     * packed ice and ice to snow at the top, with ragged boundaries and no stone bricks; the ocean
-     * palettes are 90 percent prismarine bricks; the frozen end city's banners are blue; the ocean
-     * end city's roofs and stair rings are dark prismarine; no bastion turns gold into sea
-     * lanterns.
+     * The frozen palettes use no stone bricks; the ocean palettes are 90 percent prismarine
+     * bricks; the frozen end city's banners are blue; the ocean end city's roofs and stair rings
+     * are dark prismarine; no bastion turns gold into sea lanterns.
      */
     public static void frostAndSeaPalettesFollowTheFeedback(GameTestHelper helper) {
-        BoundingBox previousRange = StructurePalettes.pushRange(TEST_STRUCTURE);
-        try {
-            BlockState brick = Blocks.NETHER_BRICKS.defaultBlockState();
-            for (String id : List.of("fortress_overworld", "bastion_overworld")) {
-                BlockState source =
-                        id.startsWith("fortress") ? brick : Blocks.BLACKSTONE.defaultBlockState();
-                StructurePalettes.Palette palette = palette(helper, id, Biomes.FROZEN_OCEAN);
-                Map<Block, Integer> counts = new LinkedHashMap<>();
-                int total = 0;
-                Set<Block> middle = new HashSet<>();
-                for (BlockPos pos : BlockPos.betweenClosed(0, 0, 0, 15, 99, 15)) {
-                    Block block = palette.remap(source, pos).getBlock();
-                    counts.merge(block, 1, Integer::sum);
-                    total++;
-                    if (pos.getY() == 50) middle.add(block);
-                }
-                assertShare(helper, id, counts, total, Blocks.BLUE_ICE, 50);
-                assertShare(helper, id, counts, total, Blocks.PACKED_ICE, 30);
-                assertShare(helper, id, counts, total, Blocks.ICE, 15);
-                assertShare(helper, id, counts, total, Blocks.SNOW_BLOCK, 5);
-                helper.assertTrue(
-                        !counts.containsKey(Blocks.STONE_BRICKS),
-                        id + " in a frozen ocean must not use stone bricks");
-                helper.assertTrue(
-                        middle.size() >= 2,
-                        id
-                                + " in a frozen ocean must have a ragged boundary at half height, got "
-                                + middle);
-            }
-            for (Block gold : List.of(Blocks.GOLD_BLOCK)) {
-                for (ResourceKey<Biome> biome :
-                        List.of(Biomes.OCEAN, Biomes.WARM_OCEAN, Biomes.FROZEN_OCEAN)) {
-                    assertRemap(
-                            helper,
-                            "bastion_overworld",
-                            biome,
-                            gold.defaultBlockState(),
-                            gold.defaultBlockState());
-                }
-            }
-            for (String id : List.of("fortress_overworld", "bastion_overworld")) {
-                StructurePalettes.Palette ocean = palette(helper, id, Biomes.OCEAN);
-                BlockState source =
-                        id.startsWith("fortress") ? brick : Blocks.BLACKSTONE.defaultBlockState();
-                Map<Block, Integer> counts = new LinkedHashMap<>();
-                int total = 0;
-                for (BlockPos pos : BlockPos.betweenClosed(0, 0, 0, 31, 31, 31)) {
-                    counts.merge(ocean.remap(source, pos).getBlock(), 1, Integer::sum);
-                    total++;
-                }
-                assertShare(helper, id + " ocean", counts, total, Blocks.PRISMARINE_BRICKS, 90);
-                assertShare(helper, id + " ocean", counts, total, Blocks.PRISMARINE, 10);
-            }
-            BlockState banner = Blocks.BANNER.magenta().defaultBlockState();
-            Set<Block> banners = new HashSet<>();
-            StructurePalettes.Palette frozenCity =
-                    palette(helper, "end_city_overworld", Biomes.FROZEN_OCEAN);
+        BlockState brick = Blocks.NETHER_BRICKS.defaultBlockState();
+        for (String id : List.of("fortress_overworld", "bastion_overworld")) {
+            BlockState source =
+                    id.startsWith("fortress") ? brick : Blocks.BLACKSTONE.defaultBlockState();
+            StructurePalettes.Palette frozen = palette(helper, id, Biomes.FROZEN_OCEAN);
             for (BlockPos pos : BlockPos.betweenClosed(0, 0, 0, 15, 15, 15)) {
-                banners.add(frozenCity.remap(banner, pos).getBlock());
+                Block block = frozen.remap(source, pos).getBlock();
+                helper.assertTrue(
+                        block == Blocks.ICE || block == Blocks.PACKED_ICE,
+                        id + " in a frozen ocean must place ice or packed ice, got " + block);
             }
+        }
+        for (BlockPos pos : List.of(BlockPos.ZERO)) {
+            for (ResourceKey<Biome> biome :
+                    List.of(Biomes.OCEAN, Biomes.WARM_OCEAN, Biomes.FROZEN_OCEAN)) {
+                assertRemap(
+                        helper,
+                        "bastion_overworld",
+                        biome,
+                        Blocks.GOLD_BLOCK.defaultBlockState(),
+                        Blocks.GOLD_BLOCK.defaultBlockState());
+            }
+        }
+        for (String id : List.of("fortress_overworld", "bastion_overworld")) {
+            StructurePalettes.Palette ocean = palette(helper, id, Biomes.OCEAN);
+            BlockState source =
+                    id.startsWith("fortress") ? brick : Blocks.BLACKSTONE.defaultBlockState();
+            int bricks = 0;
+            int total = 0;
+            for (BlockPos pos : BlockPos.betweenClosed(0, 0, 0, 31, 31, 31)) {
+                if (ocean.remap(source, pos).is(Blocks.PRISMARINE_BRICKS)) bricks++;
+                total++;
+            }
+            int percent = 100 * bricks / total;
             helper.assertTrue(
-                    banners.equals(Set.of(Blocks.BANNER.lightBlue(), Blocks.BANNER.blue())),
-                    "The frozen end city's banners must be light blue and blue, got " + banners);
-            assertRemap(
-                    helper,
-                    "end_city_overworld",
-                    Biomes.OCEAN,
-                    Blocks.PURPUR_STAIRS.defaultBlockState(),
-                    Blocks.DARK_PRISMARINE_STAIRS.withPropertiesOf(
-                            Blocks.PURPUR_STAIRS.defaultBlockState()));
-            StructurePalettes.Palette previous =
-                    StructurePalettes.push(palette(helper, "end_city_overworld", Biomes.OCEAN));
-            boolean roof =
-                    StructurePalettes.pushRoofTemplate(
-                            Identifier.withDefaultNamespace("end_city/base_roof"));
-            try {
-                for (BlockPos pos : BlockPos.betweenClosed(0, 0, 0, 7, 7, 7)) {
-                    BlockState result =
-                            StructurePalettes.remap(Blocks.PURPUR_BLOCK.defaultBlockState(), pos);
-                    helper.assertTrue(
-                            result.is(Blocks.DARK_PRISMARINE),
-                            "An ocean end city's roof must be dark prismarine, got " + result);
-                }
-            } finally {
-                StructurePalettes.restoreRoofTemplate(roof);
-                StructurePalettes.restore(previous);
+                    percent >= 85 && percent <= 95,
+                    id + " in an ocean must be about 90% prismarine bricks, got " + percent);
+        }
+        Set<Block> banners = new HashSet<>();
+        StructurePalettes.Palette frozenCity =
+                palette(helper, "end_city_overworld", Biomes.FROZEN_OCEAN);
+        for (BlockPos pos : BlockPos.betweenClosed(0, 0, 0, 15, 15, 15)) {
+            banners.add(
+                    frozenCity.remap(Blocks.BANNER.magenta().defaultBlockState(), pos).getBlock());
+        }
+        helper.assertTrue(
+                banners.equals(Set.of(Blocks.BANNER.lightBlue(), Blocks.BANNER.blue())),
+                "The frozen end city's banners must be light blue and blue, got " + banners);
+        assertRemap(
+                helper,
+                "end_city_overworld",
+                Biomes.OCEAN,
+                Blocks.PURPUR_STAIRS.defaultBlockState(),
+                Blocks.DARK_PRISMARINE_STAIRS.withPropertiesOf(
+                        Blocks.PURPUR_STAIRS.defaultBlockState()));
+        StructurePalettes.Palette previous =
+                StructurePalettes.push(palette(helper, "end_city_overworld", Biomes.OCEAN));
+        boolean roof =
+                StructurePalettes.pushRoofTemplate(
+                        Identifier.withDefaultNamespace("end_city/base_roof"));
+        try {
+            for (BlockPos pos : BlockPos.betweenClosed(0, 0, 0, 7, 7, 7)) {
+                BlockState result =
+                        StructurePalettes.remap(Blocks.PURPUR_BLOCK.defaultBlockState(), pos);
+                helper.assertTrue(
+                        result.is(Blocks.DARK_PRISMARINE),
+                        "An ocean end city's roof must be dark prismarine, got " + result);
             }
         } finally {
-            StructurePalettes.restoreRange(previousRange);
+            StructurePalettes.restoreRoofTemplate(roof);
+            StructurePalettes.restore(previous);
         }
         helper.succeed();
     }
 
-    private static void assertShare(
-            GameTestHelper helper,
-            String label,
-            Map<Block, Integer> counts,
-            int total,
-            Block block,
-            int expectedPercent) {
-        int percent = PERCENT * counts.getOrDefault(block, 0) / total;
-        helper.assertTrue(
-                Math.abs(percent - expectedPercent) <= GRADIENT_TOLERANCE_PERCENT,
-                label + ": " + block + " must be about " + expectedPercent + "%, got " + percent);
+    private static final int COLUMN_LENGTH = 16;
+    private static final int COLUMN_DEPTH = 4;
+    private static final int COLUMN_BASE_HEIGHT = 12;
+    private static final int MAX_SNOW_DEPTH = 3;
+    private static final int MIN_ICE_DEPTH = 3;
+    private static final int MAX_ICE_DEPTH = 5;
+
+    /**
+     * In a frozen ocean fortress and bastion every column is laid out from its topmost block: 1 to
+     * 3 snow blocks, then 3 to 5 ice, then ice and packed ice about half each, with the depths
+     * varying by column and not by chunk order. The columns are placed by a real structure start.
+     */
+    public static void frozenColumnsAreLayeredFromTheTop(GameTestHelper helper) {
+        for (String variant : List.of("fortress_overworld", "bastion_overworld")) {
+            ServerLevel level = helper.getLevel();
+            Block source =
+                    variant.startsWith("fortress") ? Blocks.NETHER_BRICKS : Blocks.BLACKSTONE;
+            ChunkPos chunk = ChunkPos.containing(helper.absolutePos(new BlockPos(80, 2, 1)));
+            BlockPos origin =
+                    new BlockPos(
+                            chunk.getMinBlockX() + 8,
+                            helper.absolutePos(new BlockPos(0, 2, 0)).getY(),
+                            chunk.getMinBlockZ() + 1);
+            ColumnsPiece piece = new ColumnsPiece(origin, source);
+            BoundingBox box = piece.getBoundingBox();
+            List<List<BlockState>> forward = null;
+            for (boolean reverse : List.of(false, true)) {
+                for (BlockPos pos :
+                        BlockPos.betweenClosed(
+                                box.minX(),
+                                box.minY(),
+                                box.minZ(),
+                                box.maxX(),
+                                box.maxY() + 2,
+                                box.maxZ())) {
+                    level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
+                }
+                fillBiome(helper, level, box, Biomes.FROZEN_OCEAN);
+                StructureStart start =
+                        new StructureStart(
+                                structure(helper, DimensionStructureVariants.of(variant)),
+                                chunk,
+                                0,
+                                new PiecesContainer(List.of(piece)));
+                List<ChunkPos> order = new ArrayList<>(chunks(box));
+                if (reverse) java.util.Collections.reverse(order);
+                for (ChunkPos each : order) place(level, start, each);
+                List<List<BlockState>> columns = new ArrayList<>();
+                Set<Integer> snowDepths = new HashSet<>();
+                int ice = 0;
+                int packed = 0;
+                boolean packedAtLayerEnd = false;
+                for (int dx = 0; dx < COLUMN_LENGTH; dx++) {
+                    for (int dz = 0; dz < COLUMN_DEPTH; dz++) {
+                        int height = columnHeight(dx, dz);
+                        List<BlockState> column = new ArrayList<>();
+                        for (int y = height - 1; y >= 0; y--) {
+                            column.add(level.getBlockState(origin.offset(dx, y, dz)));
+                        }
+                        columns.add(column);
+                        int snow = 0;
+                        while (snow < column.size() && column.get(snow).is(Blocks.SNOW_BLOCK)) {
+                            snow++;
+                        }
+                        String where = variant + " column " + dx + "," + dz;
+                        helper.assertTrue(
+                                snow >= 1 && snow <= MAX_SNOW_DEPTH,
+                                where + " must start with 1 to 3 snow blocks, got " + snow);
+                        snowDepths.add(snow);
+                        for (int depth = snow; depth < snow + MIN_ICE_DEPTH; depth++) {
+                            helper.assertTrue(
+                                    column.get(depth).is(Blocks.ICE),
+                                    where + " must have ice right under the snow, got " + column);
+                        }
+                        for (int depth = snow + MIN_ICE_DEPTH; depth < column.size(); depth++) {
+                            BlockState state = column.get(depth);
+                            helper.assertTrue(
+                                    state.is(Blocks.ICE) || state.is(Blocks.PACKED_ICE),
+                                    where + " must be ice or packed ice below, got " + column);
+                            if (state.is(Blocks.ICE)) ice++;
+                            else packed++;
+                            if (depth < snow + MAX_ICE_DEPTH && state.is(Blocks.PACKED_ICE)) {
+                                packedAtLayerEnd = true;
+                            }
+                        }
+                    }
+                }
+                helper.assertTrue(
+                        snowDepths.size() >= 2,
+                        variant + " must vary the snow depth by column, got " + snowDepths);
+                helper.assertTrue(
+                        packedAtLayerEnd,
+                        variant + " must let packed ice start where the ice layer ends");
+                int percent = 100 * ice / (ice + packed);
+                helper.assertTrue(
+                        percent >= 40 && percent <= 60,
+                        variant + " must split ice and packed ice about 50/50, got " + percent);
+                if (forward == null) forward = columns;
+                else
+                    helper.assertTrue(
+                            forward.equals(columns),
+                            variant + " columns must not depend on chunk order");
+            }
+        }
+        helper.succeed();
+    }
+
+    private static int columnHeight(int dx, int dz) {
+        return COLUMN_BASE_HEIGHT + (dx * 7 + dz * 3) % 9;
+    }
+
+    /** A footprint of columns of different heights across a chunk border. */
+    private static final class ColumnsPiece extends StructurePiece {
+        private final BlockPos origin;
+        private final Block block;
+
+        private ColumnsPiece(BlockPos origin, Block block) {
+            super(
+                    StructurePieceType.NETHER_FORTRESS_BRIDGE_STRAIGHT,
+                    0,
+                    new BoundingBox(
+                            origin,
+                            origin.offset(
+                                    COLUMN_LENGTH - 1,
+                                    COLUMN_BASE_HEIGHT + 8,
+                                    COLUMN_DEPTH - 1)));
+            this.origin = origin;
+            this.block = block;
+        }
+
+        @Override
+        protected void addAdditionalSaveData(
+                StructurePieceSerializationContext context, CompoundTag tag) {
+            throw new UnsupportedOperationException("The column probe is never serialized");
+        }
+
+        @Override
+        public void postProcess(
+                WorldGenLevel level,
+                StructureManager structures,
+                ChunkGenerator generator,
+                RandomSource random,
+                BoundingBox bounds,
+                ChunkPos chunk,
+                BlockPos pivot) {
+            for (int dx = 0; dx < COLUMN_LENGTH; dx++) {
+                for (int dz = 0; dz < COLUMN_DEPTH; dz++) {
+                    for (int y = 0; y < columnHeight(dx, dz); y++) {
+                        BlockPos pos = origin.offset(dx, y, dz);
+                        if (bounds.isInside(pos)) {
+                            level.setBlock(pos, block.defaultBlockState(), 2);
+                        }
+                    }
+                }
+            }
+        }
     }
 
     /** A wall's low and tall sides become the connections of the bars or fence that replaces it. */
@@ -739,7 +856,6 @@ public final class PaletteGameTests {
                         .defaultBlockState()
                         .setValue(BlockStateProperties.EAST, true)
                         .setValue(BlockStateProperties.WEST, true);
-        BoundingBox previousRange = StructurePalettes.pushRange(HALF_HEIGHT_STRUCTURE);
         for (ResourceKey<Biome> biome : TEXTURED_FORTRESS_BIOMES) {
             StructurePalettes.Palette palette = palette(helper, "fortress_overworld", biome);
             Set<BlockState> walls = new HashSet<>();
@@ -763,7 +879,6 @@ public final class PaletteGameTests {
                             + " must texture its walls with multiple blocks, got "
                             + walls);
         }
-        StructurePalettes.restoreRange(previousRange);
         for (ResourceKey<Biome> biome : FORTRESS_BIOMES) {
             StructurePalettes.Palette palette = palette(helper, "fortress_overworld", biome);
             BlockState window = palette.remap(fence, BlockPos.ZERO);
@@ -1926,12 +2041,10 @@ public final class PaletteGameTests {
     private static BlockState remap(
             GameTestHelper helper, String id, ResourceKey<Biome> biome, BlockState source) {
         StructurePalettes.Palette previous = StructurePalettes.push(palette(helper, id, biome));
-        BoundingBox previousRange = StructurePalettes.pushRange(TEST_STRUCTURE);
         try {
             return StructurePalettes.remap(source, BlockPos.ZERO);
         } finally {
-            StructurePalettes.restoreRange(previousRange);
-            StructurePalettes.restore(previous);
+                StructurePalettes.restore(previous);
         }
     }
 

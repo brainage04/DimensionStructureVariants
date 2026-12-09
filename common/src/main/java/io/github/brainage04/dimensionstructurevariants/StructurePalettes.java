@@ -3,6 +3,9 @@ package io.github.brainage04.dimensionstructurevariants;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import it.unimi.dsi.fastutil.HashCommon;
+import it.unimi.dsi.fastutil.longs.Long2IntMap;
+import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongIterator;
@@ -38,6 +41,7 @@ import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
@@ -68,11 +72,8 @@ import org.jspecify.annotations.Nullable;
  */
 public final class StructurePalettes {
     private static final String DATA = "/" + DimensionStructureVariants.MOD_ID + "/palettes.json";
-    private static final int PERCENT = 100;
-    private static final int COLUMN_SHIFT = 2;
-    private static final int BLOCK_JITTER_SPAN = 5;
-    private static final long GOLDEN_GAMMA = 0x9E3779B97F4A7C15L;
-    private static final int MIX_SHIFT = 32;
+    /** Makes the depth rolls of a column's layers independent of each other. */
+    private static final long LAYER_SALT = 0x5A17L;
     private static final ThreadLocal<SurfaceWrites> SURFACE_WRITES = new ThreadLocal<>();
     private static final ThreadLocal<SurfaceWrites> IDLE_SURFACE_WRITES =
             ThreadLocal.withInitial(() -> new SurfaceWrites(true));
@@ -80,8 +81,6 @@ public final class StructurePalettes {
 
     private static final ThreadLocal<Palette> ACTIVE = new ThreadLocal<>();
 
-    /** The bounding box of the structure being placed, which a gradient reads its height from. */
-    private static final ThreadLocal<BoundingBox> RANGE = new ThreadLocal<>();
 
     /**
      * The piece being placed, so a palette can give one role a different block in the pieces it
@@ -215,6 +214,9 @@ public final class StructurePalettes {
         }
         SurfaceWrites writes = SURFACE_WRITES.get();
         if (writes != null) {
+            if (palette.layers != null && palette.layers.sources().contains(state)) {
+                writes.layered.add(pos.asLong());
+            }
             writes.geometry().put(pos.asLong(), result);
             if (!Boolean.TRUE.equals(ROOF_TEMPLATE.get())
                     && palette.walkSurfaces.containsKey(result)) {
@@ -236,7 +238,7 @@ public final class StructurePalettes {
     public static @Nullable SurfaceWrites pushSurfaceWrites(
             @Nullable Palette palette, ChunkPos chunk) {
         SurfaceWrites previous = SURFACE_WRITES.get();
-        if (palette == null || palette.walkSurfaces.isEmpty()) {
+        if (palette == null || (palette.walkSurfaces.isEmpty() && palette.layers == null)) {
             SURFACE_WRITES.remove();
         } else {
             SurfaceWrites idle = IDLE_SURFACE_WRITES.get();
@@ -264,6 +266,7 @@ public final class StructurePalettes {
     public static final class SurfaceWrites {
         private final LongSet placed = new LongLinkedOpenHashSet();
         private final LongSet supports = new LongLinkedOpenHashSet();
+        private final LongSet layered = new LongLinkedOpenHashSet();
         private final Long2ObjectMap<BlockState> geometry = new Long2ObjectOpenHashMap<>();
         private final boolean pooled;
         private boolean busy;
@@ -285,6 +288,7 @@ public final class StructurePalettes {
             this.busy = false;
             this.placed.clear();
             this.supports.clear();
+            this.layered.clear();
             this.geometry.clear();
         }
 
@@ -306,23 +310,13 @@ public final class StructurePalettes {
         }
     }
 
-    public static boolean collectingSurfaces() {
-        return SURFACE_WRITES.get() != null;
-    }
-
-    /** Makes {@code box} the structure being placed and returns the box to restore. */
-    public static @Nullable BoundingBox pushRange(@Nullable BoundingBox box) {
-        BoundingBox previous = RANGE.get();
-        restoreRange(box);
-        return previous;
-    }
-
-    public static void restoreRange(@Nullable BoundingBox box) {
-        if (box == null) {
-            RANGE.remove();
-        } else {
-            RANGE.set(box);
-        }
+    /**
+     * Whether the template of the piece being placed matters: the palette collects surface writes
+     * or names roof surfaces, which only a roof template takes.
+     */
+    public static boolean needsTemplate() {
+        Palette palette = ACTIVE.get();
+        return SURFACE_WRITES.get() != null || (palette != null && !palette.roofSurfaces.isEmpty());
     }
 
     public static boolean pushRoofTemplate(@Nullable Identifier template) {
@@ -341,8 +335,10 @@ public final class StructurePalettes {
         Palette palette = ACTIVE.get();
         if (writes == null || palette == null) return;
         BlockState mapped = palette.remap(state, pos);
+        boolean roofBlock = Boolean.TRUE.equals(ROOF_TEMPLATE.get());
+        if (roofBlock) mapped = palette.roofSurfaces.getOrDefault(mapped, mapped);
         writes.geometry().put(pos.asLong(), mapped);
-        if (!Boolean.TRUE.equals(ROOF_TEMPLATE.get()) && palette.walkSurfaces.containsKey(mapped)) {
+        if (!roofBlock && palette.walkSurfaces.containsKey(mapped)) {
             writes.supports().add(pos.asLong());
         } else {
             writes.supports().remove(pos.asLong());
@@ -372,6 +368,7 @@ public final class StructurePalettes {
             if (ignored) continue;
             placedPosition(settings, info.pos(), origin, pos);
             BlockState mapped = palette.remap(info.state(), pos);
+            if (roof) mapped = palette.roofSurfaces.getOrDefault(mapped, mapped);
             writes.geometry().put(pos.asLong(), mapped);
             if (!roof && palette.walkSurfaces.containsKey(mapped)) {
                 writes.supports().add(pos.asLong());
@@ -433,6 +430,7 @@ public final class StructurePalettes {
         private final Map<BlockState, Choice> states;
         private final Map<BlockState, BlockState> walkSurfaces;
         private final Map<BlockState, BlockState> roofSurfaces;
+        private final @Nullable CompiledLayers layers;
         private final @Nullable Choice ground;
         private final @Nullable ResourceKey<Feature> groundFeature;
         private final float groundFeatureChance;
@@ -445,6 +443,7 @@ public final class StructurePalettes {
                 Map<BlockState, Choice> states,
                 Map<BlockState, BlockState> walkSurfaces,
                 Map<BlockState, BlockState> roofSurfaces,
+                @Nullable CompiledLayers layers,
                 @Nullable Choice ground,
                 @Nullable ResourceKey<Feature> groundFeature,
                 float groundFeatureChance,
@@ -455,6 +454,7 @@ public final class StructurePalettes {
             this.states = states;
             this.walkSurfaces = walkSurfaces;
             this.roofSurfaces = roofSurfaces;
+            this.layers = layers;
             this.ground = ground;
             this.groundFeature = groundFeature;
             this.groundFeatureChance = groundFeatureChance;
@@ -466,21 +466,16 @@ public final class StructurePalettes {
 
         public BlockState remap(BlockState state, BlockPos pos) {
             Choice choice = choiceFor(state);
-            if (choice == null) return state;
-            if (!choice.isGradient()) return choice.at(pos.getX(), pos.getY(), pos.getZ());
-            BoundingBox range = RANGE.get();
-            if (range == null) {
-                throw new IllegalStateException(
-                        "A gradient palette needs the structure's height: push its bounding box");
-            }
-            return choice.atHeight(pos.getX(), pos.getY(), pos.getZ(), range);
+            return choice == null ? state : choice.at(pos.getX(), pos.getY(), pos.getZ());
         }
 
         public void finishSurfaces(WorldGenLevel level) {
-            if (walkSurfaces.isEmpty()) return;
+            if (walkSurfaces.isEmpty() && layers == null) return;
             SurfaceWrites writes = SURFACE_WRITES.get();
             if (writes == null)
                 throw new IllegalStateException("Missing structure surface placement context");
+            if (layers != null) layColumns(level, writes);
+            if (walkSurfaces.isEmpty()) return;
             BlockPos.MutableBlockPos neighbor = new BlockPos.MutableBlockPos();
             BlockPos.MutableBlockPos clearance = new BlockPos.MutableBlockPos();
             BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
@@ -505,6 +500,41 @@ public final class StructurePalettes {
                 }
             } finally {
                 SURFACE_WRITES.set(writes);
+            }
+        }
+
+        /**
+         * Lays the palette's layers on every column the placement wrote: measured down from the
+         * column's topmost block of the structure, the first layer is as many blocks deep as a roll
+         * of the column picks, then the next, and the rest keeps the weighted blocks. The depths
+         * follow from the column's position alone, and a column lies inside one chunk, so no
+         * chunk order changes them.
+         */
+        private void layColumns(WorldGenLevel level, SurfaceWrites writes) {
+            Long2IntMap tops = new Long2IntOpenHashMap();
+            tops.defaultReturnValue(Integer.MIN_VALUE);
+            BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+            for (Long2ObjectMap.Entry<BlockState> entry : writes.geometry.long2ObjectEntrySet()) {
+                BlockState written = entry.getValue();
+                if (written.isAir() || written.getBlock() instanceof LiquidBlock) continue;
+                pos.set(entry.getLongKey());
+                long column = BlockPos.asLong(pos.getX(), 0, pos.getZ());
+                if (pos.getY() > tops.get(column)) tops.put(column, pos.getY());
+            }
+            for (LongIterator iterator = writes.layered.iterator(); iterator.hasNext(); ) {
+                pos.set(iterator.nextLong());
+                long column = BlockPos.asLong(pos.getX(), 0, pos.getZ());
+                int depth = tops.get(column) - pos.getY();
+                int start = 0;
+                for (int i = 0; i < layers.states().length; i++) {
+                    int span = layers.maximum()[i] - layers.minimum()[i] + 1;
+                    long roll = HashCommon.mix(column + LAYER_SALT * (i + 1));
+                    start += layers.minimum()[i] + (int) Math.floorMod(roll, (long) span);
+                    if (depth < start) {
+                        level.setBlock(pos, layers.states()[i], Block.UPDATE_CLIENTS);
+                        break;
+                    }
+                }
             }
         }
 
@@ -590,6 +620,8 @@ public final class StructurePalettes {
             Set<BlockState> targets = new LinkedHashSet<>();
             for (Choice choice : states.values()) targets.addAll(choice.states());
             targets.addAll(walkSurfaces.values());
+            targets.addAll(roofSurfaces.values());
+            if (layers != null) targets.addAll(java.util.Arrays.asList(layers.states()));
             if (accent != null) {
                 for (Choice choice : accent.states().values()) targets.addAll(choice.states());
             }
@@ -649,65 +681,14 @@ public final class StructurePalettes {
         private final BlockState[] states;
         private final WeightedPick pick;
 
-        /** Percent of a structure's height each band ends at, or null for a weighted choice. */
-        private final int @Nullable [] bandEnds;
-
-        private final int jitterPercent;
-
         private Choice(BlockState[] states, int[] weights) {
             this.states = states;
             this.pick = new WeightedPick(weights);
-            this.bandEnds = null;
-            this.jitterPercent = 0;
-        }
-
-        /** Bands from the bottom of a structure to its top, the share of each in percent. */
-        private Choice(BlockState[] states, int[] shares, int jitterPercent) {
-            this.states = states;
-            this.pick = new WeightedPick(shares);
-            this.bandEnds = new int[shares.length];
-            int end = 0;
-            for (int i = 0; i < shares.length; i++) {
-                end += shares[i];
-                this.bandEnds[i] = end;
-            }
-            this.jitterPercent = jitterPercent;
-        }
-
-        public boolean isGradient() {
-            return bandEnds != null;
         }
 
         public BlockState at(int x, int y, int z) {
-            if (bandEnds != null) {
-                throw new IllegalStateException("A gradient choice needs the structure's height");
-            }
             if (states.length == 1) return states[0];
             return pick(BlockPos.asLong(x, y, z));
-        }
-
-        /**
-         * The band at height {@code y} of a structure spanning {@code range}: the share of the
-         * height from the bottom, moved by the jitter of the 4 by 4 column (so a boundary is ragged
-         * in steps of a few blocks) and by a little more for the single block.
-         */
-        public BlockState atHeight(int x, int y, int z, BoundingBox range) {
-            int height = range.maxY() - range.minY() + 1;
-            double share = PERCENT * (double) (y - range.minY()) / height;
-            int span = 2 * jitterPercent + 1;
-            long column = mix(BlockPos.asLong(x >> COLUMN_SHIFT, 0, z >> COLUMN_SHIFT));
-            long block = mix(BlockPos.asLong(x, y, z));
-            share += Math.floorMod(column, (long) span) - jitterPercent;
-            share += Math.floorMod(block, (long) BLOCK_JITTER_SPAN) - BLOCK_JITTER_SPAN / 2;
-            for (int i = 0; i < bandEnds.length; i++) {
-                if (share < bandEnds[i]) return states[i];
-            }
-            return states[states.length - 1];
-        }
-
-        private static long mix(long seed) {
-            long mixed = seed * GOLDEN_GAMMA;
-            return mixed ^ (mixed >>> MIX_SHIFT);
         }
 
         /** The state a roll of {@code seed} lands on, each state as often as its weight says. */
@@ -779,7 +760,7 @@ public final class StructurePalettes {
             Map<String, Map<String, Integer>> blocks,
             Map<String, String> walkSurfaces,
             Map<String, String> roofSurfaces,
-            @Nullable Gradient gradient,
+            @Nullable ColumnLayers columnLayers,
             Map<String, Integer> ground,
             String groundFeature,
             float groundFeatureChance,
@@ -788,13 +769,14 @@ public final class StructurePalettes {
             float vines) {}
 
     /**
-     * Roles whose block depends on the height in the structure, from its bottom to its top: the
-     * bands in order, each taking its share of the height, with the boundaries moved by up to
-     * {@code jitterPercent} so they are ragged.
+     * Roles whose blocks are laid in layers from the top of each column of the structure: the
+     * {@code layers} in order (each as many blocks deep as a roll of the column picks between its
+     * minimum and maximum), and the rest of the column with the weighted {@code rest} blocks.
      */
-    private record Gradient(Set<String> roles, List<Band> bands, int jitterPercent) {}
+    private record ColumnLayers(
+            Set<String> roles, List<Layer> layers, Map<String, Integer> rest) {}
 
-    private record Band(String block, int share) {}
+    private record Layer(String block, int min, int max) {}
 
     /** The roles' blocks in the named pieces, so a part of the structure reads as its own. */
     private record PieceAccent(Set<Identifier> pieces, Map<String, Map<String, Integer>> blocks) {}
@@ -908,7 +890,7 @@ public final class StructurePalettes {
         Map<String, Map<String, Integer>> blocks = new LinkedHashMap<>();
         Map<String, String> walkSurfaces = new LinkedHashMap<>();
         Map<String, String> roofSurfaces = new LinkedHashMap<>();
-        Gradient gradient = null;
+        ColumnLayers columnLayers = null;
         Map<String, Integer> ground = null;
         String feature = null;
         float chance = 0.0F;
@@ -920,7 +902,7 @@ public final class StructurePalettes {
             blocks.putAll(parent.blocks());
             walkSurfaces.putAll(parent.walkSurfaces());
             roofSurfaces.putAll(parent.roofSurfaces());
-            gradient = parent.gradient();
+            columnLayers = parent.columnLayers();
             ground = parent.ground();
             feature = parent.groundFeature();
             chance = parent.groundFeatureChance();
@@ -952,47 +934,49 @@ public final class StructurePalettes {
                 roofSurfaces.put(entry.getKey(), target);
             }
         }
-        if (object.has("gradient")) {
-            JsonObject spec = object.getAsJsonObject("gradient");
-            Set<String> gradientRoles = new LinkedHashSet<>();
+        if (object.has("column_layers")) {
+            JsonObject spec = object.getAsJsonObject("column_layers");
+            Set<String> layerRoles = new LinkedHashSet<>();
             for (JsonElement role : spec.getAsJsonArray("roles")) {
                 String roleName = role.getAsString();
-                if (!blocks.containsKey(roleName)) {
+                if (blocks.get(roleName) == null) {
                     throw new IllegalStateException(
                             "Palette "
                                     + name
-                                    + " gives a gradient to the unknown role "
-                                    + roleName);
+                                    + " lays layers on the role "
+                                    + roleName
+                                    + ", which has no block");
                 }
-                gradientRoles.add(roleName);
+                layerRoles.add(roleName);
             }
-            List<Band> bands = new ArrayList<>();
-            int total = 0;
-            for (JsonElement element : spec.getAsJsonArray("bands")) {
-                JsonObject band = element.getAsJsonObject();
-                block(band.get("block").getAsString());
-                int share = band.get("share").getAsInt();
-                if (share <= 0) {
+            if (layerRoles.isEmpty()) {
+                throw new IllegalStateException("Palette " + name + " lays layers on no role");
+            }
+            List<Layer> layers = new ArrayList<>();
+            for (JsonElement element : spec.getAsJsonArray("layers")) {
+                JsonObject layer = element.getAsJsonObject();
+                String layerBlock = layer.get("block").getAsString();
+                block(layerBlock);
+                int min = layer.get("min").getAsInt();
+                int max = layer.get("max").getAsInt();
+                if (min < 1 || max < min) {
                     throw new IllegalStateException(
-                            "Palette " + name + " gives a gradient band the share " + share);
+                            "Palette " + name + " gives a layer the depth " + min + " to " + max);
                 }
-                total += share;
-                bands.add(new Band(band.get("block").getAsString(), share));
+                layers.add(new Layer(layerBlock, min, max));
             }
-            if (total != PERCENT) {
-                throw new IllegalStateException(
-                        "The gradient bands of palette " + name + " add up to " + total);
+            if (layers.isEmpty()) {
+                throw new IllegalStateException("Palette " + name + " has no layers");
             }
-            int jitter = spec.get("jitter").getAsInt();
-            if (jitter < 0 || jitter > PERCENT) {
-                throw new IllegalStateException(
-                        "Palette " + name + " gives its gradient the jitter " + jitter);
+            Map<String, Integer> rest = weights(name, spec.get("rest"));
+            if (rest == null) {
+                throw new IllegalStateException("Palette " + name + " names no rest blocks");
             }
-            gradient =
-                    new Gradient(
-                            Collections.unmodifiableSet(gradientRoles),
-                            Collections.unmodifiableList(bands),
-                            jitter);
+            columnLayers =
+                    new ColumnLayers(
+                            Collections.unmodifiableSet(layerRoles),
+                            Collections.unmodifiableList(layers),
+                            rest);
         }
         if (object.has("ground")) ground = weights(name, object.get("ground"));
         if (object.has("ground_feature")) {
@@ -1054,7 +1038,7 @@ public final class StructurePalettes {
                 Collections.unmodifiableMap(blocks),
                 Collections.unmodifiableMap(walkSurfaces),
                 Collections.unmodifiableMap(roofSurfaces),
-                gradient,
+                columnLayers,
                 ground,
                 feature,
                 chance,
@@ -1158,14 +1142,17 @@ public final class StructurePalettes {
                 roofSurfaces.put(state, convert(state, target));
             }
         }
+        Set<BlockState> layerSources = Collections.newSetFromMap(new IdentityHashMap<>());
         boolean lava = false;
         for (Map.Entry<String, String> entry : roles.entrySet()) {
             Map<String, Integer> target = palette.blocks().get(entry.getValue());
             if (target == null) continue;
             for (String block : target.keySet()) lava |= block(block) == Blocks.LAVA;
-            Gradient gradient = palette.gradient();
-            if (gradient != null && gradient.roles().contains(entry.getValue())) {
-                addGradient(states, block(entry.getKey()), gradient);
+            ColumnLayers layers = palette.columnLayers();
+            if (layers != null && layers.roles().contains(entry.getValue())) {
+                // Placed as the rest blocks, then the layers go on once the column is complete.
+                addMappings(states, block(entry.getKey()), layers.rest());
+                layerSources.addAll(block(entry.getKey()).getStateDefinition().getPossibleStates());
             } else {
                 addMappings(states, block(entry.getKey()), target);
             }
@@ -1206,6 +1193,7 @@ public final class StructurePalettes {
                 Collections.unmodifiableMap(states),
                 Collections.unmodifiableMap(walkSurfaces),
                 Collections.unmodifiableMap(roofSurfaces),
+                compileLayers(palette.columnLayers(), layerSources),
                 ground,
                 feature,
                 palette.groundFeatureChance(),
@@ -1245,18 +1233,25 @@ public final class StructurePalettes {
         return BuiltInRegistries.BLOCK.getValue(key);
     }
 
-    private static void addGradient(
-            Map<BlockState, Choice> states, Block source, Gradient gradient) {
-        int[] shares = new int[gradient.bands().size()];
-        for (int i = 0; i < shares.length; i++) shares[i] = gradient.bands().get(i).share();
-        for (BlockState state : source.getStateDefinition().getPossibleStates()) {
-            BlockState[] bands = new BlockState[shares.length];
-            for (int i = 0; i < bands.length; i++) {
-                bands[i] = convert(state, block(gradient.bands().get(i).block()));
-            }
-            states.put(state, new Choice(bands, shares, gradient.jitterPercent()));
+    private static @Nullable CompiledLayers compileLayers(
+            @Nullable ColumnLayers layers, Set<BlockState> sources) {
+        if (layers == null) return null;
+        int count = layers.layers().size();
+        BlockState[] states = new BlockState[count];
+        int[] minimum = new int[count];
+        int[] maximum = new int[count];
+        for (int i = 0; i < count; i++) {
+            Layer layer = layers.layers().get(i);
+            states[i] = block(layer.block()).defaultBlockState();
+            minimum[i] = layer.min();
+            maximum[i] = layer.max();
         }
+        return new CompiledLayers(sources, states, minimum, maximum);
     }
+
+    /** The layers of a palette: the vanilla states they replace and each layer's block and depth. */
+    private record CompiledLayers(
+            Set<BlockState> sources, BlockState[] states, int[] minimum, int[] maximum) {}
 
     private static void addMappings(
             Map<BlockState, Choice> states, Block source, Map<String, Integer> targets) {

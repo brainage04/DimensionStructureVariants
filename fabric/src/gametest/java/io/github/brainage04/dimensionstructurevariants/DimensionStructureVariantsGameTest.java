@@ -70,6 +70,11 @@ public final class DimensionStructureVariantsGameTest {
     }
 
     @GameTest
+    public void frozenColumnsAreLayeredFromTheTop(GameTestHelper helper) {
+        PaletteGameTests.frozenColumnsAreLayeredFromTheTop(helper);
+    }
+
+    @GameTest
     public void noPaletteBlockIsAWall(GameTestHelper helper) {
         PaletteGameTests.noPaletteBlockIsAWall(helper);
     }
