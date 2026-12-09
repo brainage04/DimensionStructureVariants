@@ -138,6 +138,25 @@ class PictureFramingTest {
     }
 
     @Example
+    void aTightFramingCoversTheFrameAndAFarCameraDoesNot() {
+        java.util.List<PictureFraming.Point> points = stage(0, 0, 100, 100, 30);
+        PictureFraming.Framing framing = PictureFraming.frame(points, FOV, ASPECT, MARGIN, ELEVATION);
+        assertTrue(PictureFraming.coverage(points, framing.pose(), FOV, ASPECT) > 0.95D);
+        ShowcaseCamera.Pose pose = framing.pose();
+        double yaw = Math.toRadians(pose.yaw());
+        double pitch = Math.toRadians(pose.pitch());
+        double back = 400.0D;
+        ShowcaseCamera.Pose far =
+                new ShowcaseCamera.Pose(
+                        pose.x() + back * Math.sin(yaw) * Math.cos(pitch),
+                        pose.y() + back * Math.sin(pitch),
+                        pose.z() - back * Math.cos(yaw) * Math.cos(pitch),
+                        pose.yaw(),
+                        pose.pitch());
+        assertTrue(PictureFraming.coverage(points, far, FOV, ASPECT) < 0.5D);
+    }
+
+    @Example
     void anAxisAlignedViewIsRefused() {
         assertThrows(
                 IllegalStateException.class,

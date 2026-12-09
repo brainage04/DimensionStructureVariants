@@ -198,19 +198,9 @@ public final class DimensionStructureVariantsFilm {
     /** How steeply the picture camera looks down, in degrees below the horizon. */
     private static final double PICTURE_ELEVATION_DEGREES = 45.0D;
 
-    /** Chunks of ground the pictures show on every side of the structure's chunks. */
-    private static final int PICTURE_PADDING_CHUNKS = 1;
+    /** The least share of the picture's width or height the structure's box must cover. */
+    private static final double PICTURE_MIN_COVERAGE = 0.7D;
 
-    /** Blocks under the ground's top that a picture's box keeps, so the ground's edge shows. */
-    private static final int PICTURE_GROUND_EDGE_BLOCKS = 5;
-
-    /** Blocks under a stage without ground of its own (the End) that its picture keeps. */
-    private static final int PICTURE_UNGROUNDED_DEPTH_BLOCKS = 32;
-
-    /**
-     * Chunks at the edge of the loaded rectangle the client never builds (a section is built once
-     * its neighbours are on the client): the picture shows the rectangle without them.
-     */
     private static final int UNBUILT_BORDER_CHUNKS = 1;
 
     /** {@code DSV_GALLERY} value that saves only the palette pictures. */
@@ -3074,49 +3064,26 @@ public final class DimensionStructureVariantsFilm {
     }
 
     /**
-     * The camera of the palette pictures: 45 degrees down, as close as it can stand with every
-     * chunk that holds a block of the structure, and {@link #PICTURE_PADDING_CHUNKS} more on every
-     * side, inside the image, from the ground's edge to the structure's top (the solve is {@link
-     * PictureFraming}). The structure is in the middle of the picture with the same padding all
-     * around.
+     * The camera of the palette pictures: 45 degrees down along the diagonal that shows the most of
+     * the structure, as close as it can stand with the box of the structure's own blocks inside
+     * the image (the solve is {@link PictureFraming}). The stage's padding only loads chunks.
      */
     private static PictureShot picturePose(Build build, Stage stage, double halfFov) {
-        double bottom =
-                stage.hasGround()
-                        ? build.groundY + 1 - PICTURE_GROUND_EDGE_BLOCKS
-                        : build.occupied.minY() - PICTURE_UNGROUNDED_DEPTH_BLOCKS;
-        // The rectangle of chunks that hold a block of the structure, with PICTURE_PADDING_CHUNKS
-        // more on every side (inside the chunks the client builds), from the ground's edge to the
-        // structure's top: the structure sits in the middle of the picture with the same padding
-        // on each side.
-        if (build.structureChunks.isEmpty()) {
-            throw new AssertionError(stage.id() + ": no chunk holds a block of the structure");
+        int[][] blocks = structureBlocks(build);
+        if (blocks.length == 0) {
+            throw new AssertionError(stage.id() + ": the structure has no block to frame");
         }
-        ChunkRange drawn = drawnChunks(build.padded);
-        int minChunkX = Integer.MAX_VALUE;
-        int maxChunkX = Integer.MIN_VALUE;
-        int minChunkZ = Integer.MAX_VALUE;
-        int maxChunkZ = Integer.MIN_VALUE;
-        for (ChunkPos chunk : build.structureChunks) {
-            minChunkX = Math.min(minChunkX, chunk.x());
-            maxChunkX = Math.max(maxChunkX, chunk.x());
-            minChunkZ = Math.min(minChunkZ, chunk.z());
-            maxChunkZ = Math.max(maxChunkZ, chunk.z());
+        int[] low = {Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE};
+        int[] high = {Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE};
+        for (int[] block : blocks) {
+            for (int axis = 0; axis < low.length; axis++) {
+                low[axis] = Math.min(low[axis], block[axis]);
+                high[axis] = Math.max(high[axis], block[axis]);
+            }
         }
-        ChunkRange shown =
-                new ChunkRange(
-                        Math.max(drawn.minX(), minChunkX - PICTURE_PADDING_CHUNKS),
-                        Math.min(drawn.maxX(), maxChunkX + PICTURE_PADDING_CHUNKS),
-                        Math.max(drawn.minZ(), minChunkZ - PICTURE_PADDING_CHUNKS),
-                        Math.min(drawn.maxZ(), maxChunkZ + PICTURE_PADDING_CHUNKS));
         List<PictureFraming.Point> points =
                 PictureFraming.corners(
-                        SectionPos.sectionToBlockCoord(shown.minX()),
-                        bottom,
-                        SectionPos.sectionToBlockCoord(shown.minZ()),
-                        SectionPos.sectionToBlockCoord(shown.maxX() + 1),
-                        build.occupied.maxY() + 1,
-                        SectionPos.sectionToBlockCoord(shown.maxZ() + 1));
+                        low[0], low[1], low[2], high[0] + 1, high[1] + 1, high[2] + 1);
         double verticalFov = 2.0D * (halfFov + FOV_EDGE_MARGIN_DEGREES);
         List<PictureFraming.Framing> candidates =
                 PictureFraming.diagonals(
@@ -3125,7 +3092,6 @@ public final class DimensionStructureVariantsFilm {
                         (double) QHD_WIDTH / QHD_HEIGHT,
                         PICTURE_MARGIN,
                         PICTURE_ELEVATION_DEGREES);
-        int[][] blocks = structureBlocks(build);
         PictureFraming.Framing framing = null;
         int mostSeen = -1;
         for (PictureFraming.Framing candidate : candidates) {
@@ -3165,7 +3131,7 @@ public final class DimensionStructureVariantsFilm {
                         framing.azimuthDegrees(),
                         verticalFov,
                         build.structureChunks.size(),
-                        build.occupied.maxY()));
+                        high[1]));
         return new PictureShot(pose, verticalFov, points, framing.azimuthDegrees());
     }
 
@@ -3280,6 +3246,23 @@ public final class DimensionStructureVariantsFilm {
                                     });
             PictureFraming.requireDiagonalView(
                     drawnLook[0], drawnLook[1], PICTURE_ELEVATION_DEGREES);
+            double coverage =
+                    PictureFraming.coverage(
+                            shot.points(),
+                            held,
+                            drawnFov,
+                            (double) QHD_WIDTH / QHD_HEIGHT);
+            System.out.println(
+                    String.format(
+                            Locale.ROOT, "[DSV] picture %s coverage %.2f", stage.id(), coverage));
+            if (coverage < PICTURE_MIN_COVERAGE) {
+                throw new AssertionError(
+                        stage.id()
+                                + ": the structure covers only "
+                                + coverage
+                                + " of the picture's width or height, not "
+                                + PICTURE_MIN_COVERAGE);
+            }
             for (PictureSize size : PICTURE_SIZES) {
                 Path file =
                         context.takeScreenshot(
