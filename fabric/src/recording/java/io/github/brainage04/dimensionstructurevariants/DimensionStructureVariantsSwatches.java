@@ -101,6 +101,31 @@ public final class DimensionStructureVariantsSwatches {
     private static final int STABLE_TICKS = 20;
     private static final float TEXT_VIEW_RANGE = 8.0F;
 
+    /** Marks a cell that sets its block into a small sandstone wall. */
+    private static final String WALL = "wall";
+
+    /** The palette name of the extra board that compares lamp and gilded candidates. */
+    private static final String CANDIDATES = "warm_ocean-lamp-candidates";
+
+    private static final String[] LAMP_CANDIDATES = {
+        "sea_lantern",
+        "ochre_froglight",
+        "glowstone",
+        "shroomlight",
+        "redstone_lamp",
+        "verdant_froglight",
+        "pearlescent_froglight"
+    };
+
+    private static final String[] GILDED_CANDIDATES = {
+        "chiseled_sandstone",
+        "cut_sandstone",
+        "gold_block",
+        "raw_gold_block",
+        "chiseled_red_sandstone",
+        "smooth_sandstone"
+    };
+
     private static final Block BACKDROP = Blocks.CONCRETE.white();
     private static final Block PEDESTAL = Blocks.CONCRETE.gray();
 
@@ -109,7 +134,12 @@ public final class DimensionStructureVariantsSwatches {
     private record Entry(BlockState state, String label) {}
 
     private record Cell(String header, Entry vanilla, List<Entry> to, String note) {
+        boolean wall() {
+            return WALL.equals(note);
+        }
+
         int columns() {
+            if (wall()) return 1;
             int count = (vanilla == null ? 0 : 1) + Math.max(to.size(), 1);
             return Math.max(count, note == null ? 1 : 2);
         }
@@ -270,6 +300,9 @@ public final class DimensionStructureVariantsSwatches {
         }
         List<Board> boards = new ArrayList<>();
         for (Spec spec : specs) boards.add(board(root, palettes, spec));
+        if (only == null || List.of(only.split(",")).contains(CANDIDATES)) {
+            boards.add(candidates());
+        }
         return boards;
     }
 
@@ -380,6 +413,31 @@ public final class DimensionStructureVariantsSwatches {
                         + spec.palette()
                         + "\\nvanilla block on the left, the block the palette places on the right";
         return new Board(spec.structure(), spec.palette(), cells, title);
+    }
+
+    /** Lamp and gilded candidates for the warm ocean bastion, each set into a sandstone wall. */
+    private static Board candidates() {
+        List<Cell> cells = new ArrayList<>();
+        for (String id : LAMP_CANDIDATES) {
+            cells.add(candidateCell("lamp candidate", id));
+        }
+        for (String id : GILDED_CANDIDATES) {
+            cells.add(candidateCell("gilded candidate", id));
+        }
+        return new Board(
+                "bastion",
+                CANDIDATES,
+                cells,
+                "bastion_warm_ocean candidates for the lamp and gilded roles, set in sandstone"
+                        + "\\nthe wall is sandstone, cut sandstone and smooth sandstone");
+    }
+
+    private static Cell candidateCell(String header, String id) {
+        BlockState state = block(id).defaultBlockState();
+        if (state.hasProperty(BlockStateProperties.LIT)) {
+            state = state.setValue(BlockStateProperties.LIT, true);
+        }
+        return new Cell(header, null, List.of(new Entry(state, label(id))), WALL);
     }
 
     private static void addSurfaces(List<Cell> cells, JsonObject raw, String key, String header) {
@@ -620,6 +678,19 @@ public final class DimensionStructureVariantsSwatches {
         List<Entry> items = new ArrayList<>();
         if (cell.vanilla() != null) items.add(cell.vanilla());
         items.addAll(cell.to());
+        if (cell.wall()) {
+            Entry item = cell.to().get(0);
+            placeWall(level, item.state(), x0 + 1, baseY + LABEL_HEIGHT);
+            texts += text(server, item.label(), x0 + COLUMN / 2.0D, baseY + 0.2D, TEXT_SCALE);
+            texts +=
+                    text(
+                            server,
+                            cell.header(),
+                            x0 + COLUMN / 2.0D,
+                            baseY + LABEL_HEIGHT + 3.4D,
+                            TEXT_SCALE);
+            return texts;
+        }
         for (Entry item : items) {
             double centre = x0 + column * COLUMN + COLUMN / 2.0D;
             if (item.state() != null && !item.state().isAir()) {
@@ -653,6 +724,30 @@ public final class DimensionStructureVariantsSwatches {
                         baseY + LABEL_HEIGHT + 3.4D,
                         TEXT_SCALE);
         return texts;
+    }
+
+    /** Three by three: sandstone, cut and smooth sandstone round the candidate in the middle. */
+    private static void placeWall(ServerLevel level, BlockState candidate, int centreX, int y) {
+        Block[][] rows = {
+            {Blocks.CUT_SANDSTONE, Blocks.SANDSTONE, Blocks.CUT_SANDSTONE},
+            {Blocks.SANDSTONE, null, Blocks.SMOOTH_SANDSTONE},
+            {Blocks.SMOOTH_SANDSTONE, Blocks.CUT_SANDSTONE, Blocks.SANDSTONE}
+        };
+        for (int row = 0; row < rows.length; row++) {
+            for (int column = 0; column < rows[row].length; column++) {
+                BlockState state =
+                        rows[row][column] == null
+                                ? candidate
+                                : rows[row][column].defaultBlockState();
+                level.setBlock(
+                        new BlockPos(
+                                centreX - 1 + column,
+                                y + rows.length - 1 - row,
+                                BOARD_Z + 1),
+                        state,
+                        PLACE_FLAGS);
+            }
+        }
     }
 
     private static void placeItem(
