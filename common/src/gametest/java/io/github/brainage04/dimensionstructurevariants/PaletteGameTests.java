@@ -98,7 +98,7 @@ public final class PaletteGameTests {
                             .setValue(BlockStateProperties.EAST, east)
                             .setValue(BlockStateProperties.SOUTH, south)
                             .setValue(BlockStateProperties.WEST, west)
-                            .setValue(BlockStateProperties.WATERLOGGED, true));
+                            .setValue(BlockStateProperties.WATERLOGGED, false));
             BlockState netherFence =
                     Blocks.NETHER_BRICK_FENCE
                             .defaultBlockState()
@@ -592,7 +592,7 @@ public final class PaletteGameTests {
                         .defaultBlockState()
                         .setValue(BlockStateProperties.EAST, true)
                         .setValue(BlockStateProperties.WATERLOGGED, true),
-                Blocks.NETHER_BRICK_FENCE
+                Blocks.CRIMSON_FENCE
                         .defaultBlockState()
                         .setValue(BlockStateProperties.EAST, true)
                         .setValue(BlockStateProperties.WATERLOGGED, false));
