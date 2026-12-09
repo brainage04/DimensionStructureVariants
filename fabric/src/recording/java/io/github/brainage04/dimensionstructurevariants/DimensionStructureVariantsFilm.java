@@ -1534,13 +1534,12 @@ public final class DimensionStructureVariantsFilm {
                                 .mapToInt(piece -> piece.getBoundingBox().minY())
                                 .min()
                                 .orElseThrow();
-                int keel =
-                        pieces.stream()
-                                .filter(EndShipMooring::isShip)
-                                .mapToInt(piece -> piece.getBoundingBox().minY())
-                                .min()
-                                .orElseThrow();
-                int requiredDepth = EndShipMooring.SHIP_DRAFT + keel - bottom;
+                int requiredDepth =
+                        surface
+                                + SEA_DEPTH
+                                - bottom
+                                - EndShipMooring.shift(pieces, surface + SEA_DEPTH)
+                                        .orElseThrow();
                 if (requiredDepth <= DEEP_PREVIEW_DEPTH) continue;
                 for (int depth : new int[] {DEEP_PREVIEW_DEPTH, SHALLOW_PREVIEW_DEPTH}) {
                     Structure.GenerationContext shallow =
