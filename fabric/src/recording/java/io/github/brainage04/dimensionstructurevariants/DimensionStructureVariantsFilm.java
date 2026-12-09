@@ -193,7 +193,7 @@ public final class DimensionStructureVariantsFilm {
     private static final double FOV_EDGE_MARGIN_DEGREES = 2.0D;
 
     /** Share of the half-view left empty at each edge of a picture. */
-    private static final double PICTURE_MARGIN = 0.03D;
+    private static final double PICTURE_MARGIN = 0.01D;
 
     /** How steeply the picture camera looks down, in degrees below the horizon. */
     private static final double PICTURE_ELEVATION_DEGREES = 45.0D;
@@ -3169,10 +3169,16 @@ public final class DimensionStructureVariantsFilm {
         return new PictureShot(pose, verticalFov, points, framing.azimuthDegrees());
     }
 
-    /** Whether the block hides what is behind it in a picture: any block but air and a liquid. */
+    /**
+     * Whether the block hides what is behind it in a picture: a block that occludes its neighbours'
+     * faces (glass, leaves and bars do not). A column outside the loaded stage hides nothing.
+     */
     private static boolean blocksView(ServerLevel level, int x, int y, int z) {
-        BlockState state = level.getBlockState(new BlockPos(x, y, z));
-        return !state.isAir() && !(state.getBlock() instanceof LiquidBlock);
+        if (!stageWindow.contains(
+                SectionPos.blockToSectionCoord(x), SectionPos.blockToSectionCoord(z))) {
+            return false;
+        }
+        return level.getBlockState(new BlockPos(x, y, z)).canOcclude();
     }
 
     /**
@@ -3187,7 +3193,8 @@ public final class DimensionStructureVariantsFilm {
         for (int x = build.pieces.minX() - 4; x <= build.pieces.maxX() + 4; x++) {
             for (int z = build.pieces.minZ() - 4; z <= build.pieces.maxZ() + 4; z++) {
                 for (int y = lowest; y <= build.occupied.maxY(); y++) {
-                    if (blocksView(level, cursor.set(x, y, z).getX(), y, z)) {
+                    BlockState state = level.getBlockState(cursor.set(x, y, z));
+                    if (!state.isAir() && !(state.getBlock() instanceof LiquidBlock)) {
                         blocks.add(new int[] {x, y, z});
                     }
                 }
