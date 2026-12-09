@@ -77,20 +77,20 @@ public final class DimensionStructureVariantsSwatches {
                     | Block.UPDATE_SUPPRESS_DROPS;
 
     /** Blocks of width of one item column and the gap after a cell. */
-    private static final int COLUMN = 4;
+    private static final int COLUMN = 3;
 
-    private static final int CELL_GAP = 2;
+    private static final int CELL_GAP = 1;
 
     /** Blocks of height of one row of cells: label, pedestal, a tall item, header, gap. */
-    private static final int ROW = 8;
+    private static final int ROW = 7;
 
     private static final int LABEL_HEIGHT = 2;
-    private static final int TITLE_ROWS = 1;
-    private static final int PAD = 3;
-    private static final double TEXT_SCALE = 1.4D;
-    private static final double TITLE_SCALE = 3.0D;
-    private static final int LINE_CHARS = 17;
-    private static final double VIEW_MARGIN = 1.06D;
+    private static final int TITLE_BLOCKS = 3;
+    private static final int PAD = 2;
+    private static final double TEXT_SCALE = 1.3D;
+    private static final double TITLE_SCALE = 2.2D;
+    private static final int LINE_CHARS = 13;
+    private static final double VIEW_MARGIN = 1.03D;
     private static final int BOARD_BOTTOM = 80;
     private static final int BOARD_Z = 0;
     private static final int BACKDROP_EXTRA = 6;
@@ -101,7 +101,7 @@ public final class DimensionStructureVariantsSwatches {
     private static final int STABLE_TICKS = 20;
     private static final float TEXT_VIEW_RANGE = 8.0F;
 
-    private static final Block BACKDROP = Blocks.CONCRETE.lightGray();
+    private static final Block BACKDROP = Blocks.CONCRETE.white();
     private static final Block PEDESTAL = Blocks.CONCRETE.gray();
 
     private DimensionStructureVariantsSwatches() {}
@@ -479,6 +479,13 @@ public final class DimensionStructureVariantsSwatches {
         return placed.get(placed.size() - 1).row() + 1;
     }
 
+    /** The width the placed cells really use, without the gap after the last of a row. */
+    private static int used(List<Placed> placed) {
+        int used = 0;
+        for (Placed each : placed) used = Math.max(used, each.x() + width(each.cell()) - CELL_GAP);
+        return used;
+    }
+
     /** The row width whose board is closest to the picture's shape. */
     private static int bestRowWidth(List<Cell> cells) {
         double target = (double) WIDTH / HEIGHT;
@@ -488,8 +495,8 @@ public final class DimensionStructureVariantsSwatches {
         double bestError = Double.MAX_VALUE;
         for (int rowWidth = widest; rowWidth <= 400; rowWidth += 2) {
             List<Placed> placed = flow(cells, rowWidth);
-            double w = rowWidth + 2 * PAD;
-            double h = (rows(placed) + TITLE_ROWS) * ROW + 2 * PAD;
+            double w = used(placed) + 2 * PAD;
+            double h = rows(placed) * ROW + TITLE_BLOCKS + 2 * PAD;
             double error = Math.abs(w / h - target);
             if (error < bestError) {
                 bestError = error;
@@ -507,8 +514,8 @@ public final class DimensionStructureVariantsSwatches {
             ClientGameTestContext context, TestDedicatedServerContext server, Board board) {
         int rowWidth = bestRowWidth(board.cells());
         List<Placed> placed = flow(board.cells(), rowWidth);
-        int boardWidth = rowWidth + 2 * PAD;
-        int boardHeight = (rows(placed) + TITLE_ROWS) * ROW + 2 * PAD;
+        int boardWidth = used(placed) + 2 * PAD;
+        int boardHeight = rows(placed) * ROW + TITLE_BLOCKS + 2 * PAD;
         double centreX = boardWidth / 2.0D;
         double centreY = BOARD_BOTTOM + boardHeight / 2.0D;
         // Settle once with a camera in front so the client reports the field of view it draws with.
@@ -575,7 +582,7 @@ public final class DimensionStructureVariantsSwatches {
                     List<BlockPos> shaped = new ArrayList<>();
                     int texts = 0;
                     int top = BOARD_BOTTOM + boardHeight - PAD;
-                    texts += text(minecraftServer, board.title(), centreX, top - ROW + LABEL_HEIGHT, TITLE_SCALE);
+                    texts += text(minecraftServer, board.title(), centreX, top - TITLE_BLOCKS + 0.5D, TITLE_SCALE);
                     for (Placed each : placed) {
                         texts += build(minecraftServer, level, each, top, shaped);
                     }
@@ -607,7 +614,7 @@ public final class DimensionStructureVariantsSwatches {
             List<BlockPos> shaped) {
         Cell cell = placed.cell();
         int x0 = PAD + placed.x();
-        int baseY = top - (placed.row() + TITLE_ROWS + 1) * ROW;
+        int baseY = top - TITLE_BLOCKS - (placed.row() + 1) * ROW;
         int texts = 0;
         int column = 0;
         List<Entry> items = new ArrayList<>();
@@ -643,7 +650,7 @@ public final class DimensionStructureVariantsSwatches {
                         server,
                         header,
                         x0 + cell.columns() * COLUMN / 2.0D,
-                        baseY + LABEL_HEIGHT + 4.5D,
+                        baseY + LABEL_HEIGHT + 3.4D,
                         TEXT_SCALE);
         return texts;
     }
