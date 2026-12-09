@@ -41,7 +41,6 @@ import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
@@ -506,10 +505,10 @@ public final class StructurePalettes {
 
         /**
          * Lays the palette's layers on every column the placement wrote: measured down from the
-         * column's topmost layered block of the structure (a stair or slab that caps it does not count), the first layer is as many blocks deep as a roll
-         * of the column picks, then the next, and the rest keeps the weighted blocks. The depths
-         * follow from the column's position alone, and a column lies inside one chunk, so no chunk
-         * order changes them.
+         * column's topmost layered block of the structure (a stair or slab that caps it does not
+         * count), the first layer is as many blocks deep as a roll of the column picks, then the
+         * next, and the rest keeps the weighted blocks. The depths follow from the column's
+         * position alone, and a column lies inside one chunk, so no chunk order changes them.
          */
         private void layColumns(WorldGenLevel level, SurfaceWrites writes) {
             Long2IntMap tops = new Long2IntOpenHashMap();

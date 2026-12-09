@@ -394,7 +394,8 @@ public final class PaletteGameTests {
                         }
                     }
                 }
-                BlockState cap = level.getBlockState(origin.offset(0, OVERWRITTEN_HEIGHT - 1, COLUMN_DEPTH));
+                BlockState cap =
+                        level.getBlockState(origin.offset(0, OVERWRITTEN_HEIGHT - 1, COLUMN_DEPTH));
                 helper.assertTrue(
                         !cap.is(Blocks.SNOW_BLOCK)
                                 && !cap.is(Blocks.ICE)
