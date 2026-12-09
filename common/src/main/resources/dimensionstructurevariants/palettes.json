@@ -674,7 +674,7 @@
         "grass": "minecraft:air",
         "tall_grass": "minecraft:air",
         "liquid": "minecraft:water",
-        "workstation": "minecraft:purpur_block",
+        "workstation": null,
         "storage": "minecraft:purpur_pillar"
       }
     },
