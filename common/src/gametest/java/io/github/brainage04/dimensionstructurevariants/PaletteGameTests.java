@@ -282,7 +282,7 @@ public final class PaletteGameTests {
                 assertShare(helper, id + " ocean", counts, total, Blocks.PRISMARINE_BRICKS, 90);
                 assertShare(helper, id + " ocean", counts, total, Blocks.PRISMARINE, 10);
             }
-            BlockState banner = Blocks.MAGENTA_BANNER.defaultBlockState();
+            BlockState banner = Blocks.BANNER.magenta().defaultBlockState();
             Set<Block> banners = new HashSet<>();
             StructurePalettes.Palette frozenCity =
                     palette(helper, "end_city_overworld", Biomes.FROZEN_OCEAN);
@@ -290,7 +290,7 @@ public final class PaletteGameTests {
                 banners.add(frozenCity.remap(banner, pos).getBlock());
             }
             helper.assertTrue(
-                    banners.equals(Set.of(Blocks.LIGHT_BLUE_BANNER, Blocks.BLUE_BANNER)),
+                    banners.equals(Set.of(Blocks.BANNER.lightBlue(), Blocks.BANNER.blue())),
                     "The frozen end city's banners must be light blue and blue, got " + banners);
             assertRemap(
                     helper,
