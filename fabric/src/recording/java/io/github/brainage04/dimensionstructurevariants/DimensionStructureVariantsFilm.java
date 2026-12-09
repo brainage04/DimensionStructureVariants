@@ -199,7 +199,7 @@ public final class DimensionStructureVariantsFilm {
     private static final double PICTURE_ELEVATION_DEGREES = 45.0D;
 
     /** The least share of the picture's width or height the structure's box must cover. */
-    private static final double PICTURE_MIN_COVERAGE = 0.7D;
+    private static final double PICTURE_MIN_COVERAGE = 0.65D;
 
     private static final int UNBUILT_BORDER_CHUNKS = 1;
 
