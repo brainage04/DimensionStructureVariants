@@ -1044,14 +1044,14 @@ public final class PaletteGameTests {
                 new BlockPos(first.getMinBlockX() + 15, source.getY(), first.getMinBlockZ() + 1);
         Vec3i size = new Vec3i(6, 4, 4);
         BlockState topStair =
-                Blocks.PURPUR_STAIRS
+                Blocks.NETHER_BRICK_STAIRS
                         .defaultBlockState()
                         .setValue(BlockStateProperties.HALF, Half.TOP)
                         .setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.EAST);
         helper.assertTrue(
                 topStair.isFaceSturdy(level, source, Direction.UP),
                 "A top-half stair has a full supporting top face");
-        for (BlockState cornice : List.of(Blocks.PURPUR_BLOCK.defaultBlockState(), topStair)) {
+        for (BlockState cornice : List.of(Blocks.NETHER_BRICKS.defaultBlockState(), topStair)) {
             for (BlockPos pos : BlockPos.betweenClosed(source, source.offset(5, 3, 3))) {
                 level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
             }
@@ -1059,7 +1059,7 @@ public final class PaletteGameTests {
                 level.setBlock(source.offset(0, 0, z), cornice, 2);
                 for (int y = 0; y < size.getY(); y++) {
                     level.setBlock(
-                            source.offset(1, y, z), Blocks.PURPUR_BLOCK.defaultBlockState(), 2);
+                            source.offset(1, y, z), Blocks.NETHER_BRICKS.defaultBlockState(), 2);
                 }
             }
             for (BlockPos pos :
@@ -1080,7 +1080,7 @@ public final class PaletteGameTests {
                 if (reverse) java.util.Collections.reverse(order);
                 for (ChunkPos chunk : order) {
                     StructurePalettes.Palette palette =
-                            palette(helper, "end_city_overworld", Biomes.OCEAN);
+                            palette(helper, "fortress_overworld", Biomes.OCEAN);
                     StructurePalettes.Palette previous = StructurePalettes.push(palette);
                     StructurePalettes.SurfaceWrites previousSurfaces =
                             StructurePalettes.pushSurfaceWrites(palette, chunk);
@@ -1109,10 +1109,10 @@ public final class PaletteGameTests {
                     }
                 }
                 BlockState ledge = level.getBlockState(destination.offset(0, 0, 1));
-                // The ocean end city's stairs are dark prismarine by their own role, so only the
-                // block cornice shows whether the floor logic borrowed a buried wall.
+                // The ocean fortress converts its stairs and bricks to dark prismarine only where
+                // a floor can stand, so both cases show whether the floor logic is right.
                 helper.assertTrue(
-                        !cornice.is(Blocks.PURPUR_BLOCK)
+                        !cornice.is(Blocks.NETHER_BRICKS)
                                 || (!ledge.is(Blocks.DARK_PRISMARINE)
                                         && !ledge.is(Blocks.DARK_PRISMARINE_STAIRS)),
                         "A one-block-wide cornice must not borrow buried wall blocks as walkable floor area");
