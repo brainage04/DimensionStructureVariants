@@ -198,7 +198,7 @@ public final class DimensionStructureVariantsFilm {
     /** How steeply the picture camera looks down, in degrees below the horizon. */
     private static final double PICTURE_ELEVATION_DEGREES = 45.0D;
 
-    /** Chunks of ground the pictures show around the chunks that hold the structure. */
+    /** Chunks of ground the pictures show on every side of the structure's chunks. */
     private static final int PICTURE_PADDING_CHUNKS = 1;
 
     /** Blocks under the ground's top that a picture's box keeps, so the ground's edge shows. */
@@ -3064,52 +3064,45 @@ public final class DimensionStructureVariantsFilm {
 
     /**
      * The camera of the palette pictures: 45 degrees down, as close as it can stand with every
-     * chunk that holds a block of the structure inside the image, from the ground's edge to the
-     * structure's top (the solve is {@link PictureFraming}). Chunks without a block of the
-     * structure may be cut off.
+     * chunk that holds a block of the structure, and {@link #PICTURE_PADDING_CHUNKS} more on every
+     * side, inside the image, from the ground's edge to the structure's top (the solve is {@link
+     * PictureFraming}). The structure is in the middle of the picture with the same padding all
+     * around.
      */
     private static PictureShot picturePose(Build build, Stage stage, double halfFov) {
         double bottom =
                 stage.hasGround()
                         ? build.groundY + 1 - PICTURE_GROUND_EDGE_BLOCKS
                         : build.occupied.minY() - PICTURE_UNGROUNDED_DEPTH_BLOCKS;
-        // The chunks that hold a block of the structure, from the ground's edge to the structure's
-        // top, with a ring of PICTURE_PADDING_CHUNKS chunks of ground around them (the chunks the
-        // client builds only) so the structure has the same padding on every side. Chunks beyond
-        // the ring may fall outside the picture.
-        double ground = stage.hasGround() ? build.groundY + 1 : build.occupied.minY();
+        // The rectangle of chunks that hold a block of the structure, with PICTURE_PADDING_CHUNKS
+        // more on every side (inside the chunks the client builds), from the ground's edge to the
+        // structure's top: the structure sits in the middle of the picture with the same padding
+        // on each side.
         ChunkRange drawn = drawnChunks(build.padded);
-        Set<ChunkPos> ring = new HashSet<>();
-        List<PictureFraming.Point> points = new ArrayList<>();
+        int minChunkX = Integer.MAX_VALUE;
+        int maxChunkX = Integer.MIN_VALUE;
+        int minChunkZ = Integer.MAX_VALUE;
+        int maxChunkZ = Integer.MIN_VALUE;
         for (ChunkPos chunk : build.structureChunks) {
-            points.addAll(
-                    PictureFraming.corners(
-                            chunk.getMinBlockX(),
-                            bottom,
-                            chunk.getMinBlockZ(),
-                            chunk.getMaxBlockX() + 1,
-                            build.occupied.maxY() + 1,
-                            chunk.getMaxBlockZ() + 1));
-            for (int dx = -PICTURE_PADDING_CHUNKS; dx <= PICTURE_PADDING_CHUNKS; dx++) {
-                for (int dz = -PICTURE_PADDING_CHUNKS; dz <= PICTURE_PADDING_CHUNKS; dz++) {
-                    ChunkPos around = new ChunkPos(chunk.x() + dx, chunk.z() + dz);
-                    if (drawn.contains(around.x(), around.z())
-                            && !build.structureChunks.contains(around)) {
-                        ring.add(around);
-                    }
-                }
-            }
+            minChunkX = Math.min(minChunkX, chunk.x());
+            maxChunkX = Math.max(maxChunkX, chunk.x());
+            minChunkZ = Math.min(minChunkZ, chunk.z());
+            maxChunkZ = Math.max(maxChunkZ, chunk.z());
         }
-        for (ChunkPos chunk : ring) {
-            points.addAll(
-                    PictureFraming.corners(
-                            chunk.getMinBlockX(),
-                            bottom,
-                            chunk.getMinBlockZ(),
-                            chunk.getMaxBlockX() + 1,
-                            ground,
-                            chunk.getMaxBlockZ() + 1));
-        }
+        ChunkRange shown =
+                new ChunkRange(
+                        Math.max(drawn.minX(), minChunkX - PICTURE_PADDING_CHUNKS),
+                        Math.min(drawn.maxX(), maxChunkX + PICTURE_PADDING_CHUNKS),
+                        Math.max(drawn.minZ(), minChunkZ - PICTURE_PADDING_CHUNKS),
+                        Math.min(drawn.maxZ(), maxChunkZ + PICTURE_PADDING_CHUNKS));
+        List<PictureFraming.Point> points =
+                PictureFraming.corners(
+                        SectionPos.sectionToBlockCoord(shown.minX()),
+                        bottom,
+                        SectionPos.sectionToBlockCoord(shown.minZ()),
+                        SectionPos.sectionToBlockCoord(shown.maxX() + 1),
+                        build.occupied.maxY() + 1,
+                        SectionPos.sectionToBlockCoord(shown.maxZ() + 1));
         double verticalFov = 2.0D * (halfFov + FOV_EDGE_MARGIN_DEGREES);
         PictureFraming.Framing framing =
                 PictureFraming.frame(
