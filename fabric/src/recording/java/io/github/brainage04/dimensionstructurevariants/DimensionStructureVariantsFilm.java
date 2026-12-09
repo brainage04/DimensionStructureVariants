@@ -3136,6 +3136,39 @@ public final class DimensionStructureVariantsFilm {
         return new PictureShot(pose, verticalFov, points, framing.azimuthDegrees());
     }
 
+    /** Logs where the ocean end city's keel and lowest archway floor stand against the sea. */
+    private static void logArchway(Build build, Stage stage) {
+        Integer keel = null;
+        Integer arch = null;
+        for (net.minecraft.world.level.levelgen.structure.StructurePiece piece :
+                build.start.getPieces()) {
+            int minY = piece.getBoundingBox().minY();
+            if (EndShipMooring.isShip(piece)) keel = minY;
+            if (EndShipMooring.isBridgeEnd(piece) && (arch == null || minY < arch)) arch = minY;
+        }
+        if (keel == null || arch == null) return;
+        int sea = build.seaY;
+        int keelDepth = sea - keel;
+        int raise = EndShipMooring.SHIP_DRAFT - keelDepth;
+        System.out.println(
+                String.format(
+                        Locale.ROOT,
+                        "[DSV] %s archway: sea y %d, keel y %d (%d under), archway floor y %d"
+                                + " (%d from sea); before the raise of %d: keel y %d, archway floor"
+                                + " y %d (%d from sea); gap keel to archway floor %d",
+                        stage.id(),
+                        sea,
+                        keel,
+                        keelDepth,
+                        arch,
+                        arch - sea,
+                        raise,
+                        keel - raise,
+                        arch - raise,
+                        arch - raise - sea,
+                        arch - keel));
+    }
+
     /**
      * Whether the block hides what is behind it in a picture: a block that occludes its neighbours'
      * faces (glass, leaves and bars do not). A column outside the loaded stage hides nothing.
