@@ -432,16 +432,10 @@ public final class EndCityAtSeaGameTests {
             Layout vanilla,
             Structure.GenerationStub actual,
             String what) {
-        int dy =
-                vanilla.ship(world)
-                        .map(
-                                ship ->
-                                        flatSeaSurfaceY(world)
-                                                - SHIP_DRAFT
-                                                - ship.getBoundingBox().minY())
-                        .orElse(0);
+        int dy = EndShipMooring.shift(vanilla.pieces(), flatSeaSurfaceY(world)).orElse(0);
         helper.assertValueEqual(
                 actual.position().getY(), vanilla.floor() + dy, what + " generation origin");
+        pinArchwayAtSeaLevel(helper, world, actual, what);
         List<StructurePiece> got = pieces(actual);
         helper.assertValueEqual(got.size(), vanilla.pieces().size(), what + " piece count");
         for (int i = 0; i < got.size(); i++) {
@@ -455,6 +449,51 @@ public final class EndCityAtSeaGameTests {
                     ((TemplateStructurePiece) expected).templatePosition().offset(0, dy, 0),
                     what + " piece " + i + " moves its saved template origin too");
         }
+    }
+
+    /**
+     * The floor of the lowest bridge end (the archway at the bottom of the stairs from the water)
+     * is level with the topmost water block, unless that would put the keel less than {@link
+     * EndShipMooring#MIN_KEEL_DEPTH} under it: then the keel is that deep and the archway is below
+     * the water. The ship floats either way.
+     */
+    private static void pinArchwayAtSeaLevel(
+            GameTestHelper helper, World world, Structure.GenerationStub actual, String what) {
+        List<StructurePiece> got = pieces(actual);
+        Optional<StructurePiece> ship = got.stream().filter(world::isShip).findFirst();
+        if (ship.isEmpty()) return;
+        int sea = flatSeaSurfaceY(world);
+        int keelDepth = sea - ship.get().getBoundingBox().minY();
+        helper.assertTrue(
+                keelDepth >= EndShipMooring.MIN_KEEL_DEPTH && keelDepth <= SHIP_DRAFT,
+                what + " ship keel must be 1 to 3 blocks under the water, got " + keelDepth);
+        OptionalInt arch =
+                got.stream()
+                        .filter(piece -> piece.getBoundingBox().minY() <= sea)
+                        .filter(
+                                piece ->
+                                        piece
+                                                        instanceof
+                                                        io.github.brainage04.dimensionstructurevariants
+                                                                .mixin.TemplateStructurePieceAccess
+                                                                access
+                                                && EndShipMooring.BRIDGE_END_TEMPLATE.equals(
+                                                        access
+                                                                .dimensionstructurevariants$templateLocation()))
+                        .mapToInt(piece -> piece.getBoundingBox().minY())
+                        .min();
+        if (arch.isEmpty()) return;
+        helper.assertTrue(
+                arch.getAsInt() == sea || keelDepth == EndShipMooring.MIN_KEEL_DEPTH,
+                what
+                        + " archway floor y "
+                        + arch.getAsInt()
+                        + " must be at sea level "
+                        + sea
+                        + " or the keel must be "
+                        + EndShipMooring.MIN_KEEL_DEPTH
+                        + " under it, keel depth "
+                        + keelDepth);
     }
 
     /** The vanilla End city with the settings of the ocean city. */
@@ -655,10 +694,13 @@ public final class EndCityAtSeaGameTests {
             Optional<StructurePiece> ship =
                     pieces(inIce.get()).stream().filter(frozen::isShip).findFirst();
             if (ship.isEmpty()) continue;
-            helper.assertValueEqual(
-                    ship.get().getBoundingBox().minY(),
-                    flatSeaSurfaceY(frozen) - SHIP_DRAFT,
-                    "the keel of the frozen ocean ship with structure seed " + seed);
+            int keelDepth = flatSeaSurfaceY(frozen) - ship.get().getBoundingBox().minY();
+            helper.assertTrue(
+                    keelDepth >= EndShipMooring.MIN_KEEL_DEPTH && keelDepth <= SHIP_DRAFT,
+                    "the keel of the frozen ocean ship with structure seed "
+                            + seed
+                            + " must be 1 to 3 blocks under the water, got "
+                            + keelDepth);
             afloat++;
         }
         helper.assertTrue(afloat >= MIN_STARTS, "the seeds held " + afloat + " ships afloat");
@@ -680,7 +722,7 @@ public final class EndCityAtSeaGameTests {
             Layout layout = world.layout(FLAT_CHUNK, seed);
             Optional<StructurePiece> ship = layout.ship(world);
             if (ship.isEmpty()) continue;
-            int dy = flatSeaSurfaceY(world) - SHIP_DRAFT - ship.get().getBoundingBox().minY();
+            int dy = EndShipMooring.shift(layout.pieces(), flatSeaSurfaceY(world)).orElseThrow();
             boolean buried =
                     layout.pieces().stream()
                             .anyMatch(piece -> piece.getBoundingBox().minY() + dy < layout.floor());
@@ -726,7 +768,7 @@ public final class EndCityAtSeaGameTests {
             if (world.city().findValidGenerationPoint(world.context(FLAT_CHUNK, seed)).isEmpty()) {
                 continue;
             }
-            int dy = flatSeaSurfaceY(world) - SHIP_DRAFT - ship.get().getBoundingBox().minY();
+            int dy = EndShipMooring.shift(layout.pieces(), flatSeaSurfaceY(world)).orElseThrow();
             int bottom =
                     layout.pieces().stream()
                             .mapToInt(piece -> piece.getBoundingBox().minY() + dy)
