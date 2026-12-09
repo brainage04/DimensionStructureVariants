@@ -308,7 +308,7 @@ public final class PaletteGameTests {
 
     /**
      * In a frozen ocean fortress and bastion every column is laid out from its topmost block: 1 to
-     * 3 snow blocks, then 3 to 5 ice, then ice and packed ice about half each, with the depths
+     * 3 snow blocks, then 3 to 5 ice, then packed ice over blue ice (each half of what is left), with the depths
      * varying by column and not by chunk order. The columns are placed by a real structure start.
      */
     public static void frozenColumnsAreLayeredFromTheTop(GameTestHelper helper) {
@@ -352,10 +352,7 @@ public final class PaletteGameTests {
                 for (ChunkPos each : order) place(level, start, each);
                 List<List<BlockState>> columns = new ArrayList<>();
                 Set<Integer> snowDepths = new HashSet<>();
-                int nearSamples = 0;
-                int nearPacked = 0;
-                int farSamples = 0;
-                int farPacked = 0;
+                Set<Integer> iceDepths = new HashSet<>();
                 for (int dx = 0; dx < COLUMN_LENGTH; dx++) {
                     for (int dz = 0; dz < COLUMN_DEPTH; dz++) {
                         int height = columnHeight(dx, dz);
@@ -373,52 +370,42 @@ public final class PaletteGameTests {
                                 snow >= 1 && snow <= MAX_SNOW_DEPTH,
                                 where + " must start with 1 to 3 snow blocks, got " + snow);
                         snowDepths.add(snow);
-                        for (int depth = snow; depth < snow + MIN_ICE_DEPTH; depth++) {
-                            helper.assertTrue(
-                                    column.get(depth).is(Blocks.ICE),
-                                    where + " must have ice right under the snow, got " + column);
+                        int iceDepth = 0;
+                        while (snow + iceDepth < column.size()
+                                && column.get(snow + iceDepth).is(Blocks.ICE)) {
+                            iceDepth++;
                         }
-                        for (int depth = snow + MIN_ICE_DEPTH; depth < column.size(); depth++) {
-                            BlockState state = column.get(depth);
+                        helper.assertTrue(
+                                iceDepth >= MIN_ICE_DEPTH && iceDepth <= MAX_ICE_DEPTH,
+                                where + " must have 3 to 5 ice blocks under the snow, got " + column);
+                        iceDepths.add(iceDepth);
+                        int remaining = column.size() - snow - iceDepth;
+                        int packed = (remaining + 1) / 2;
+                        for (int i = 0; i < remaining; i++) {
+                            Block expected = i < packed ? Blocks.PACKED_ICE : Blocks.BLUE_ICE;
                             helper.assertTrue(
-                                    state.is(Blocks.ICE) || state.is(Blocks.PACKED_ICE),
-                                    where + " must be ice or packed ice below, got " + column);
-                            boolean packedHere = state.is(Blocks.PACKED_ICE);
-                            if (depth < snow + MAX_ICE_DEPTH) {
-                                nearSamples++;
-                                if (packedHere) nearPacked++;
-                            } else {
-                                farSamples++;
-                                if (packedHere) farPacked++;
-                            }
+                                    column.get(snow + iceDepth + i).is(expected),
+                                    where
+                                            + " must hold packed ice over blue ice, half each, below"
+                                            + " its ice layer, got "
+                                            + column);
                         }
                     }
                 }
+                helper.assertTrue(
+                        snowDepths.size() >= 2,
+                        variant + " must vary the snow depth by column, got " + snowDepths);
+                helper.assertTrue(
+                        iceDepths.size() >= 2,
+                        variant + " must vary the ice depth by column, got " + iceDepths);
                 BlockState cap =
                         level.getBlockState(origin.offset(0, OVERWRITTEN_HEIGHT - 1, COLUMN_DEPTH));
                 helper.assertTrue(
                         !cap.is(Blocks.SNOW_BLOCK)
                                 && !cap.is(Blocks.ICE)
-                                && !cap.is(Blocks.PACKED_ICE),
+                                && !cap.is(Blocks.PACKED_ICE)
+                                && !cap.is(Blocks.BLUE_ICE),
                         variant + " must not layer a block a later write replaced, got " + cap);
-                helper.assertTrue(
-                        snowDepths.size() >= 2,
-                        variant + " must vary the snow depth by column, got " + snowDepths);
-                int nearPercent = 100 * nearPacked / nearSamples;
-                int farPercent = 100 * farPacked / farSamples;
-                helper.assertTrue(
-                        farPercent >= 40 && farPercent <= 60,
-                        variant
-                                + " must split ice and packed ice about 50/50 from snow+5 on, got "
-                                + farPercent
-                                + "% packed");
-                helper.assertTrue(
-                        nearPercent >= 12 && nearPercent <= 38,
-                        variant
-                                + " must keep ice 3 to 5 deep (packed ice in 1 of 6 blocks at"
-                                + " snow+3 and 1 of 3 at snow+4), got "
-                                + nearPercent
-                                + "% packed");
                 if (forward == null) forward = columns;
                 else
                     helper.assertTrue(

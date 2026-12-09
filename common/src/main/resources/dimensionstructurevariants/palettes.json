@@ -353,7 +353,7 @@
           {"block": "minecraft:snow_block", "min": 1, "max": 3},
           {"block": "minecraft:ice", "min": 3, "max": 5}
         ],
-        "rest": {"minecraft:ice": 1, "minecraft:packed_ice": 1}
+        "rest": ["minecraft:packed_ice", "minecraft:blue_ice"]
       },
       "blocks": {
         "brick": "minecraft:packed_ice",
@@ -455,7 +455,7 @@
           {"block": "minecraft:snow_block", "min": 1, "max": 3},
           {"block": "minecraft:ice", "min": 3, "max": 5}
         ],
-        "rest": {"minecraft:ice": 1, "minecraft:packed_ice": 1}
+        "rest": ["minecraft:packed_ice", "minecraft:blue_ice"]
       },
       "blocks": {
         "brick": "minecraft:packed_ice",
