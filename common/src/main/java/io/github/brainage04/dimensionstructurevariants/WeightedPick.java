@@ -24,8 +24,8 @@ public final class WeightedPick {
     }
 
     /**
-     * The 64-bit finalizer of MurmurHash3: every bit of the seed changes every bit of the result.
-     * A packed block position changes its low bits with y and x, so a hash that leaves them mostly
+     * The 64-bit finalizer of MurmurHash3: every bit of the seed changes every bit of the result. A
+     * packed block position changes its low bits with y and x, so a hash that leaves them mostly
      * alone (fastutil's {@code HashCommon.mix}) makes a two-way pick a checkerboard in rows of
      * pairs.
      */

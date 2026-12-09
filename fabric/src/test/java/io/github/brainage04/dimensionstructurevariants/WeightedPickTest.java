@@ -36,10 +36,16 @@ class WeightedPickTest {
             int[][] wall = wall(new int[] {1, 1}, z);
             for (int y = 0; y < WALL_HEIGHT; y++) {
                 int equalAcross = 0;
-                for (int x = 1; x < WALL_WIDTH; x++) if (wall[y][x] == wall[y][x - 1]) equalAcross++;
+                for (int x = 1; x < WALL_WIDTH; x++)
+                    if (wall[y][x] == wall[y][x - 1]) equalAcross++;
                 assertTrue(
-                        equalAcross >= (WALL_WIDTH - 1) / 5 && equalAcross <= 4 * (WALL_WIDTH - 1) / 5,
-                        "row " + y + " repeats or alternates: " + equalAcross + " equal neighbours");
+                        equalAcross >= (WALL_WIDTH - 1) / 5
+                                && equalAcross <= 4 * (WALL_WIDTH - 1) / 5,
+                        "row "
+                                + y
+                                + " repeats or alternates: "
+                                + equalAcross
+                                + " equal neighbours");
                 if (y == 0) continue;
                 int equalBelow = 0;
                 for (int x = 0; x < WALL_WIDTH; x++) if (wall[y][x] == wall[y - 1][x]) equalBelow++;

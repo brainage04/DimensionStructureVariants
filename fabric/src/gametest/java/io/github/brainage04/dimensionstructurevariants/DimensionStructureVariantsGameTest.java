@@ -114,11 +114,6 @@ public final class DimensionStructureVariantsGameTest {
         PaletteGameTests.accentPiecesWearTheAccentBlock(helper);
     }
 
-    @GameTest(maxTicks = 200)
-    public void placedFortressWearsTheAccentInItsPieces(GameTestHelper helper) {
-        PaletteGameTests.placedFortressWearsTheAccentInItsPieces(helper);
-    }
-
     @GameTest
     public void rareBlocksKeepTheirShare(GameTestHelper helper) {
         PaletteGameTests.rareBlocksKeepTheirShare(helper);

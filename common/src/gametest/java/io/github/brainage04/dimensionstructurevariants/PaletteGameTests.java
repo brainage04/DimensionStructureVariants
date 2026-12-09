@@ -2,9 +2,7 @@ package io.github.brainage04.dimensionstructurevariants;
 
 import java.util.ArrayList;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 import net.minecraft.core.BlockPos;
@@ -161,7 +159,10 @@ public final class PaletteGameTests {
         String gateWood =
                 gate.is(Blocks.OAK_FENCE_GATE)
                         ? "oak"
-                        : BuiltInRegistries.BLOCK.getKey(gate.getBlock()).getPath().replace("_fence_gate", "");
+                        : BuiltInRegistries.BLOCK
+                                .getKey(gate.getBlock())
+                                .getPath()
+                                .replace("_fence_gate", "");
         String fenceWood =
                 BuiltInRegistries.BLOCK.getKey(oakFence.getBlock()).getPath().replace("_fence", "");
         if (!gateWood.equals(fenceWood)) {
@@ -872,9 +873,9 @@ public final class PaletteGameTests {
 
     /**
      * The Overworld fortress palettes that texture their walls with several blocks, picked from the
-     * position alone. The snowy, frozen-ocean and mushroom palettes are not among them: the first two
-     * lay columns ({@link #frozenColumnsAreLayeredFromTheTop}) and the mushroom palette follows the
-     * ocean monument's design, one main block and one accent block in named pieces ({@code
+     * position alone. The snowy, frozen-ocean and mushroom palettes are not among them: the first
+     * two lay columns ({@link #frozenColumnsAreLayeredFromTheTop}) and the mushroom palette follows
+     * the ocean monument's design, one main block and one accent block in named pieces ({@code
      * OceanMonumentPieces.java:1417-1419}), which {@link #accentPiecesWearTheAccentBlock} checks.
      */
     private static final List<ResourceKey<Biome>> TEXTURED_FORTRESS_BIOMES =
@@ -912,10 +913,7 @@ public final class PaletteGameTests {
                 walls.add(block);
             }
             helper.assertTrue(
-                    walls.size()
-                            >= (biome == Biomes.OCEAN
-                                    ? 2
-                                    : MIN_FORTRESS_WALL_VARIANTS),
+                    walls.size() >= (biome == Biomes.OCEAN ? 2 : MIN_FORTRESS_WALL_VARIANTS),
                     "fortress_overworld in "
                             + biome.identifier()
                             + " must texture its walls with multiple blocks, got "
@@ -935,10 +933,10 @@ public final class PaletteGameTests {
     }
 
     /**
-     * The mushroom fortress follows the ocean monument's design: one main block for the
-     * walls, and one accent block in the pieces the palette names. The monument gives its three
-     * prismarines one role each ({@code OceanMonumentPieces.java:1417-1419}) and uses dark
-     * prismarine as trim in about half its room types rather than in a share of every wall.
+     * The mushroom fortress follows the ocean monument's design: one main block for the walls, and
+     * one accent block in the pieces the palette names. The monument gives its three prismarines
+     * one role each ({@code OceanMonumentPieces.java:1417-1419}) and uses dark prismarine as trim
+     * in about half its room types rather than in a share of every wall.
      */
     public static void accentPiecesWearTheAccentBlock(GameTestHelper helper) {
         BlockState brick = Blocks.NETHER_BRICKS.defaultBlockState();
