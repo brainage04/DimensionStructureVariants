@@ -119,6 +119,9 @@ public final class PaletteGameTests {
     /** The height a gradient palette is asked about when a test names no structure. */
     private static final BoundingBox TEST_STRUCTURE = new BoundingBox(0, 0, 0, 15, 99, 15);
 
+    /** A structure whose half height is the y of the wall test, where a gradient changes bands. */
+    private static final BoundingBox HALF_HEIGHT_STRUCTURE = new BoundingBox(0, 0, 0, 15, 130, 15);
+
     private static final int PERCENT = 100;
     private static final int GRADIENT_TOLERANCE_PERCENT = 12;
 
@@ -736,7 +739,7 @@ public final class PaletteGameTests {
                         .defaultBlockState()
                         .setValue(BlockStateProperties.EAST, true)
                         .setValue(BlockStateProperties.WEST, true);
-        BoundingBox previousRange = StructurePalettes.pushRange(TEST_STRUCTURE);
+        BoundingBox previousRange = StructurePalettes.pushRange(HALF_HEIGHT_STRUCTURE);
         for (ResourceKey<Biome> biome : TEXTURED_FORTRESS_BIOMES) {
             StructurePalettes.Palette palette = palette(helper, "fortress_overworld", biome);
             Set<BlockState> walls = new HashSet<>();
@@ -991,9 +994,12 @@ public final class PaletteGameTests {
                     }
                 }
                 BlockState ledge = level.getBlockState(destination.offset(0, 0, 1));
+                // The ocean end city's stairs are dark prismarine by their own role, so only the
+                // block cornice shows whether the floor logic borrowed a buried wall.
                 helper.assertTrue(
-                        !ledge.is(Blocks.DARK_PRISMARINE)
-                                && !ledge.is(Blocks.DARK_PRISMARINE_STAIRS),
+                        !cornice.is(Blocks.PURPUR_BLOCK)
+                                || (!ledge.is(Blocks.DARK_PRISMARINE)
+                                        && !ledge.is(Blocks.DARK_PRISMARINE_STAIRS)),
                         "A one-block-wide cornice must not borrow buried wall blocks as walkable floor area");
                 BlockState terrace = level.getBlockState(destination.offset(4, 0, 0));
                 helper.assertTrue(
