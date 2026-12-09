@@ -50,6 +50,9 @@ import net.minecraft.world.phys.AABB;
  * monster list ({@code ChunkGenerator.getMobsAt}, {@code ChunkGenerator.java:473-497}).
  */
 public final class LootAndMobGameTests {
+    /** The height a gradient palette is asked about when a test names no structure. */
+    private static final BoundingBox GRADIENT_HEIGHT = new BoundingBox(0, 0, 0, 15, 99, 15);
+
     /** A variant in a biome, and the palette, hence the loot table, the biome gives it. */
     private record Case(String variant, ResourceKey<Biome> biome, String palette) {}
 
@@ -335,6 +338,7 @@ public final class LootAndMobGameTests {
                             Direction.NORTH);
             NetherFortressPieces.MonsterThrone throne =
                     new NetherFortressPieces.MonsterThrone(0, box, Direction.NORTH);
+            BoundingBox previousRange = StructurePalettes.pushRange(GRADIENT_HEIGHT);
             StructurePalettes.Palette previous =
                     StructurePalettes.push(
                             StructurePalettes.palette(
@@ -350,6 +354,7 @@ public final class LootAndMobGameTests {
                         ChunkPos.containing(origin),
                         origin);
             } finally {
+                StructurePalettes.restoreRange(previousRange);
                 StructurePalettes.restore(previous);
             }
             List<EntityType<?>> monsters = monsters(level, origin);
@@ -413,6 +418,7 @@ public final class LootAndMobGameTests {
             discardMobs(level, new BoundingBox(origin).inflatedBy(PREPARED_RADIUS));
             List<EntityType<?>> monsters = monsters(level, origin);
             String where = each.variant() + " in " + each.biome().identifier();
+            BoundingBox previousRange = StructurePalettes.pushRange(GRADIENT_HEIGHT);
             StructurePalettes.Palette previous =
                     StructurePalettes.push(
                             StructurePalettes.palette(
@@ -526,6 +532,7 @@ public final class LootAndMobGameTests {
                     }
                 }
             } finally {
+                StructurePalettes.restoreRange(previousRange);
                 StructurePalettes.restore(previous);
             }
         }
@@ -548,6 +555,7 @@ public final class LootAndMobGameTests {
                     template.load(
                             level.registryAccess().lookupOrThrow(Registries.BLOCK),
                             mobAndMinecartTemplate("minecraft:piglin"));
+                    BoundingBox previousRange = StructurePalettes.pushRange(GRADIENT_HEIGHT);
                     StructurePalettes.Palette previous =
                             StructurePalettes.push(
                                     StructurePalettes.palette(
@@ -562,6 +570,7 @@ public final class LootAndMobGameTests {
                                 RandomSource.create(1L),
                                 2);
                     } finally {
+                        StructurePalettes.restoreRange(previousRange);
                         StructurePalettes.restore(previous);
                     }
                     AABB around = new AABB(origin).inflate(2.0D);
@@ -617,6 +626,7 @@ public final class LootAndMobGameTests {
         template.load(
                 level.registryAccess().lookupOrThrow(Registries.BLOCK),
                 mobAndMinecartTemplate("minecraft:iron_golem"));
+        BoundingBox previousRange = StructurePalettes.pushRange(GRADIENT_HEIGHT);
         StructurePalettes.Palette previous =
                 StructurePalettes.push(
                         StructurePalettes.palette(
@@ -631,6 +641,7 @@ public final class LootAndMobGameTests {
                     RandomSource.create(1L),
                     2);
         } finally {
+            StructurePalettes.restoreRange(previousRange);
             StructurePalettes.restore(previous);
         }
         AABB around = new AABB(origin).inflate(2.0D);

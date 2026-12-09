@@ -1205,15 +1205,15 @@ public final class PaletteGameTests {
                             name + " must not depend on chunk placement order");
                 if (name.equals("base_roof")) {
                     helper.assertTrue(
-                            result.stream()
-                                    .noneMatch(
-                                            state ->
-                                                    state.is(Blocks.DARK_PRISMARINE)
-                                                            || state.is(
-                                                                    Blocks.DARK_PRISMARINE_STAIRS)
-                                                            || state.is(
-                                                                    Blocks.DARK_PRISMARINE_SLAB)),
-                            "An explicit roof template must stay light");
+                            result.stream().anyMatch(state -> state.is(Blocks.DARK_PRISMARINE))
+                                    && result.stream()
+                                            .noneMatch(
+                                                    state ->
+                                                            state.is(Blocks.PRISMARINE)
+                                                                    || state.is(
+                                                                            Blocks
+                                                                                    .PRISMARINE_BRICKS)),
+                            "An ocean end city's roof template must be dark prismarine");
                 } else {
                     helper.assertTrue(
                             level.getBlockState(origin.offset(1, 1, 1)).is(Blocks.DARK_PRISMARINE),
