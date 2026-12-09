@@ -3065,8 +3065,8 @@ public final class DimensionStructureVariantsFilm {
 
     /**
      * The camera of the palette pictures: 45 degrees down along the diagonal that shows the most of
-     * the structure, as close as it can stand with the box of the structure's own blocks inside
-     * the image (the solve is {@link PictureFraming}). The stage's padding only loads chunks.
+     * the structure, as close as it can stand with the box of the structure's own blocks inside the
+     * image (the solve is {@link PictureFraming}). The stage's padding only loads chunks.
      */
     private static PictureShot picturePose(Build build, Stage stage, double halfFov) {
         int[][] blocks = structureBlocks(build);
@@ -3248,10 +3248,7 @@ public final class DimensionStructureVariantsFilm {
                     drawnLook[0], drawnLook[1], PICTURE_ELEVATION_DEGREES);
             double coverage =
                     PictureFraming.coverage(
-                            shot.points(),
-                            held,
-                            drawnFov,
-                            (double) QHD_WIDTH / QHD_HEIGHT);
+                            shot.points(), held, drawnFov, (double) QHD_WIDTH / QHD_HEIGHT);
             System.out.println(
                     String.format(
                             Locale.ROOT, "[DSV] picture %s coverage %.2f", stage.id(), coverage));

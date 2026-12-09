@@ -190,7 +190,8 @@ public final class PictureFraming {
             double dz = p.z() - pose.z();
             double depth = dx * forward[0] + dy * forward[1] + dz * forward[2];
             if (depth <= 0.0D) return 0.0D;
-            double screenX = (dx * right[0] + dy * right[1] + dz * right[2]) / depth / (tanV * aspect);
+            double screenX =
+                    (dx * right[0] + dy * right[1] + dz * right[2]) / depth / (tanV * aspect);
             double screenY = (dx * up[0] + dy * up[1] + dz * up[2]) / depth / tanV;
             minX = Math.min(minX, screenX);
             maxX = Math.max(maxX, screenX);
