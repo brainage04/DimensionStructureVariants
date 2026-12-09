@@ -89,10 +89,16 @@ public final class PaletteGameTests {
                             .setValue(BlockStateProperties.WATERLOGGED, true);
             assertRemap(
                     helper,
-                    "village_end",
-                    Biomes.END_HIGHLANDS,
+                    "village_nether",
+                    Biomes.NETHER_WASTES,
                     fence,
-                    expected.setValue(BlockStateProperties.WATERLOGGED, true));
+                    Blocks.CRIMSON_FENCE
+                            .defaultBlockState()
+                            .setValue(BlockStateProperties.NORTH, north)
+                            .setValue(BlockStateProperties.EAST, east)
+                            .setValue(BlockStateProperties.SOUTH, south)
+                            .setValue(BlockStateProperties.WEST, west)
+                            .setValue(BlockStateProperties.WATERLOGGED, true));
             BlockState netherFence =
                     Blocks.NETHER_BRICK_FENCE
                             .defaultBlockState()
@@ -533,7 +539,7 @@ public final class PaletteGameTests {
                 "end_city_overworld",
                 Biomes.FROZEN_OCEAN,
                 Blocks.PURPUR_BLOCK.defaultBlockState(),
-                Blocks.BLUE_ICE.defaultBlockState());
+                Blocks.PACKED_ICE.defaultBlockState());
         assertRemap(
                 helper,
                 "bastion_overworld",
