@@ -159,6 +159,47 @@ public final class PictureFraming {
                 azimuthDegrees);
     }
 
+    /**
+     * The share of the image's width or height (the larger) that the box of the points covers when
+     * seen from {@code pose}, 1 meaning edge to edge. Points behind the camera give 0.
+     */
+    public static double coverage(
+            List<Point> points,
+            ShowcaseCamera.Pose pose,
+            double verticalFovDegrees,
+            double aspect) {
+        double yaw = Math.toRadians(pose.yaw());
+        double pitch = Math.toRadians(pose.pitch());
+        double[] forward = {
+            -Math.sin(yaw) * Math.cos(pitch), -Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)
+        };
+        double[] right = {-Math.cos(yaw), 0.0D, -Math.sin(yaw)};
+        double[] up = {
+            right[1] * forward[2] - right[2] * forward[1],
+            right[2] * forward[0] - right[0] * forward[2],
+            right[0] * forward[1] - right[1] * forward[0]
+        };
+        double tanV = Math.tan(Math.toRadians(verticalFovDegrees) / 2.0D);
+        double minX = Double.POSITIVE_INFINITY;
+        double maxX = Double.NEGATIVE_INFINITY;
+        double minY = Double.POSITIVE_INFINITY;
+        double maxY = Double.NEGATIVE_INFINITY;
+        for (Point p : points) {
+            double dx = p.x() - pose.x();
+            double dy = p.y() - pose.y();
+            double dz = p.z() - pose.z();
+            double depth = dx * forward[0] + dy * forward[1] + dz * forward[2];
+            if (depth <= 0.0D) return 0.0D;
+            double screenX = (dx * right[0] + dy * right[1] + dz * right[2]) / depth / (tanV * aspect);
+            double screenY = (dx * up[0] + dy * up[1] + dz * up[2]) / depth / tanV;
+            minX = Math.min(minX, screenX);
+            maxX = Math.max(maxX, screenX);
+            minY = Math.min(minY, screenY);
+            maxY = Math.max(maxY, screenY);
+        }
+        return Math.max(maxX - minX, maxY - minY) / 2.0D;
+    }
+
     private static double distance(List<Point> points, Framing framing) {
         double[] centre = centre(points);
         ShowcaseCamera.Pose pose = framing.pose();
