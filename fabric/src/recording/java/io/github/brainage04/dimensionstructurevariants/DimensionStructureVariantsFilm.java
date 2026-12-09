@@ -3069,6 +3069,7 @@ public final class DimensionStructureVariantsFilm {
      * image (the solve is {@link PictureFraming}). The stage's padding only loads chunks.
      */
     private static PictureShot picturePose(Build build, Stage stage, double halfFov) {
+        logArchway(build, stage);
         int[][] blocks = structureBlocks(build);
         if (blocks.length == 0) {
             throw new AssertionError(stage.id() + ": the structure has no block to frame");
