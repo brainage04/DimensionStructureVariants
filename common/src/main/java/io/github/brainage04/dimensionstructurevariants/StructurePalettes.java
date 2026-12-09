@@ -74,6 +74,9 @@ public final class StructurePalettes {
     /** Makes the depth rolls of a column's layers independent of each other. */
     private static final long LAYER_SALT = 0x5A17L;
 
+    /** The rest of a column below its layers is split by depth into this many halves. */
+    private static final int REST_HALVES = 2;
+
     private static final ThreadLocal<SurfaceWrites> SURFACE_WRITES = new ThreadLocal<>();
     private static final ThreadLocal<SurfaceWrites> IDLE_SURFACE_WRITES =
             ThreadLocal.withInitial(() -> new SurfaceWrites(true));
@@ -507,17 +510,21 @@ public final class StructurePalettes {
          * Lays the palette's layers on every column the placement wrote: measured down from the
          * column's topmost layered block of the structure (a stair or slab that caps it does not
          * count), the first layer is as many blocks deep as a roll of the column picks, then the
-         * next, and the rest keeps the weighted blocks. The depths follow from the column's
+         * next, and the rest of the column is split by depth: the upper half (and the odd block)
+         * is the first rest block, the lower half the second. The depths follow from the column's
          * position alone, and a column lies inside one chunk, so no chunk order changes them.
          */
         private void layColumns(WorldGenLevel level, SurfaceWrites writes) {
             Long2IntMap tops = new Long2IntOpenHashMap();
+            Long2IntMap bottoms = new Long2IntOpenHashMap();
             tops.defaultReturnValue(Integer.MIN_VALUE);
+            bottoms.defaultReturnValue(Integer.MAX_VALUE);
             BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
             for (LongIterator iterator = writes.layered.iterator(); iterator.hasNext(); ) {
                 pos.set(iterator.nextLong());
                 long column = BlockPos.asLong(pos.getX(), 0, pos.getZ());
                 if (pos.getY() > tops.get(column)) tops.put(column, pos.getY());
+                if (pos.getY() < bottoms.get(column)) bottoms.put(column, pos.getY());
             }
             // Setting a layer goes through remap, which edits the layered set.
             for (long packed : writes.layered.toLongArray()) {
@@ -525,15 +532,19 @@ public final class StructurePalettes {
                 long column = BlockPos.asLong(pos.getX(), 0, pos.getZ());
                 int depth = tops.get(column) - pos.getY();
                 int start = 0;
-                for (int i = 0; i < layers.states().length; i++) {
+                BlockState laid = null;
+                for (int i = 0; i < layers.states().length && laid == null; i++) {
                     int span = layers.maximum()[i] - layers.minimum()[i] + 1;
                     long roll = HashCommon.mix(column + LAYER_SALT * (i + 1));
                     start += layers.minimum()[i] + (int) Math.floorMod(roll, (long) span);
-                    if (depth < start) {
-                        level.setBlock(pos, layers.states()[i], Block.UPDATE_CLIENTS);
-                        break;
-                    }
+                    if (depth < start) laid = layers.states()[i];
                 }
+                if (laid == null) {
+                    int remaining = tops.get(column) - bottoms.get(column) + 1 - start;
+                    int upper = (remaining + 1) / REST_HALVES;
+                    laid = layers.rest()[depth - start < upper ? 0 : 1];
+                }
+                level.setBlock(pos, laid, Block.UPDATE_CLIENTS);
             }
         }
 
@@ -770,9 +781,9 @@ public final class StructurePalettes {
     /**
      * Roles whose blocks are laid in layers from the top of each column of the structure: the
      * {@code layers} in order (each as many blocks deep as a roll of the column picks between its
-     * minimum and maximum), and the rest of the column with the weighted {@code rest} blocks.
+     * minimum and maximum), and the rest of the column with the two {@code rest} blocks, upper half then lower.
      */
-    private record ColumnLayers(Set<String> roles, List<Layer> layers, Map<String, Integer> rest) {}
+    private record ColumnLayers(Set<String> roles, List<Layer> layers, List<String> rest) {}
 
     private record Layer(String block, int min, int max) {}
 
@@ -966,15 +977,24 @@ public final class StructurePalettes {
             if (layers.isEmpty()) {
                 throw new IllegalStateException("Palette " + name + " has no layers");
             }
-            Map<String, Integer> rest = weights(name, spec.get("rest"));
-            if (rest == null) {
-                throw new IllegalStateException("Palette " + name + " names no rest blocks");
+            List<String> rest = new ArrayList<>();
+            for (JsonElement element : spec.getAsJsonArray("rest")) {
+                block(element.getAsString());
+                rest.add(element.getAsString());
+            }
+            if (rest.size() != REST_HALVES) {
+                throw new IllegalStateException(
+                        "Palette "
+                                + name
+                                + " must name "
+                                + REST_HALVES
+                                + " rest blocks, upper then lower");
             }
             columnLayers =
                     new ColumnLayers(
                             Collections.unmodifiableSet(layerRoles),
                             Collections.unmodifiableList(layers),
-                            rest);
+                            Collections.unmodifiableList(rest));
         }
         if (object.has("ground")) ground = weights(name, object.get("ground"));
         if (object.has("ground_feature")) {
@@ -1149,7 +1169,7 @@ public final class StructurePalettes {
             ColumnLayers layers = palette.columnLayers();
             if (layers != null && layers.roles().contains(entry.getValue())) {
                 // Placed as the rest blocks, then the layers go on once the column is complete.
-                addMappings(states, block(entry.getKey()), layers.rest());
+                addMappings(states, block(entry.getKey()), Map.of(layers.rest().get(0), 1));
                 layerSources.addAll(block(entry.getKey()).getStateDefinition().getPossibleStates());
             } else {
                 addMappings(states, block(entry.getKey()), target);
@@ -1244,14 +1264,18 @@ public final class StructurePalettes {
             minimum[i] = layer.min();
             maximum[i] = layer.max();
         }
-        return new CompiledLayers(sources, states, minimum, maximum);
+        BlockState[] rest = new BlockState[layers.rest().size()];
+        for (int i = 0; i < rest.length; i++) {
+            rest[i] = block(layers.rest().get(i)).defaultBlockState();
+        }
+        return new CompiledLayers(sources, states, minimum, maximum, rest);
     }
 
     /**
      * The layers of a palette: the vanilla states they replace and each layer's block and depth.
      */
     private record CompiledLayers(
-            Set<BlockState> sources, BlockState[] states, int[] minimum, int[] maximum) {}
+            Set<BlockState> sources, BlockState[] states, int[] minimum, int[] maximum, BlockState[] rest) {}
 
     private static void addMappings(
             Map<BlockState, Choice> states, Block source, Map<String, Integer> targets) {
