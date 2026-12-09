@@ -34,9 +34,9 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.permissions.PermissionSet;
 import net.minecraft.tags.TagKey;
-import net.minecraft.world.entity.Display;
 import net.minecraft.world.clock.WorldClock;
 import net.minecraft.world.clock.WorldClocks;
+import net.minecraft.world.entity.Display;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Block;
@@ -97,6 +97,7 @@ public final class DimensionStructureVariantsSwatches {
 
     /** In front of the items' faces, which stand one block in front of the backdrop. */
     private static final double TEXT_Z = BOARD_Z + 2.05D;
+
     private static final int SETTLE_TICKS = 2400;
     private static final int STABLE_TICKS = 20;
     private static final float TEXT_VIEW_RANGE = 8.0F;
@@ -191,7 +192,8 @@ public final class DimensionStructureVariantsSwatches {
                                             .getPlayers()
                                             .get(0)
                                             .setGameMode(GameType.SPECTATOR));
-                    List<Board> boards = server.computeOnServer(DimensionStructureVariantsSwatches::boards);
+                    List<Board> boards =
+                            server.computeOnServer(DimensionStructureVariantsSwatches::boards);
                     System.out.println("[DSV] swatch boards: " + boards.size());
                     PictureCapture.setActive(true);
                     boolean hudWasShown = context.computeOnClient(client -> hideHud(client));
@@ -216,8 +218,7 @@ public final class DimensionStructureVariantsSwatches {
     // ------------------------------------------------------------------------------------------
 
     private static JsonObject table() {
-        try (InputStream stream =
-                StructurePalettes.class.getResourceAsStream(DATA)) {
+        try (InputStream stream = StructurePalettes.class.getResourceAsStream(DATA)) {
             if (stream == null) throw new IllegalStateException("Missing palette table " + DATA);
             try (Reader reader = new InputStreamReader(stream, StandardCharsets.UTF_8)) {
                 return JsonParser.parseReader(reader).getAsJsonObject();
@@ -271,7 +272,8 @@ public final class DimensionStructureVariantsSwatches {
                 String first = rule.getAsJsonArray("match").get(0).getAsString();
                 Holder<Biome> holder =
                         first.startsWith("#")
-                                ? biomes.getOrThrow(
+                                ? biomes
+                                        .getOrThrow(
                                                 TagKey.create(
                                                         Registries.BIOME,
                                                         Identifier.parse(first.substring(1))))
@@ -447,8 +449,13 @@ public final class DimensionStructureVariantsSwatches {
             cells.add(
                     new Cell(
                             header,
-                            new Entry(block(entry.getKey()).defaultBlockState(), label(entry.getKey())),
-                            List.of(new Entry(target.defaultBlockState(), label(entry.getValue().getAsString()))),
+                            new Entry(
+                                    block(entry.getKey()).defaultBlockState(),
+                                    label(entry.getKey())),
+                            List.of(
+                                    new Entry(
+                                            target.defaultBlockState(),
+                                            label(entry.getValue().getAsString()))),
                             null));
         }
     }
@@ -581,10 +588,7 @@ public final class DimensionStructureVariantsSwatches {
                 Math.toRadians(
                                 context.computeOnClient(
                                         client ->
-                                                (double)
-                                                        client.gameRenderer
-                                                                .mainCamera()
-                                                                .getFov()))
+                                                (double) client.gameRenderer.mainCamera().getFov()))
                         / 2.0D;
         double aspect = (double) WIDTH / HEIGHT;
         double viewHeight = boardHeight * VIEW_MARGIN;
@@ -640,7 +644,13 @@ public final class DimensionStructureVariantsSwatches {
                     List<BlockPos> shaped = new ArrayList<>();
                     int texts = 0;
                     int top = BOARD_BOTTOM + boardHeight - PAD;
-                    texts += text(minecraftServer, board.title(), centreX, top - TITLE_BLOCKS + 0.5D, TITLE_SCALE);
+                    texts +=
+                            text(
+                                    minecraftServer,
+                                    board.title(),
+                                    centreX,
+                                    top - TITLE_BLOCKS + 0.5D,
+                                    TITLE_SCALE);
                     for (Placed each : placed) {
                         texts += build(minecraftServer, level, each, top, shaped);
                     }
@@ -740,10 +750,7 @@ public final class DimensionStructureVariantsSwatches {
                                 ? candidate
                                 : rows[row][column].defaultBlockState();
                 level.setBlock(
-                        new BlockPos(
-                                centreX - 1 + column,
-                                y + rows.length - 1 - row,
-                                BOARD_Z + 1),
+                        new BlockPos(centreX - 1 + column, y + rows.length - 1 - row, BOARD_Z + 1),
                         state,
                         PLACE_FLAGS);
             }
@@ -751,11 +758,7 @@ public final class DimensionStructureVariantsSwatches {
     }
 
     private static void placeItem(
-            ServerLevel level,
-            BlockState state,
-            int x,
-            int y,
-            List<BlockPos> shaped) {
+            ServerLevel level, BlockState state, int x, int y, List<BlockPos> shaped) {
         BlockState oriented = orient(state);
         boolean connects =
                 oriented.getBlock() instanceof FenceBlock
@@ -813,8 +816,7 @@ public final class DimensionStructureVariantsSwatches {
         return result;
     }
 
-    private static int text(
-            MinecraftServer server, String text, double x, double y, double scale) {
+    private static int text(MinecraftServer server, String text, double x, double y, double scale) {
         if (text.isEmpty()) return 0;
         String scaled = String.format(Locale.ROOT, "%.2ff", scale);
         command(
