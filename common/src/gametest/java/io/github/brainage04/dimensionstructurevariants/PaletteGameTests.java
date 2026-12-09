@@ -116,9 +116,6 @@ public final class PaletteGameTests {
 
     private static final int WALL_SAMPLE_SIZE = 16;
 
-
-
-
     /**
      * Every palette of every variant, in every biome, turns each vanilla wall and fence into no
      * wall: a fence only where it matches the palette (nether brick fence where the bricks are
@@ -217,9 +214,9 @@ public final class PaletteGameTests {
     }
 
     /**
-     * The frozen palettes use no stone bricks; the ocean palettes are 90 percent prismarine
-     * bricks; the frozen end city's banners are blue; the ocean end city's roofs and stair rings
-     * are dark prismarine; no bastion turns gold into sea lanterns.
+     * The frozen palettes use no stone bricks; the ocean palettes are 90 percent prismarine bricks;
+     * the frozen end city's banners are blue; the ocean end city's roofs and stair rings are dark
+     * prismarine; no bastion turns gold into sea lanterns.
      */
     public static void frostAndSeaPalettesFollowTheFeedback(GameTestHelper helper) {
         BlockState brick = Blocks.NETHER_BRICKS.defaultBlockState();
@@ -417,12 +414,10 @@ public final class PaletteGameTests {
             super(
                     StructurePieceType.NETHER_FORTRESS_BRIDGE_STRAIGHT,
                     0,
-                    new BoundingBox(
+                    BoundingBox.fromCorners(
                             origin,
                             origin.offset(
-                                    COLUMN_LENGTH - 1,
-                                    COLUMN_BASE_HEIGHT + 8,
-                                    COLUMN_DEPTH - 1)));
+                                    COLUMN_LENGTH - 1, COLUMN_BASE_HEIGHT + 8, COLUMN_DEPTH - 1)));
             this.origin = origin;
             this.block = block;
         }
@@ -2044,7 +2039,7 @@ public final class PaletteGameTests {
         try {
             return StructurePalettes.remap(source, BlockPos.ZERO);
         } finally {
-                StructurePalettes.restore(previous);
+            StructurePalettes.restore(previous);
         }
     }
 

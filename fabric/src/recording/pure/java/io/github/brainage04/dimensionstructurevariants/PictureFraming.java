@@ -139,8 +139,10 @@ public final class PictureFraming {
                     "Points, field of view, aspect, margin and elevation must be given and in range");
         }
         if (Math.abs(
-                        Math.floorMod(Math.round(azimuthDegrees * TURN_SCALE), Math.round(AZIMUTH_STEP_DEGREES * TURN_SCALE))
-                                / TURN_SCALE
+                        Math.floorMod(
+                                                Math.round(azimuthDegrees * TURN_SCALE),
+                                                Math.round(AZIMUTH_STEP_DEGREES * TURN_SCALE))
+                                        / TURN_SCALE
                                 - FIRST_AZIMUTH_DEGREES)
                 > DRAWN_TOLERANCE_DEGREES) {
             throw new IllegalArgumentException(

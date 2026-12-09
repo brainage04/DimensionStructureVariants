@@ -14,7 +14,11 @@ class PictureVisibilityTest {
         assertEquals(
                 2,
                 PictureVisibility.count(
-                        WALL_AT_X_5, 10.5D, 0.5D, 0.5D, new int[][] {{8, 0, 0}, {5, 0, 0}, {3, 0, 0}}));
+                        WALL_AT_X_5,
+                        10.5D,
+                        0.5D,
+                        0.5D,
+                        new int[][] {{8, 0, 0}, {5, 0, 0}, {3, 0, 0}}));
     }
 
     @Example
