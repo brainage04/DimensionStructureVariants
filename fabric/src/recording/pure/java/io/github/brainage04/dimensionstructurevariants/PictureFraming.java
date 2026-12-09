@@ -13,8 +13,8 @@ import java.util.List;
  */
 public final class PictureFraming {
     /**
-     * The first direction tried around the points, in degrees. A picture is rotated 45 degrees:
-     * its view runs along a diagonal of the world's grid, never along an axis.
+     * The first direction tried around the points, in degrees. A picture is rotated 45 degrees: its
+     * view runs along a diagonal of the world's grid, never along an axis.
      */
     public static final double FIRST_AZIMUTH_DEGREES = 45.0D;
 
@@ -116,13 +116,16 @@ public final class PictureFraming {
 
     /**
      * Fails unless a camera that looks along {@code yawDegrees} (Minecraft's yaw, 0 along +z) and
-     * down by {@code pitchDegrees} is rotated 45 degrees (a diagonal view) and looks down by
-     * {@code elevationDegrees}.
+     * down by {@code pitchDegrees} is rotated 45 degrees (a diagonal view) and looks down by {@code
+     * elevationDegrees}.
      */
     public static void requireDiagonalView(
             double yawDegrees, double pitchDegrees, double elevationDegrees) {
-        double turn = Math.floorMod(Math.round(yawDegrees * TURN_SCALE), Math.round(QUARTER_TURN_DEGREES * TURN_SCALE))
-                / TURN_SCALE;
+        double turn =
+                Math.floorMod(
+                                Math.round(yawDegrees * TURN_SCALE),
+                                Math.round(QUARTER_TURN_DEGREES * TURN_SCALE))
+                        / TURN_SCALE;
         if (Math.abs(turn - QUARTER_TURN_DEGREES / 2.0D) > DRAWN_TOLERANCE_DEGREES) {
             throw new IllegalStateException(
                     "The picture camera looks along yaw "

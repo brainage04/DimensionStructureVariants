@@ -18,6 +18,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import net.jqwik.api.Example;
 import net.minecraft.ReportedException;
 import net.minecraft.SharedConstants;
@@ -319,7 +320,7 @@ class StructurePalettesTest {
         for (Map.Entry<ResourceKey<Biome>, String> entry :
                 Map.of(
                                 Biomes.OCEAN, "light_blue_wall_banner",
-                                Biomes.FROZEN_OCEAN, "cyan_wall_banner",
+                                Biomes.FROZEN_OCEAN, "light_blue_wall_banner",
                                 Biomes.NETHER_WASTES, "red_wall_banner",
                                 Biomes.WARPED_FOREST, "cyan_wall_banner")
                         .entrySet()) {
@@ -331,9 +332,14 @@ class StructurePalettesTest {
                                             : "end_city_overworld",
                                     entry.getKey())
                             .remap(source, BlockPos.ZERO);
-            assertEquals(
-                    Identifier.withDefaultNamespace(entry.getValue()),
-                    BuiltInRegistries.BLOCK.getKey(target.getBlock()));
+            // The frozen end city mixes light blue and blue banners by position.
+            Set<Identifier> accepted =
+                    entry.getKey() == Biomes.FROZEN_OCEAN
+                            ? Set.of(
+                                    Identifier.withDefaultNamespace("light_blue_wall_banner"),
+                                    Identifier.withDefaultNamespace("blue_wall_banner"))
+                            : Set.of(Identifier.withDefaultNamespace(entry.getValue()));
+            assertTrue(accepted.contains(BuiltInRegistries.BLOCK.getKey(target.getBlock())));
             assertEquals(Direction.WEST, target.getValue(BlockStateProperties.HORIZONTAL_FACING));
         }
     }

@@ -109,11 +109,15 @@ class PictureFramingTest {
     void everyPictureIsRotatedFortyFiveDegrees() {
         java.util.List<java.util.List<PictureFraming.Point>> sets =
                 java.util.List.of(
-                        stage(0, 0, 320, 40, 10), stage(-300, 40, 40, 320, 40), stage(0, 0, 16, 16, 16));
+                        stage(0, 0, 320, 40, 10),
+                        stage(-300, 40, 40, 320, 40),
+                        stage(0, 0, 16, 16, 16));
         for (java.util.List<PictureFraming.Point> points : sets) {
-            PictureFraming.Framing framing = PictureFraming.frame(points, FOV, ASPECT, MARGIN, ELEVATION);
+            PictureFraming.Framing framing =
+                    PictureFraming.frame(points, FOV, ASPECT, MARGIN, ELEVATION);
             assertEquals(45.0D, framing.azimuthDegrees() % 90.0D, EPSILON);
-            PictureFraming.requireDiagonalView(framing.pose().yaw(), framing.pose().pitch(), ELEVATION);
+            PictureFraming.requireDiagonalView(
+                    framing.pose().yaw(), framing.pose().pitch(), ELEVATION);
         }
     }
 

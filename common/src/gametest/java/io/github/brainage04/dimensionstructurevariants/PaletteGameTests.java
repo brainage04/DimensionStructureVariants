@@ -222,10 +222,11 @@ public final class PaletteGameTests {
     }
 
     /**
-     * The frozen fortress and bastion go from blue ice at the bottom of the structure through packed
-     * ice and ice to snow at the top, with ragged boundaries and no stone bricks; the ocean
+     * The frozen fortress and bastion go from blue ice at the bottom of the structure through
+     * packed ice and ice to snow at the top, with ragged boundaries and no stone bricks; the ocean
      * palettes are 90 percent prismarine bricks; the frozen end city's banners are blue; the ocean
-     * end city's roofs and stair rings are dark prismarine; no bastion turns gold into sea lanterns.
+     * end city's roofs and stair rings are dark prismarine; no bastion turns gold into sea
+     * lanterns.
      */
     public static void frostAndSeaPalettesFollowTheFeedback(GameTestHelper helper) {
         BoundingBox previousRange = StructurePalettes.pushRange(TEST_STRUCTURE);
@@ -253,7 +254,8 @@ public final class PaletteGameTests {
                         id + " in a frozen ocean must not use stone bricks");
                 helper.assertTrue(
                         middle.size() >= 2,
-                        id + " in a frozen ocean must have a ragged boundary at half height, got "
+                        id
+                                + " in a frozen ocean must have a ragged boundary at half height, got "
                                 + middle);
             }
             for (Block gold : List.of(Blocks.GOLD_BLOCK)) {
@@ -299,7 +301,8 @@ public final class PaletteGameTests {
                             Blocks.PURPUR_STAIRS.defaultBlockState()));
             StructurePalettes.Palette previous =
                     StructurePalettes.push(palette(helper, "end_city_overworld", Biomes.OCEAN));
-            boolean roof = StructurePalettes.pushRoofTemplate(
+            boolean roof =
+                    StructurePalettes.pushRoofTemplate(
                             Identifier.withDefaultNamespace("end_city/base_roof"));
             try {
                 for (BlockPos pos : BlockPos.betweenClosed(0, 0, 0, 7, 7, 7)) {

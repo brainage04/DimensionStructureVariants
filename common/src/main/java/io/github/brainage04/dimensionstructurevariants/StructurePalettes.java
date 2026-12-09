@@ -959,7 +959,10 @@ public final class StructurePalettes {
                 String roleName = role.getAsString();
                 if (!blocks.containsKey(roleName)) {
                     throw new IllegalStateException(
-                            "Palette " + name + " gives a gradient to the unknown role " + roleName);
+                            "Palette "
+                                    + name
+                                    + " gives a gradient to the unknown role "
+                                    + roleName);
                 }
                 gradientRoles.add(roleName);
             }
