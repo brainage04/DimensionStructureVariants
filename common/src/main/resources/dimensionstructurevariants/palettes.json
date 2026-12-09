@@ -347,15 +347,13 @@
     },
     "fortress_frozen_ocean": {
       "loot": "dimensionstructurevariants:chests/fortress_frozen_ocean",
-      "gradient": {
+      "column_layers": {
         "roles": ["brick", "fill"],
-        "bands": [
-          {"block": "minecraft:blue_ice", "share": 50},
-          {"block": "minecraft:packed_ice", "share": 30},
-          {"block": "minecraft:ice", "share": 15},
-          {"block": "minecraft:snow_block", "share": 5}
+        "layers": [
+          {"block": "minecraft:snow_block", "min": 1, "max": 3},
+          {"block": "minecraft:ice", "min": 3, "max": 5}
         ],
-        "jitter": 10
+        "rest": {"minecraft:ice": 1, "minecraft:packed_ice": 1}
       },
       "blocks": {
         "brick": "minecraft:packed_ice",
@@ -451,15 +449,13 @@
     },
     "bastion_frozen_ocean": {
       "loot": "dimensionstructurevariants:chests/bastion_frozen_ocean",
-      "gradient": {
+      "column_layers": {
         "roles": ["brick", "polished", "bricks", "bricks_cracked", "chiseled", "basalt", "polished_basalt", "smooth_basalt"],
-        "bands": [
-          {"block": "minecraft:blue_ice", "share": 50},
-          {"block": "minecraft:packed_ice", "share": 30},
-          {"block": "minecraft:ice", "share": 15},
-          {"block": "minecraft:snow_block", "share": 5}
+        "layers": [
+          {"block": "minecraft:snow_block", "min": 1, "max": 3},
+          {"block": "minecraft:ice", "min": 3, "max": 5}
         ],
-        "jitter": 10
+        "rest": {"minecraft:ice": 1, "minecraft:packed_ice": 1}
       },
       "blocks": {
         "brick": "minecraft:packed_ice",

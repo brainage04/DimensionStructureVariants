@@ -70,6 +70,10 @@ public final class DimensionStructureVariantsNeoForgeGameTestRegistration {
                 () -> PaletteGameTests::frostAndSeaPalettesFollowTheFeedback);
         event.register(
                 BuiltInRegistries.TEST_FUNCTION.key(),
+                DimensionStructureVariants.of("frozen_columns_are_layered_from_the_top"),
+                () -> PaletteGameTests::frozenColumnsAreLayeredFromTheTop);
+        event.register(
+                BuiltInRegistries.TEST_FUNCTION.key(),
                 DimensionStructureVariants.of("no_palette_block_is_a_wall"),
                 () -> PaletteGameTests::noPaletteBlockIsAWall);
         event.register(

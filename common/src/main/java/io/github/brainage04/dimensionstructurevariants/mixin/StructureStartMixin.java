@@ -50,7 +50,6 @@ abstract class StructureStartMixin {
         StructurePalettes.Palette palette =
                 StructurePalettes.palette(level, getStructure(), centre);
         StructurePalettes.Palette previous = StructurePalettes.push(palette);
-        BoundingBox previousRange = StructurePalettes.pushRange(getBoundingBox());
         StructurePalettes.SurfaceWrites previousSurfaces =
                 StructurePalettes.pushSurfaceWrites(palette, chunk);
         try {
@@ -60,7 +59,6 @@ abstract class StructureStartMixin {
             if (palette != null) StructureVines.grow(level, palette, getPieces(), chunk);
         } finally {
             StructurePalettes.restoreSurfaceWrites(previousSurfaces);
-            StructurePalettes.restoreRange(previousRange);
             StructurePalettes.restore(previous);
         }
     }
@@ -96,7 +94,7 @@ abstract class StructureStartMixin {
             Operation<Void> original) {
         Identifier id = BuiltInRegistries.STRUCTURE_PIECE.getKey(piece.getType());
         Identifier template = null;
-        if (StructurePalettes.collectingSurfaces()) {
+        if (StructurePalettes.needsTemplate()) {
             if (piece instanceof TemplateStructurePiece) {
                 template =
                         ((TemplateStructurePieceAccess) piece)
