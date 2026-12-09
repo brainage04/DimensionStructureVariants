@@ -56,7 +56,7 @@ public final class EndShipMooring {
      * level with the topmost water block, or the keel is only {@link #MIN_KEEL_DEPTH} under it.
      * Empty when the city has no ship.
      */
-    static OptionalInt shift(List<? extends StructurePiece> pieces, int waterSurfaceY) {
+    public static OptionalInt shift(List<? extends StructurePiece> pieces, int waterSurfaceY) {
         Integer keel = null;
         Integer archFloor = null;
         for (StructurePiece piece : pieces) {
