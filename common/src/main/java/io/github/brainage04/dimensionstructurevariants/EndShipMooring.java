@@ -22,7 +22,8 @@ public final class EndShipMooring {
     /** How far under the topmost water block the ship's lowest layer lies (FloodedEnd's value). */
     static final int SHIP_DRAFT = 3;
 
-    static final Identifier BRIDGE_END_TEMPLATE = Identifier.withDefaultNamespace("end_city/bridge_end");
+    static final Identifier BRIDGE_END_TEMPLATE =
+            Identifier.withDefaultNamespace("end_city/bridge_end");
 
     /** The least blocks of water over the ship's keel once the city is raised toward the sea. */
     static final int MIN_KEEL_DEPTH = 1;
@@ -42,9 +43,10 @@ public final class EndShipMooring {
                 && SHIP_TEMPLATE.equals(template.dimensionstructurevariants$templateLocation());
     }
 
-    private static boolean isBridgeEnd(StructurePiece piece) {
+    public static boolean isBridgeEnd(StructurePiece piece) {
         return piece instanceof TemplateStructurePieceAccess template
-                && BRIDGE_END_TEMPLATE.equals(template.dimensionstructurevariants$templateLocation());
+                && BRIDGE_END_TEMPLATE.equals(
+                        template.dimensionstructurevariants$templateLocation());
     }
 
     /**

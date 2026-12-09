@@ -474,8 +474,10 @@ public final class EndCityAtSeaGameTests {
                                 piece ->
                                         piece
                                                         instanceof
-                                                        io.github.brainage04.dimensionstructurevariants
-                                                                .mixin.TemplateStructurePieceAccess
+                                                        io.github.brainage04
+                                                                        .dimensionstructurevariants
+                                                                        .mixin
+                                                                        .TemplateStructurePieceAccess
                                                                 access
                                                 && EndShipMooring.BRIDGE_END_TEMPLATE.equals(
                                                         access
