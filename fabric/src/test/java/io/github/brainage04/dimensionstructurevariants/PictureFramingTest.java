@@ -126,7 +126,8 @@ class PictureFramingTest {
         java.util.List<PictureFraming.Point> points = stage(0, 0, 100, 100, 30);
         java.util.List<PictureFraming.Framing> all =
                 PictureFraming.diagonals(points, FOV, ASPECT, MARGIN, ELEVATION);
-        assertEquals(java.util.List.of(45.0D, 135.0D, 225.0D, 315.0D),
+        assertEquals(
+                java.util.List.of(45.0D, 135.0D, 225.0D, 315.0D),
                 all.stream().map(PictureFraming.Framing::azimuthDegrees).toList());
         PictureFraming.Framing along =
                 PictureFraming.frameAlong(points, FOV, ASPECT, MARGIN, ELEVATION, 225.0D);

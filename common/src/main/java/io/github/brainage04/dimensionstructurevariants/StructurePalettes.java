@@ -50,7 +50,6 @@ import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.level.block.state.properties.Property;
 import net.minecraft.world.level.block.state.properties.WallSide;
 import net.minecraft.world.level.levelgen.feature.Feature;
-import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.templatesystem.BlockIgnoreProcessor;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
@@ -72,15 +71,16 @@ import org.jspecify.annotations.Nullable;
  */
 public final class StructurePalettes {
     private static final String DATA = "/" + DimensionStructureVariants.MOD_ID + "/palettes.json";
+
     /** Makes the depth rolls of a column's layers independent of each other. */
     private static final long LAYER_SALT = 0x5A17L;
+
     private static final ThreadLocal<SurfaceWrites> SURFACE_WRITES = new ThreadLocal<>();
     private static final ThreadLocal<SurfaceWrites> IDLE_SURFACE_WRITES =
             ThreadLocal.withInitial(() -> new SurfaceWrites(true));
     private static final ThreadLocal<Boolean> ROOF_TEMPLATE = new ThreadLocal<>();
 
     private static final ThreadLocal<Palette> ACTIVE = new ThreadLocal<>();
-
 
     /**
      * The piece being placed, so a palette can give one role a different block in the pieces it
@@ -507,8 +507,8 @@ public final class StructurePalettes {
          * Lays the palette's layers on every column the placement wrote: measured down from the
          * column's topmost block of the structure, the first layer is as many blocks deep as a roll
          * of the column picks, then the next, and the rest keeps the weighted blocks. The depths
-         * follow from the column's position alone, and a column lies inside one chunk, so no
-         * chunk order changes them.
+         * follow from the column's position alone, and a column lies inside one chunk, so no chunk
+         * order changes them.
          */
         private void layColumns(WorldGenLevel level, SurfaceWrites writes) {
             Long2IntMap tops = new Long2IntOpenHashMap();
@@ -773,8 +773,7 @@ public final class StructurePalettes {
      * {@code layers} in order (each as many blocks deep as a roll of the column picks between its
      * minimum and maximum), and the rest of the column with the weighted {@code rest} blocks.
      */
-    private record ColumnLayers(
-            Set<String> roles, List<Layer> layers, Map<String, Integer> rest) {}
+    private record ColumnLayers(Set<String> roles, List<Layer> layers, Map<String, Integer> rest) {}
 
     private record Layer(String block, int min, int max) {}
 
@@ -1249,7 +1248,9 @@ public final class StructurePalettes {
         return new CompiledLayers(sources, states, minimum, maximum);
     }
 
-    /** The layers of a palette: the vanilla states they replace and each layer's block and depth. */
+    /**
+     * The layers of a palette: the vanilla states they replace and each layer's block and depth.
+     */
     private record CompiledLayers(
             Set<BlockState> sources, BlockState[] states, int[] minimum, int[] maximum) {}
 
