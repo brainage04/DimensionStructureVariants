@@ -3149,18 +3149,24 @@ public final class DimensionStructureVariantsFilm {
 
     /**
      * The blocks of the structure the pictures count: every block above the ground inside the
-     * pieces' box (plus the margin {@code occupiedBounds} scans) that is neither air nor a liquid.
+     * bounding box of one of its pieces that is neither air nor a liquid. Terrain, trees and other
+     * blocks beside the pieces are not the structure.
      */
     private static int[][] structureBlocks(Build build) {
         ServerLevel level = build.level;
         BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         List<int[]> blocks = new ArrayList<>();
+        List<BoundingBox> pieceBoxes =
+                build.start.getPieces().stream().map(piece -> piece.getBoundingBox()).toList();
         int lowest = build.groundY >= level.getMinY() ? build.groundY + 1 : build.pieces.minY();
         for (int x = build.pieces.minX() - 4; x <= build.pieces.maxX() + 4; x++) {
             for (int z = build.pieces.minZ() - 4; z <= build.pieces.maxZ() + 4; z++) {
                 for (int y = lowest; y <= build.occupied.maxY(); y++) {
-                    BlockState state = level.getBlockState(cursor.set(x, y, z));
-                    if (!state.isAir() && !(state.getBlock() instanceof LiquidBlock)) {
+                    cursor.set(x, y, z);
+                    BlockState state = level.getBlockState(cursor);
+                    if (!state.isAir()
+                            && !(state.getBlock() instanceof LiquidBlock)
+                            && pieceBoxes.stream().anyMatch(box -> box.isInside(cursor))) {
                         blocks.add(new int[] {x, y, z});
                     }
                 }
