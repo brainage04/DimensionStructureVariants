@@ -120,11 +120,6 @@ public final class DimensionStructureVariantsGameTest {
     }
 
     @GameTest
-    public void snowyFortressWeightsBlocksByStrength(GameTestHelper helper) {
-        PaletteGameTests.snowyFortressWeightsBlocksByStrength(helper);
-    }
-
-    @GameTest
     public void rareBlocksKeepTheirShare(GameTestHelper helper) {
         PaletteGameTests.rareBlocksKeepTheirShare(helper);
     }

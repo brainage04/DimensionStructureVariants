@@ -60,13 +60,6 @@ import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemp
 
 /** Runs the production palette tables and placement mixins on both loaders. */
 public final class PaletteGameTests {
-    private static final int SNOWY_SNOW_PERCENT = 5;
-    private static final int SNOWY_BLUE_PERCENT = 5;
-    private static final int SNOWY_PACKED_PERCENT = 100 - SNOWY_SNOW_PERCENT - SNOWY_BLUE_PERCENT;
-    private static final int SNOWY_ACCENT_BLUE_PERCENT = 100 - SNOWY_SNOW_PERCENT;
-
-    /** A bridge piece's wall blocks are mostly blue ice; its rails are packed ice. */
-    private static final int ACCENT_PIECE_MIN_BLUE_PERCENT = 50;
 
     private static final int MIN_FORTRESS_WALL_VARIANTS = 3;
 
@@ -163,6 +156,23 @@ public final class PaletteGameTests {
             brick = palette.remap(Blocks.NETHER_BRICKS.defaultBlockState(), origin);
         }
         boolean netherBrick = brick.is(Blocks.NETHER_BRICKS);
+        BlockState gate = palette.remap(Blocks.OAK_FENCE_GATE.defaultBlockState(), origin);
+        BlockState oakFence = palette.remap(Blocks.OAK_FENCE.defaultBlockState(), origin);
+        String gateWood =
+                gate.is(Blocks.OAK_FENCE_GATE)
+                        ? "oak"
+                        : BuiltInRegistries.BLOCK.getKey(gate.getBlock()).getPath().replace("_fence_gate", "");
+        String fenceWood =
+                BuiltInRegistries.BLOCK.getKey(oakFence.getBlock()).getPath().replace("_fence", "");
+        if (!gateWood.equals(fenceWood)) {
+            problems.add(
+                    label
+                            + ": the fence gate is "
+                            + gate.getBlock()
+                            + " but the fence is "
+                            + oakFence.getBlock()
+                            + ", so mobs get through");
+        }
         for (Block source : BuiltInRegistries.BLOCK) {
             BlockState sourceState = source.defaultBlockState();
             if (!sourceState.is(BlockTags.WALLS) && !sourceState.is(BlockTags.FENCES)) continue;
@@ -171,7 +181,7 @@ public final class PaletteGameTests {
                     for (int z = 0; z < WALL_SAMPLE_SIZE; z++) {
                         BlockState result = palette.remap(state, new BlockPos(x, 0, z));
                         if (result == state) continue;
-                        String problem = fenceProblem(result, wood, netherBrick);
+                        String problem = fenceProblem(result, wood, gateWood, netherBrick);
                         if (problem != null) {
                             problems.add(label + ": " + state + " -> " + result + " " + problem);
                             return;
@@ -200,7 +210,8 @@ public final class PaletteGameTests {
     }
 
     /** What is wrong with {@code result} standing for a wall or a fence, or null. */
-    private static String fenceProblem(BlockState result, String wood, boolean netherBrick) {
+    private static String fenceProblem(
+            BlockState result, String wood, String gateWood, boolean netherBrick) {
         if (result.is(BlockTags.WALLS)) return "is a wall";
         if (!result.is(BlockTags.FENCES)) return null;
         if (result.is(Blocks.NETHER_BRICK_FENCE)) {
@@ -209,7 +220,8 @@ public final class PaletteGameTests {
                     : "is a nether brick fence in a palette without nether bricks";
         }
         String path = BuiltInRegistries.BLOCK.getKey(result.getBlock()).getPath();
-        boolean matches = wood != null && wood.equals(path.replace("_fence", "_planks"));
+        String planks = path.replace("_fence", "_planks");
+        boolean matches = planks.equals(wood) || planks.equals(gateWood + "_planks");
         return matches ? null : "is a fence that does not match the palette's wood";
     }
 
@@ -313,7 +325,13 @@ public final class PaletteGameTests {
      * structure start.
      */
     public static void frozenColumnsAreLayeredFromTheTop(GameTestHelper helper) {
-        for (String variant : List.of("fortress_overworld", "bastion_overworld")) {
+        record Frozen(String variant, ResourceKey<Biome> biome) {}
+        for (Frozen frozen :
+                List.of(
+                        new Frozen("fortress_overworld", Biomes.FROZEN_OCEAN),
+                        new Frozen("bastion_overworld", Biomes.FROZEN_OCEAN),
+                        new Frozen("fortress_overworld", Biomes.SNOWY_PLAINS))) {
+            String variant = frozen.variant();
             ServerLevel level = helper.getLevel();
             Block source =
                     variant.startsWith("fortress") ? Blocks.NETHER_BRICKS : Blocks.BLACKSTONE;
@@ -341,7 +359,7 @@ public final class PaletteGameTests {
                                 box.maxZ())) {
                     level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
                 }
-                fillBiome(helper, level, box, Biomes.FROZEN_OCEAN);
+                fillBiome(helper, level, box, frozen.biome());
                 StructureStart start =
                         new StructureStart(
                                 structure(helper, DimensionStructureVariants.of(variant)),
@@ -854,8 +872,9 @@ public final class PaletteGameTests {
 
     /**
      * The Overworld fortress palettes that texture their walls with several blocks, picked from the
-     * position alone. The snowy and mushroom palettes are not among them: they follow the ocean
-     * monument's design, one main block and one accent block in named pieces ({@code
+     * position alone. The snowy, frozen-ocean and mushroom palettes are not among them: the first two
+     * lay columns ({@link #frozenColumnsAreLayeredFromTheTop}) and the mushroom palette follows the
+     * ocean monument's design, one main block and one accent block in named pieces ({@code
      * OceanMonumentPieces.java:1417-1419}), which {@link #accentPiecesWearTheAccentBlock} checks.
      */
     private static final List<ResourceKey<Biome>> TEXTURED_FORTRESS_BIOMES =
@@ -865,8 +884,7 @@ public final class PaletteGameTests {
                     Biomes.BADLANDS,
                     Biomes.JUNGLE,
                     Biomes.SWAMP,
-                    Biomes.OCEAN,
-                    Biomes.FROZEN_OCEAN);
+                    Biomes.OCEAN);
 
     /**
      * Every textured Overworld fortress palette textures its walls with several blocks, picked from
@@ -895,7 +913,7 @@ public final class PaletteGameTests {
             }
             helper.assertTrue(
                     walls.size()
-                            >= (biome == Biomes.OCEAN || biome == Biomes.FROZEN_OCEAN
+                            >= (biome == Biomes.OCEAN
                                     ? 2
                                     : MIN_FORTRESS_WALL_VARIANTS),
                     "fortress_overworld in "
@@ -917,17 +935,16 @@ public final class PaletteGameTests {
     }
 
     /**
-     * The snowy and mushroom fortresses follow the ocean monument's design: one main block for the
+     * The mushroom fortress follows the ocean monument's design: one main block for the
      * walls, and one accent block in the pieces the palette names. The monument gives its three
      * prismarines one role each ({@code OceanMonumentPieces.java:1417-1419}) and uses dark
      * prismarine as trim in about half its room types rather than in a share of every wall.
      */
     public static void accentPiecesWearTheAccentBlock(GameTestHelper helper) {
         BlockState brick = Blocks.NETHER_BRICKS.defaultBlockState();
-        for (ResourceKey<Biome> biome : List.of(Biomes.SNOWY_PLAINS, Biomes.MUSHROOM_FIELDS)) {
-            boolean snowy = biome == Biomes.SNOWY_PLAINS;
-            Block expectedMain = snowy ? Blocks.PACKED_ICE : Blocks.RED_MUSHROOM_BLOCK;
-            Block expectedAccent = snowy ? Blocks.BLUE_ICE : Blocks.MUSHROOM_STEM;
+        for (ResourceKey<Biome> biome : List.of(Biomes.MUSHROOM_FIELDS)) {
+            Block expectedMain = Blocks.RED_MUSHROOM_BLOCK;
+            Block expectedAccent = Blocks.MUSHROOM_STEM;
             StructurePalettes.Palette palette = palette(helper, "fortress_overworld", biome);
             StructurePalettes.Accent accent = palette.accent();
             helper.assertTrue(
@@ -971,8 +988,8 @@ public final class PaletteGameTests {
                             + ", got "
                             + accentBlock);
             BlockState fence = Blocks.NETHER_BRICK_FENCE.defaultBlockState();
-            Block expectedWindow = snowy ? Blocks.ICE : Blocks.STAINED_GLASS_PANE.red();
-            Block expectedRail = snowy ? Blocks.PACKED_ICE : Blocks.STAINED_GLASS_PANE.white();
+            Block expectedWindow = Blocks.STAINED_GLASS_PANE.red();
+            Block expectedRail = Blocks.STAINED_GLASS_PANE.white();
             helper.assertTrue(
                     palette.remap(fence, BlockPos.ZERO).is(expectedWindow),
                     "fortress_overworld in "
@@ -1010,32 +1027,9 @@ public final class PaletteGameTests {
 
     public static void rareBlocksKeepTheirShare(GameTestHelper helper) {
         wallCornicesNeedOpenNeighbors(helper);
-        StructurePalettes.Palette snowy =
-                palette(helper, "fortress_overworld", Biomes.SNOWY_PLAINS);
         StructurePalettes.Palette ocean = palette(helper, "fortress_overworld", Biomes.OCEAN);
         BlockState brick = Blocks.NETHER_BRICKS.defaultBlockState();
         BlockState fill = Blocks.NETHERRACK.defaultBlockState();
-        assertRareShare(helper, "snowy walls", snowy, brick, Blocks.SNOW_BLOCK, SNOWY_SNOW_PERCENT);
-        assertRareShare(helper, "snowy fill", snowy, fill, Blocks.SNOW_BLOCK, SNOWY_SNOW_PERCENT);
-        assertRareShare(helper, "snowy walls", snowy, brick, Blocks.BLUE_ICE, SNOWY_BLUE_PERCENT);
-        assertRareShare(helper, "snowy fill", snowy, fill, Blocks.BLUE_ICE, SNOWY_BLUE_PERCENT);
-        assertRareShare(
-                helper, "snowy walls", snowy, brick, Blocks.PACKED_ICE, SNOWY_PACKED_PERCENT);
-        assertRareShare(helper, "snowy fill", snowy, fill, Blocks.PACKED_ICE, SNOWY_PACKED_PERCENT);
-        Identifier previous = StructurePalettes.pushPiece(Identifier.withDefaultNamespace("nebs"));
-        try {
-            assertRareShare(
-                    helper, "snowy bridges", snowy, brick, Blocks.SNOW_BLOCK, SNOWY_SNOW_PERCENT);
-            assertRareShare(
-                    helper,
-                    "snowy bridges",
-                    snowy,
-                    brick,
-                    Blocks.BLUE_ICE,
-                    SNOWY_ACCENT_BLUE_PERCENT);
-        } finally {
-            StructurePalettes.restorePiece(previous);
-        }
         assertRareShare(helper, "ocean walls", ocean, brick, Blocks.DARK_PRISMARINE, 0);
         assertRareShare(
                 helper,
@@ -1503,176 +1497,6 @@ public final class PaletteGameTests {
                         + hits
                         + " of "
                         + sampled);
-    }
-
-    /**
-     * The snowy fortress builds its walls of packed ice, its bridges of blue ice, and puts about
-     * {@link #SNOWY_SNOW_PERCENT} blocks in 100 of snow among them (and some blue ice among the
-     * packed ice of its walls); its windows are ice, the one of the four that the game draws
-     * translucent (its texture has an alpha of 190, the others 255; {@code SpriteContents.java:82},
-     * {@code BakedQuad.java:76}). The counts come from a fortress placed in a snowy plains, not
-     * from the palette alone.
-     */
-    public static void snowyFortressWeightsBlocksByStrength(GameTestHelper helper) {
-        ServerLevel level = helper.getLevel();
-        ChunkPos chunk = new ChunkPos(1200, 1200);
-        StructureStart start = start(helper, level, "fortress_overworld", chunk);
-        BoundingBox box = start.getBoundingBox();
-        List<ChunkPos> chunks = chunks(box);
-        for (ChunkPos each : chunks) {
-            level.setChunkForced(each.x(), each.z(), true);
-            level.getChunk(each.x(), each.z());
-        }
-        fillBiome(helper, level, box, Biomes.SNOWY_PLAINS);
-        for (ChunkPos each : chunks) place(level, start, each);
-        Map<Block, Integer> counts = new LinkedHashMap<>();
-        for (StructurePiece piece : start.getPieces()) {
-            BoundingBox pieceBox = piece.getBoundingBox();
-            for (BlockPos pos :
-                    BlockPos.betweenClosed(
-                            pieceBox.minX(),
-                            pieceBox.minY(),
-                            pieceBox.minZ(),
-                            pieceBox.maxX(),
-                            pieceBox.maxY(),
-                            pieceBox.maxZ())) {
-                BlockState state = level.getBlockState(pos);
-                if (state.is(Blocks.PACKED_ICE)
-                        || state.is(Blocks.BLUE_ICE)
-                        || state.is(Blocks.ICE)
-                        || state.is(Blocks.SNOW_BLOCK)
-                        || state.is(Blocks.GLASS_PANE)) {
-                    counts.merge(state.getBlock(), 1, Integer::sum);
-                }
-            }
-        }
-        for (ChunkPos each : chunks) level.setChunkForced(each.x(), each.z(), false);
-        int packed = counts.getOrDefault(Blocks.PACKED_ICE, 0);
-        int blue = counts.getOrDefault(Blocks.BLUE_ICE, 0);
-        int ice = counts.getOrDefault(Blocks.ICE, 0);
-        int snow = counts.getOrDefault(Blocks.SNOW_BLOCK, 0);
-        int walls = packed + blue + snow;
-        System.out.println(
-                "[DSV] Snowy fortress: "
-                        + packed
-                        + " packed ice, "
-                        + blue
-                        + " blue ice, "
-                        + ice
-                        + " ice, "
-                        + snow
-                        + " snow of "
-                        + walls
-                        + " wall blocks");
-        helper.assertTrue(walls > 100, "The snowy fortress must build walls, got " + counts);
-        helper.assertTrue(
-                packed > 0 && blue > 0,
-                "The snowy fortress must hold packed ice and blue ice, got " + counts);
-        helper.assertTrue(
-                snow * 100 >= walls * (SNOWY_SNOW_PERCENT - 1)
-                        && snow * 100 <= walls * (SNOWY_SNOW_PERCENT + 1),
-                "Snow must stay at about "
-                        + SNOWY_SNOW_PERCENT
-                        + " blocks in 100 of the snowy fortress, got "
-                        + snow
-                        + " of "
-                        + walls
-                        + " wall blocks");
-        helper.assertTrue(
-                ice > 0, "The snowy fortress must fill its windows with ice, got " + counts);
-        helper.assertTrue(
-                !counts.containsKey(Blocks.GLASS_PANE),
-                "The snowy fortress must hold no glass pane, got " + counts);
-        helper.succeed();
-    }
-
-    /**
-     * A placed snowy fortress wears the accent in the pieces the palette names: blue ice is most of
-     * each named piece's wall blocks, and elsewhere it stays at its {@link #SNOWY_BLUE_PERCENT}
-     * blocks in 100 of the main mix. The test reads the world, not the palette, so a piece id the
-     * game does not know, or a mixin that names the wrong piece, fails here.
-     */
-    public static void placedFortressWearsTheAccentInItsPieces(GameTestHelper helper) {
-        ServerLevel level = helper.getLevel();
-        ChunkPos chunk = new ChunkPos(1300, 1300);
-        StructureStart start = start(helper, level, "fortress_overworld", chunk);
-        BoundingBox box = start.getBoundingBox();
-        List<ChunkPos> chunks = chunks(box);
-        for (ChunkPos each : chunks) {
-            level.setChunkForced(each.x(), each.z(), true);
-            level.getChunk(each.x(), each.z());
-        }
-        fillBiome(helper, level, box, Biomes.SNOWY_PLAINS);
-        for (ChunkPos each : chunks) place(level, start, each);
-        StructurePalettes.Palette palette =
-                palette(helper, "fortress_overworld", Biomes.SNOWY_PLAINS);
-        StructurePalettes.Accent accent = palette.accent();
-        helper.assertTrue(accent != null, "The snowy fortress must name an accent");
-        Set<Identifier> named = accent.pieces();
-        Map<Identifier, Integer> blueIn = new LinkedHashMap<>();
-        Map<Identifier, Integer> wallsIn = new LinkedHashMap<>();
-        int blueOut = 0;
-        int wallsOut = 0;
-        for (StructurePiece piece : start.getPieces()) {
-            Identifier id = BuiltInRegistries.STRUCTURE_PIECE.getKey(piece.getType());
-            BoundingBox pieceBox = piece.getBoundingBox();
-            for (BlockPos pos :
-                    BlockPos.betweenClosed(
-                            pieceBox.minX(),
-                            pieceBox.minY(),
-                            pieceBox.minZ(),
-                            pieceBox.maxX(),
-                            pieceBox.maxY(),
-                            pieceBox.maxZ())) {
-                BlockState state = level.getBlockState(pos);
-                boolean blue = state.is(Blocks.BLUE_ICE);
-                if (!blue && !state.is(Blocks.PACKED_ICE) && !state.is(Blocks.SNOW_BLOCK)) {
-                    continue;
-                }
-                if (named.contains(id)) {
-                    wallsIn.merge(id, 1, Integer::sum);
-                    if (blue) blueIn.merge(id, 1, Integer::sum);
-                } else {
-                    wallsOut++;
-                    if (blue) blueOut++;
-                }
-            }
-        }
-        for (ChunkPos each : chunks) level.setChunkForced(each.x(), each.z(), false);
-        System.out.println(
-                "[DSV] Snowy fortress accent: blue ice "
-                        + blueIn
-                        + " of "
-                        + wallsIn
-                        + " wall blocks in the named pieces, "
-                        + blueOut
-                        + " of "
-                        + wallsOut
-                        + " elsewhere");
-        helper.assertTrue(
-                wallsOut > 0
-                        && blueOut * 100 >= wallsOut * (SNOWY_BLUE_PERCENT - 1)
-                        && blueOut * 100 <= wallsOut * (SNOWY_BLUE_PERCENT + 1),
-                "Blue ice must stay at about "
-                        + SNOWY_BLUE_PERCENT
-                        + " blocks in 100 outside the pieces the palette names, got "
-                        + blueOut
-                        + " of "
-                        + wallsOut);
-        for (Identifier id : named) {
-            int walls = wallsIn.getOrDefault(id, 0);
-            int blue = blueIn.getOrDefault(id, 0);
-            helper.assertTrue(
-                    walls > 0 && blue * 100 >= walls * ACCENT_PIECE_MIN_BLUE_PERCENT,
-                    "The accent piece "
-                            + id
-                            + " must wear the accent, found "
-                            + blue
-                            + " blue ice of "
-                            + walls
-                            + " wall blocks");
-        }
-        helper.succeed();
     }
 
     /**
