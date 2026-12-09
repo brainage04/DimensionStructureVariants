@@ -519,8 +519,9 @@ public final class StructurePalettes {
                 long column = BlockPos.asLong(pos.getX(), 0, pos.getZ());
                 if (pos.getY() > tops.get(column)) tops.put(column, pos.getY());
             }
-            for (LongIterator iterator = writes.layered.iterator(); iterator.hasNext(); ) {
-                pos.set(iterator.nextLong());
+            // Setting a layer goes through remap, which edits the layered set.
+            for (long packed : writes.layered.toLongArray()) {
+                pos.set(packed);
                 long column = BlockPos.asLong(pos.getX(), 0, pos.getZ());
                 int depth = tops.get(column) - pos.getY();
                 int start = 0;
