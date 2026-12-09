@@ -46,6 +46,7 @@ import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.level.block.state.properties.Property;
 import net.minecraft.world.level.block.state.properties.WallSide;
 import net.minecraft.world.level.levelgen.feature.Feature;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.templatesystem.BlockIgnoreProcessor;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
@@ -67,12 +68,20 @@ import org.jspecify.annotations.Nullable;
  */
 public final class StructurePalettes {
     private static final String DATA = "/" + DimensionStructureVariants.MOD_ID + "/palettes.json";
+    private static final int PERCENT = 100;
+    private static final int COLUMN_SHIFT = 2;
+    private static final int BLOCK_JITTER_SPAN = 5;
+    private static final long GOLDEN_GAMMA = 0x9E3779B97F4A7C15L;
+    private static final int MIX_SHIFT = 32;
     private static final ThreadLocal<SurfaceWrites> SURFACE_WRITES = new ThreadLocal<>();
     private static final ThreadLocal<SurfaceWrites> IDLE_SURFACE_WRITES =
             ThreadLocal.withInitial(() -> new SurfaceWrites(true));
     private static final ThreadLocal<Boolean> ROOF_TEMPLATE = new ThreadLocal<>();
 
     private static final ThreadLocal<Palette> ACTIVE = new ThreadLocal<>();
+
+    /** The bounding box of the structure being placed, which a gradient reads its height from. */
+    private static final ThreadLocal<BoundingBox> RANGE = new ThreadLocal<>();
 
     /**
      * The piece being placed, so a palette can give one role a different block in the pieces it
@@ -201,6 +210,9 @@ public final class StructurePalettes {
         Palette palette = ACTIVE.get();
         if (palette == null) return state;
         BlockState result = palette.remap(state, pos);
+        if (Boolean.TRUE.equals(ROOF_TEMPLATE.get())) {
+            result = palette.roofSurfaces.getOrDefault(result, result);
+        }
         SurfaceWrites writes = SURFACE_WRITES.get();
         if (writes != null) {
             writes.geometry().put(pos.asLong(), result);
@@ -296,6 +308,21 @@ public final class StructurePalettes {
 
     public static boolean collectingSurfaces() {
         return SURFACE_WRITES.get() != null;
+    }
+
+    /** Makes {@code box} the structure being placed and returns the box to restore. */
+    public static @Nullable BoundingBox pushRange(@Nullable BoundingBox box) {
+        BoundingBox previous = RANGE.get();
+        restoreRange(box);
+        return previous;
+    }
+
+    public static void restoreRange(@Nullable BoundingBox box) {
+        if (box == null) {
+            RANGE.remove();
+        } else {
+            RANGE.set(box);
+        }
     }
 
     public static boolean pushRoofTemplate(@Nullable Identifier template) {
@@ -405,6 +432,7 @@ public final class StructurePalettes {
     public static final class Palette {
         private final Map<BlockState, Choice> states;
         private final Map<BlockState, BlockState> walkSurfaces;
+        private final Map<BlockState, BlockState> roofSurfaces;
         private final @Nullable Choice ground;
         private final @Nullable ResourceKey<Feature> groundFeature;
         private final float groundFeatureChance;
@@ -416,6 +444,7 @@ public final class StructurePalettes {
         private Palette(
                 Map<BlockState, Choice> states,
                 Map<BlockState, BlockState> walkSurfaces,
+                Map<BlockState, BlockState> roofSurfaces,
                 @Nullable Choice ground,
                 @Nullable ResourceKey<Feature> groundFeature,
                 float groundFeatureChance,
@@ -425,6 +454,7 @@ public final class StructurePalettes {
                 boolean biomeMonsters) {
             this.states = states;
             this.walkSurfaces = walkSurfaces;
+            this.roofSurfaces = roofSurfaces;
             this.ground = ground;
             this.groundFeature = groundFeature;
             this.groundFeatureChance = groundFeatureChance;
@@ -436,7 +466,14 @@ public final class StructurePalettes {
 
         public BlockState remap(BlockState state, BlockPos pos) {
             Choice choice = choiceFor(state);
-            return choice == null ? state : choice.at(pos.getX(), pos.getY(), pos.getZ());
+            if (choice == null) return state;
+            if (!choice.isGradient()) return choice.at(pos.getX(), pos.getY(), pos.getZ());
+            BoundingBox range = RANGE.get();
+            if (range == null) {
+                throw new IllegalStateException(
+                        "A gradient palette needs the structure's height: push its bounding box");
+            }
+            return choice.atHeight(pos.getX(), pos.getY(), pos.getZ(), range);
         }
 
         public void finishSurfaces(WorldGenLevel level) {
@@ -612,14 +649,65 @@ public final class StructurePalettes {
         private final BlockState[] states;
         private final WeightedPick pick;
 
+        /** Percent of a structure's height each band ends at, or null for a weighted choice. */
+        private final int @Nullable [] bandEnds;
+
+        private final int jitterPercent;
+
         private Choice(BlockState[] states, int[] weights) {
             this.states = states;
             this.pick = new WeightedPick(weights);
+            this.bandEnds = null;
+            this.jitterPercent = 0;
+        }
+
+        /** Bands from the bottom of a structure to its top, the share of each in percent. */
+        private Choice(BlockState[] states, int[] shares, int jitterPercent) {
+            this.states = states;
+            this.pick = new WeightedPick(shares);
+            this.bandEnds = new int[shares.length];
+            int end = 0;
+            for (int i = 0; i < shares.length; i++) {
+                end += shares[i];
+                this.bandEnds[i] = end;
+            }
+            this.jitterPercent = jitterPercent;
+        }
+
+        public boolean isGradient() {
+            return bandEnds != null;
         }
 
         public BlockState at(int x, int y, int z) {
+            if (bandEnds != null) {
+                throw new IllegalStateException("A gradient choice needs the structure's height");
+            }
             if (states.length == 1) return states[0];
             return pick(BlockPos.asLong(x, y, z));
+        }
+
+        /**
+         * The band at height {@code y} of a structure spanning {@code range}: the share of the
+         * height from the bottom, moved by the jitter of the 4 by 4 column (so a boundary is ragged
+         * in steps of a few blocks) and by a little more for the single block.
+         */
+        public BlockState atHeight(int x, int y, int z, BoundingBox range) {
+            int height = range.maxY() - range.minY() + 1;
+            double share = PERCENT * (double) (y - range.minY()) / height;
+            int span = 2 * jitterPercent + 1;
+            long column = mix(BlockPos.asLong(x >> COLUMN_SHIFT, 0, z >> COLUMN_SHIFT));
+            long block = mix(BlockPos.asLong(x, y, z));
+            share += Math.floorMod(column, (long) span) - jitterPercent;
+            share += Math.floorMod(block, (long) BLOCK_JITTER_SPAN) - BLOCK_JITTER_SPAN / 2;
+            for (int i = 0; i < bandEnds.length; i++) {
+                if (share < bandEnds[i]) return states[i];
+            }
+            return states[states.length - 1];
+        }
+
+        private static long mix(long seed) {
+            long mixed = seed * GOLDEN_GAMMA;
+            return mixed ^ (mixed >>> MIX_SHIFT);
         }
 
         /** The state a roll of {@code seed} lands on, each state as often as its weight says. */
@@ -690,12 +778,23 @@ public final class StructurePalettes {
     private record RawPalette(
             Map<String, Map<String, Integer>> blocks,
             Map<String, String> walkSurfaces,
+            Map<String, String> roofSurfaces,
+            @Nullable Gradient gradient,
             Map<String, Integer> ground,
             String groundFeature,
             float groundFeatureChance,
             @Nullable PieceAccent accent,
             @Nullable String lootTable,
             float vines) {}
+
+    /**
+     * Roles whose block depends on the height in the structure, from its bottom to its top: the
+     * bands in order, each taking its share of the height, with the boundaries moved by up to
+     * {@code jitterPercent} so they are ragged.
+     */
+    private record Gradient(Set<String> roles, List<Band> bands, int jitterPercent) {}
+
+    private record Band(String block, int share) {}
 
     /** The roles' blocks in the named pieces, so a part of the structure reads as its own. */
     private record PieceAccent(Set<Identifier> pieces, Map<String, Map<String, Integer>> blocks) {}
@@ -808,6 +907,8 @@ public final class StructurePalettes {
         path.add(name);
         Map<String, Map<String, Integer>> blocks = new LinkedHashMap<>();
         Map<String, String> walkSurfaces = new LinkedHashMap<>();
+        Map<String, String> roofSurfaces = new LinkedHashMap<>();
+        Gradient gradient = null;
         Map<String, Integer> ground = null;
         String feature = null;
         float chance = 0.0F;
@@ -818,6 +919,8 @@ public final class StructurePalettes {
             RawPalette parent = resolvePalette(object.get("extends").getAsString(), raw, path);
             blocks.putAll(parent.blocks());
             walkSurfaces.putAll(parent.walkSurfaces());
+            roofSurfaces.putAll(parent.roofSurfaces());
+            gradient = parent.gradient();
             ground = parent.ground();
             feature = parent.groundFeature();
             chance = parent.groundFeatureChance();
@@ -839,6 +942,54 @@ public final class StructurePalettes {
                 block(target);
                 walkSurfaces.put(entry.getKey(), target);
             }
+        }
+        if (object.has("roof_surface")) {
+            for (Map.Entry<String, JsonElement> entry :
+                    object.getAsJsonObject("roof_surface").entrySet()) {
+                block(entry.getKey());
+                String target = entry.getValue().getAsString();
+                block(target);
+                roofSurfaces.put(entry.getKey(), target);
+            }
+        }
+        if (object.has("gradient")) {
+            JsonObject spec = object.getAsJsonObject("gradient");
+            Set<String> gradientRoles = new LinkedHashSet<>();
+            for (JsonElement role : spec.getAsJsonArray("roles")) {
+                String roleName = role.getAsString();
+                if (!blocks.containsKey(roleName)) {
+                    throw new IllegalStateException(
+                            "Palette " + name + " gives a gradient to the unknown role " + roleName);
+                }
+                gradientRoles.add(roleName);
+            }
+            List<Band> bands = new ArrayList<>();
+            int total = 0;
+            for (JsonElement element : spec.getAsJsonArray("bands")) {
+                JsonObject band = element.getAsJsonObject();
+                block(band.get("block").getAsString());
+                int share = band.get("share").getAsInt();
+                if (share <= 0) {
+                    throw new IllegalStateException(
+                            "Palette " + name + " gives a gradient band the share " + share);
+                }
+                total += share;
+                bands.add(new Band(band.get("block").getAsString(), share));
+            }
+            if (total != PERCENT) {
+                throw new IllegalStateException(
+                        "The gradient bands of palette " + name + " add up to " + total);
+            }
+            int jitter = spec.get("jitter").getAsInt();
+            if (jitter < 0 || jitter > PERCENT) {
+                throw new IllegalStateException(
+                        "Palette " + name + " gives its gradient the jitter " + jitter);
+            }
+            gradient =
+                    new Gradient(
+                            Collections.unmodifiableSet(gradientRoles),
+                            Collections.unmodifiableList(bands),
+                            jitter);
         }
         if (object.has("ground")) ground = weights(name, object.get("ground"));
         if (object.has("ground_feature")) {
@@ -899,6 +1050,8 @@ public final class StructurePalettes {
         return new RawPalette(
                 Collections.unmodifiableMap(blocks),
                 Collections.unmodifiableMap(walkSurfaces),
+                Collections.unmodifiableMap(roofSurfaces),
+                gradient,
                 ground,
                 feature,
                 chance,
@@ -994,12 +1147,25 @@ public final class StructurePalettes {
                 walkSurfaces.put(floor, floor);
             }
         }
+        Map<BlockState, BlockState> roofSurfaces = new IdentityHashMap<>();
+        for (Map.Entry<String, String> entry : palette.roofSurfaces().entrySet()) {
+            Block target = block(entry.getValue());
+            for (BlockState state :
+                    block(entry.getKey()).getStateDefinition().getPossibleStates()) {
+                roofSurfaces.put(state, convert(state, target));
+            }
+        }
         boolean lava = false;
         for (Map.Entry<String, String> entry : roles.entrySet()) {
             Map<String, Integer> target = palette.blocks().get(entry.getValue());
             if (target == null) continue;
             for (String block : target.keySet()) lava |= block(block) == Blocks.LAVA;
-            addMappings(states, block(entry.getKey()), target);
+            Gradient gradient = palette.gradient();
+            if (gradient != null && gradient.roles().contains(entry.getValue())) {
+                addGradient(states, block(entry.getKey()), gradient);
+            } else {
+                addMappings(states, block(entry.getKey()), target);
+            }
         }
         if (lava) {
             // Lava cannot fill a block, so nothing beside it may hold water.
@@ -1036,6 +1202,7 @@ public final class StructurePalettes {
         return new Palette(
                 Collections.unmodifiableMap(states),
                 Collections.unmodifiableMap(walkSurfaces),
+                Collections.unmodifiableMap(roofSurfaces),
                 ground,
                 feature,
                 palette.groundFeatureChance(),
@@ -1073,6 +1240,19 @@ public final class StructurePalettes {
             throw new IllegalStateException("Unknown block " + id + " in " + DATA);
         }
         return BuiltInRegistries.BLOCK.getValue(key);
+    }
+
+    private static void addGradient(
+            Map<BlockState, Choice> states, Block source, Gradient gradient) {
+        int[] shares = new int[gradient.bands().size()];
+        for (int i = 0; i < shares.length; i++) shares[i] = gradient.bands().get(i).share();
+        for (BlockState state : source.getStateDefinition().getPossibleStates()) {
+            BlockState[] bands = new BlockState[shares.length];
+            for (int i = 0; i < bands.length; i++) {
+                bands[i] = convert(state, block(gradient.bands().get(i).block()));
+            }
+            states.put(state, new Choice(bands, shares, gradient.jitterPercent()));
+        }
     }
 
     private static void addMappings(

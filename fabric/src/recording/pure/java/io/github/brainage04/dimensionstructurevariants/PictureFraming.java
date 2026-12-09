@@ -12,8 +12,17 @@ import java.util.List;
  * up closest to the points' centre wins.
  */
 public final class PictureFraming {
-    /** Directions tried around the points, in degrees. */
-    public static final double AZIMUTH_STEP_DEGREES = 45.0D;
+    /**
+     * The first direction tried around the points, in degrees. A picture is rotated 45 degrees:
+     * its view runs along a diagonal of the world's grid, never along an axis.
+     */
+    public static final double FIRST_AZIMUTH_DEGREES = 45.0D;
+
+    /** Between two directions tried, in degrees: the four diagonals. */
+    public static final double AZIMUTH_STEP_DEGREES = 90.0D;
+
+    /** How far a drawn camera may be from the asked direction, in degrees. */
+    public static final double DRAWN_TOLERANCE_DEGREES = 0.1D;
 
     /** The least depth in front of the camera any point may have, in blocks. */
     public static final double MIN_DEPTH_BLOCKS = 10.0D;
@@ -28,6 +37,7 @@ public final class PictureFraming {
 
     private static final double FULL_TURN_DEGREES = 360.0D;
     private static final double QUARTER_TURN_DEGREES = 90.0D;
+    private static final double TURN_SCALE = 1000.0D;
 
     private PictureFraming() {}
 
@@ -83,7 +93,9 @@ public final class PictureFraming {
         double[] centre = centre(points);
         double closest = Double.POSITIVE_INFINITY;
         Framing best = null;
-        for (double azimuth = 0.0D; azimuth < FULL_TURN_DEGREES; azimuth += AZIMUTH_STEP_DEGREES) {
+        for (double azimuth = FIRST_AZIMUTH_DEGREES;
+                azimuth < FULL_TURN_DEGREES;
+                azimuth += AZIMUTH_STEP_DEGREES) {
             double elevation = elevationDegrees;
             double[][] basis = basis(azimuth, elevation);
             double[] solved = solve(points, centre, basis, tanH, tanV);
@@ -100,6 +112,31 @@ public final class PictureFraming {
             }
         }
         return best;
+    }
+
+    /**
+     * Fails unless a camera that looks along {@code yawDegrees} (Minecraft's yaw, 0 along +z) and
+     * down by {@code pitchDegrees} is rotated 45 degrees (a diagonal view) and looks down by
+     * {@code elevationDegrees}.
+     */
+    public static void requireDiagonalView(
+            double yawDegrees, double pitchDegrees, double elevationDegrees) {
+        double turn = Math.floorMod(Math.round(yawDegrees * TURN_SCALE), Math.round(QUARTER_TURN_DEGREES * TURN_SCALE))
+                / TURN_SCALE;
+        if (Math.abs(turn - QUARTER_TURN_DEGREES / 2.0D) > DRAWN_TOLERANCE_DEGREES) {
+            throw new IllegalStateException(
+                    "The picture camera looks along yaw "
+                            + yawDegrees
+                            + ", not along a diagonal (45 degrees from the grid)");
+        }
+        if (Math.abs(pitchDegrees - elevationDegrees) > DRAWN_TOLERANCE_DEGREES) {
+            throw new IllegalStateException(
+                    "The picture camera looks down by "
+                            + pitchDegrees
+                            + ", not "
+                            + elevationDegrees
+                            + " degrees");
+        }
     }
 
     /** The middle of the points' bounding box. */

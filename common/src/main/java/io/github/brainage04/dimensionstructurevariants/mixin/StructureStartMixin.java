@@ -50,6 +50,7 @@ abstract class StructureStartMixin {
         StructurePalettes.Palette palette =
                 StructurePalettes.palette(level, getStructure(), centre);
         StructurePalettes.Palette previous = StructurePalettes.push(palette);
+        BoundingBox previousRange = StructurePalettes.pushRange(getBoundingBox());
         StructurePalettes.SurfaceWrites previousSurfaces =
                 StructurePalettes.pushSurfaceWrites(palette, chunk);
         try {
@@ -59,6 +60,7 @@ abstract class StructureStartMixin {
             if (palette != null) StructureVines.grow(level, palette, getPieces(), chunk);
         } finally {
             StructurePalettes.restoreSurfaceWrites(previousSurfaces);
+            StructurePalettes.restoreRange(previousRange);
             StructurePalettes.restore(previous);
         }
     }

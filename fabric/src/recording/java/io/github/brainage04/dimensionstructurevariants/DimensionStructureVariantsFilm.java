@@ -198,6 +198,9 @@ public final class DimensionStructureVariantsFilm {
     /** How steeply the picture camera looks down, in degrees below the horizon. */
     private static final double PICTURE_ELEVATION_DEGREES = 45.0D;
 
+    /** Chunks of ground the pictures show around the chunks that hold the structure. */
+    private static final int PICTURE_PADDING_CHUNKS = 1;
+
     /** Blocks under the ground's top that a picture's box keeps, so the ground's edge shows. */
     private static final int PICTURE_GROUND_EDGE_BLOCKS = 5;
 
@@ -3071,7 +3074,12 @@ public final class DimensionStructureVariantsFilm {
                         ? build.groundY + 1 - PICTURE_GROUND_EDGE_BLOCKS
                         : build.occupied.minY() - PICTURE_UNGROUNDED_DEPTH_BLOCKS;
         // The chunks that hold a block of the structure, from the ground's edge to the structure's
-        // top. Chunks without a block of it may fall outside the picture.
+        // top, with a ring of PICTURE_PADDING_CHUNKS chunks of ground around them (the chunks the
+        // client builds only) so the structure has the same padding on every side. Chunks beyond
+        // the ring may fall outside the picture.
+        double ground = stage.hasGround() ? build.groundY + 1 : build.occupied.minY();
+        ChunkRange drawn = drawnChunks(build.padded);
+        Set<ChunkPos> ring = new HashSet<>();
         List<PictureFraming.Point> points = new ArrayList<>();
         for (ChunkPos chunk : build.structureChunks) {
             points.addAll(
@@ -3081,6 +3089,25 @@ public final class DimensionStructureVariantsFilm {
                             chunk.getMinBlockZ(),
                             chunk.getMaxBlockX() + 1,
                             build.occupied.maxY() + 1,
+                            chunk.getMaxBlockZ() + 1));
+            for (int dx = -PICTURE_PADDING_CHUNKS; dx <= PICTURE_PADDING_CHUNKS; dx++) {
+                for (int dz = -PICTURE_PADDING_CHUNKS; dz <= PICTURE_PADDING_CHUNKS; dz++) {
+                    ChunkPos around = new ChunkPos(chunk.x() + dx, chunk.z() + dz);
+                    if (drawn.contains(around.x(), around.z())
+                            && !build.structureChunks.contains(around)) {
+                        ring.add(around);
+                    }
+                }
+            }
+        }
+        for (ChunkPos chunk : ring) {
+            points.addAll(
+                    PictureFraming.corners(
+                            chunk.getMinBlockX(),
+                            bottom,
+                            chunk.getMinBlockZ(),
+                            chunk.getMaxBlockX() + 1,
+                            ground,
                             chunk.getMaxBlockZ() + 1));
         }
         double verticalFov = 2.0D * (halfFov + FOV_EDGE_MARGIN_DEGREES);
@@ -3187,6 +3214,15 @@ public final class DimensionStructureVariantsFilm {
                                                 held.y(),
                                                 held.z());
                                     }));
+            float[] drawnLook =
+                    context.computeOnClient(
+                            client ->
+                                    new float[] {
+                                        client.gameRenderer.mainCamera().yRot(),
+                                        client.gameRenderer.mainCamera().xRot()
+                                    });
+            PictureFraming.requireDiagonalView(
+                    drawnLook[0], drawnLook[1], PICTURE_ELEVATION_DEGREES);
             for (PictureSize size : PICTURE_SIZES) {
                 Path file =
                         context.takeScreenshot(

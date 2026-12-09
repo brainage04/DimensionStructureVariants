@@ -334,23 +334,11 @@
         "minecraft:prismarine_brick_slab": "minecraft:dark_prismarine_slab"
       },
       "blocks": {
-        "brick": {
-          "minecraft:prismarine_bricks": 1,
-          "minecraft:prismarine": 1
-        },
-        "brick_stairs": {
-          "minecraft:prismarine_brick_stairs": 1,
-          "minecraft:prismarine_stairs": 1
-        },
-        "brick_slab": {
-          "minecraft:prismarine_brick_slab": 1,
-          "minecraft:prismarine_slab": 1
-        },
+        "brick": {"minecraft:prismarine_bricks": 9, "minecraft:prismarine": 1},
+        "brick_stairs": {"minecraft:prismarine_brick_stairs": 9, "minecraft:prismarine_stairs": 1},
+        "brick_slab": {"minecraft:prismarine_brick_slab": 9, "minecraft:prismarine_slab": 1},
         "brick_wall": "minecraft:iron_bars",
-        "fill": {
-          "minecraft:prismarine": 1,
-          "minecraft:prismarine_bricks": 1
-        },
+        "fill": {"minecraft:prismarine_bricks": 9, "minecraft:prismarine": 1},
         "floor": "minecraft:sand",
         "plant": "minecraft:sea_pickle",
         "liquid": "minecraft:water",
@@ -359,12 +347,18 @@
     },
     "fortress_frozen_ocean": {
       "loot": "dimensionstructurevariants:chests/fortress_frozen_ocean",
+      "gradient": {
+        "roles": ["brick", "fill"],
+        "bands": [
+          {"block": "minecraft:blue_ice", "share": 50},
+          {"block": "minecraft:packed_ice", "share": 30},
+          {"block": "minecraft:ice", "share": 15},
+          {"block": "minecraft:snow_block", "share": 5}
+        ],
+        "jitter": 10
+      },
       "blocks": {
-        "brick": {
-          "minecraft:packed_ice": 4,
-          "minecraft:snow_block": 2,
-          "minecraft:blue_ice": 1
-        },
+        "brick": "minecraft:packed_ice",
         "brick_stairs": "minecraft:diorite_stairs",
         "brick_slab": "minecraft:diorite_slab",
         "brick_wall": "minecraft:iron_bars",
@@ -400,26 +394,26 @@
         "minecraft:prismarine_brick_slab": "minecraft:dark_prismarine_slab"
       },
       "blocks": {
-        "brick": {"minecraft:prismarine": 3, "minecraft:prismarine_bricks": 1},
-        "polished": {"minecraft:prismarine_bricks": 3, "minecraft:prismarine": 1},
-        "bricks": {"minecraft:prismarine_bricks": 3, "minecraft:prismarine": 1},
-        "bricks_cracked": "minecraft:prismarine",
-        "chiseled": "minecraft:prismarine_bricks",
+        "brick": {"minecraft:prismarine_bricks": 9, "minecraft:prismarine": 1},
+        "polished": {"minecraft:prismarine_bricks": 9, "minecraft:prismarine": 1},
+        "bricks": {"minecraft:prismarine_bricks": 9, "minecraft:prismarine": 1},
+        "bricks_cracked": {"minecraft:prismarine_bricks": 9, "minecraft:prismarine": 1},
+        "chiseled": {"minecraft:prismarine_bricks": 9, "minecraft:prismarine": 1},
         "gilded": "minecraft:sea_lantern",
-        "gold": "minecraft:sea_lantern",
-        "brick_stairs": "minecraft:prismarine_stairs",
-        "polished_stairs": "minecraft:prismarine_brick_stairs",
-        "bricks_stairs": "minecraft:prismarine_brick_stairs",
-        "brick_slab": "minecraft:prismarine_slab",
-        "polished_slab": "minecraft:prismarine_brick_slab",
-        "bricks_slab": "minecraft:prismarine_brick_slab",
+        "gold": null,
+        "brick_stairs": {"minecraft:prismarine_brick_stairs": 9, "minecraft:prismarine_stairs": 1},
+        "polished_stairs": {"minecraft:prismarine_brick_stairs": 9, "minecraft:prismarine_stairs": 1},
+        "bricks_stairs": {"minecraft:prismarine_brick_stairs": 9, "minecraft:prismarine_stairs": 1},
+        "brick_slab": {"minecraft:prismarine_brick_slab": 9, "minecraft:prismarine_slab": 1},
+        "polished_slab": {"minecraft:prismarine_brick_slab": 9, "minecraft:prismarine_slab": 1},
+        "bricks_slab": {"minecraft:prismarine_brick_slab": 9, "minecraft:prismarine_slab": 1},
         "brick_wall": "minecraft:iron_bars",
         "polished_wall": "minecraft:iron_bars",
         "bricks_wall": "minecraft:iron_bars",
-        "basalt": "minecraft:prismarine",
-        "polished_basalt": "minecraft:prismarine_bricks",
-        "smooth_basalt": "minecraft:prismarine",
-        "fill": "minecraft:prismarine",
+        "basalt": {"minecraft:prismarine_bricks": 9, "minecraft:prismarine": 1},
+        "polished_basalt": {"minecraft:prismarine_bricks": 9, "minecraft:prismarine": 1},
+        "smooth_basalt": {"minecraft:prismarine_bricks": 9, "minecraft:prismarine": 1},
+        "fill": {"minecraft:prismarine_bricks": 9, "minecraft:prismarine": 1},
         "floor": "minecraft:sand",
         "lamp": "minecraft:sea_lantern",
         "liquid": "minecraft:water",
@@ -435,7 +429,7 @@
         "bricks_cracked": "minecraft:sandstone",
         "chiseled": "minecraft:chiseled_sandstone",
         "gilded": "minecraft:sea_lantern",
-        "gold": "minecraft:sea_lantern",
+        "gold": null,
         "brick_stairs": "minecraft:sandstone_stairs",
         "polished_stairs": "minecraft:smooth_sandstone_stairs",
         "bricks_stairs": "minecraft:sandstone_stairs",
@@ -457,26 +451,36 @@
     },
     "bastion_frozen_ocean": {
       "loot": "dimensionstructurevariants:chests/bastion_frozen_ocean",
+      "gradient": {
+        "roles": ["brick", "polished", "bricks", "bricks_cracked", "chiseled", "basalt", "polished_basalt", "smooth_basalt"],
+        "bands": [
+          {"block": "minecraft:blue_ice", "share": 50},
+          {"block": "minecraft:packed_ice", "share": 30},
+          {"block": "minecraft:ice", "share": 15},
+          {"block": "minecraft:snow_block", "share": 5}
+        ],
+        "jitter": 10
+      },
       "blocks": {
-        "brick": "minecraft:stone_bricks",
+        "brick": "minecraft:packed_ice",
         "polished": "minecraft:packed_ice",
-        "bricks": "minecraft:blue_ice",
-        "bricks_cracked": "minecraft:ice",
+        "bricks": "minecraft:packed_ice",
+        "bricks_cracked": "minecraft:packed_ice",
         "chiseled": "minecraft:packed_ice",
         "gilded": "minecraft:sea_lantern",
-        "gold": "minecraft:sea_lantern",
-        "brick_stairs": "minecraft:stone_brick_stairs",
-        "polished_stairs": "minecraft:stone_brick_stairs",
-        "bricks_stairs": "minecraft:stone_brick_stairs",
-        "brick_slab": "minecraft:stone_brick_slab",
-        "polished_slab": "minecraft:stone_brick_slab",
-        "bricks_slab": "minecraft:stone_brick_slab",
+        "gold": null,
+        "brick_stairs": "minecraft:diorite_stairs",
+        "polished_stairs": "minecraft:diorite_stairs",
+        "bricks_stairs": "minecraft:diorite_stairs",
+        "brick_slab": "minecraft:diorite_slab",
+        "polished_slab": "minecraft:diorite_slab",
+        "bricks_slab": "minecraft:diorite_slab",
         "brick_wall": "minecraft:iron_bars",
         "polished_wall": "minecraft:iron_bars",
         "bricks_wall": "minecraft:iron_bars",
-        "basalt": "minecraft:snow_block",
+        "basalt": "minecraft:packed_ice",
         "polished_basalt": "minecraft:packed_ice",
-        "smooth_basalt": "minecraft:ice",
+        "smooth_basalt": "minecraft:packed_ice",
         "fill": "minecraft:snow_block",
         "floor": "minecraft:ice",
         "lamp": "minecraft:sea_lantern",
@@ -524,8 +528,8 @@
         "slab": "minecraft:diorite_slab",
         "glass": "minecraft:cyan_stained_glass",
         "pane": "minecraft:cyan_stained_glass_pane",
-        "banner": "minecraft:cyan_banner",
-        "wall_banner": "minecraft:cyan_wall_banner"
+        "banner": {"minecraft:light_blue_banner": 2, "minecraft:blue_banner": 1},
+        "wall_banner": {"minecraft:light_blue_wall_banner": 2, "minecraft:blue_wall_banner": 1}
       }
     },
     "end_city_ocean": {
@@ -538,19 +542,17 @@
         "minecraft:prismarine_slab": "minecraft:dark_prismarine_slab",
         "minecraft:prismarine_brick_slab": "minecraft:dark_prismarine_slab"
       },
+      "roof_surface": {
+        "minecraft:prismarine": "minecraft:dark_prismarine",
+        "minecraft:prismarine_bricks": "minecraft:dark_prismarine"
+      },
       "blocks": {
-        "bricks": {
-          "minecraft:prismarine_bricks": 3,
-          "minecraft:prismarine": 1
-        },
-        "end_stone": "minecraft:prismarine",
-        "body": {
-          "minecraft:prismarine": 3,
-          "minecraft:prismarine_bricks": 1
-        },
-        "pillar": "minecraft:prismarine_bricks",
-        "stairs": "minecraft:prismarine_stairs",
-        "slab": "minecraft:prismarine_slab",
+        "bricks": {"minecraft:prismarine_bricks": 9, "minecraft:prismarine": 1},
+        "end_stone": {"minecraft:prismarine_bricks": 9, "minecraft:prismarine": 1},
+        "body": {"minecraft:prismarine_bricks": 9, "minecraft:prismarine": 1},
+        "pillar": {"minecraft:prismarine_bricks": 9, "minecraft:prismarine": 1},
+        "stairs": "minecraft:dark_prismarine_stairs",
+        "slab": "minecraft:dark_prismarine_slab",
         "glass": "minecraft:light_blue_stained_glass",
         "pane": "minecraft:light_blue_stained_glass_pane",
         "banner": "minecraft:light_blue_banner",

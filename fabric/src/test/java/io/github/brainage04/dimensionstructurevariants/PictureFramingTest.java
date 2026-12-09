@@ -106,12 +106,27 @@ class PictureFramingTest {
     }
 
     @Example
-    void aWidePlateIsViewedAcrossItsLongSide() {
-        java.util.List<PictureFraming.Point> plate = stage(0, 0, 320, 40, 10);
-        PictureFraming.Framing framing =
-                PictureFraming.frame(plate, FOV, ASPECT, MARGIN, ELEVATION);
-        double[] extent = extent(plate, framing.pose());
-        assertTrue(extent[0] > 0.9D, "the long side spans the width: " + extent[0]);
+    void everyPictureIsRotatedFortyFiveDegrees() {
+        java.util.List<java.util.List<PictureFraming.Point>> sets =
+                java.util.List.of(
+                        stage(0, 0, 320, 40, 10), stage(-300, 40, 40, 320, 40), stage(0, 0, 16, 16, 16));
+        for (java.util.List<PictureFraming.Point> points : sets) {
+            PictureFraming.Framing framing = PictureFraming.frame(points, FOV, ASPECT, MARGIN, ELEVATION);
+            assertEquals(45.0D, framing.azimuthDegrees() % 90.0D, EPSILON);
+            PictureFraming.requireDiagonalView(framing.pose().yaw(), framing.pose().pitch(), ELEVATION);
+        }
+    }
+
+    @Example
+    void anAxisAlignedViewIsRefused() {
+        assertThrows(
+                IllegalStateException.class,
+                () -> PictureFraming.requireDiagonalView(0.0D, ELEVATION, ELEVATION));
+        assertThrows(
+                IllegalStateException.class,
+                () -> PictureFraming.requireDiagonalView(-90.0D, ELEVATION, ELEVATION));
+        PictureFraming.requireDiagonalView(-135.0D, ELEVATION, ELEVATION);
+        PictureFraming.requireDiagonalView(45.0D, ELEVATION, ELEVATION);
     }
 
     @Example

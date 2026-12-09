@@ -65,6 +65,11 @@ public final class DimensionStructureVariantsGameTest {
     }
 
     @GameTest
+    public void frostAndSeaPalettesFollowTheFeedback(GameTestHelper helper) {
+        PaletteGameTests.frostAndSeaPalettesFollowTheFeedback(helper);
+    }
+
+    @GameTest
     public void noPaletteBlockIsAWall(GameTestHelper helper) {
         PaletteGameTests.noPaletteBlockIsAWall(helper);
     }
