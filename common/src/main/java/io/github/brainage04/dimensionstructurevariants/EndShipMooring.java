@@ -74,6 +74,14 @@ public final class EndShipMooring {
 
     static OptionalInt moor(
             Structure.GenerationContext context, List<StructurePiece> pieces, int waterSurfaceY) {
+        Integer firstKeel = null;
+        for (StructurePiece piece : pieces) {
+            if (!isShip(piece)) continue;
+            if (firstKeel != null && firstKeel != piece.getBoundingBox().minY()) {
+                return OptionalInt.empty();
+            }
+            firstKeel = piece.getBoundingBox().minY();
+        }
         OptionalInt shifted = shift(pieces, waterSurfaceY);
         if (shifted.isEmpty()) return OptionalInt.of(0);
         int dy = shifted.getAsInt();
