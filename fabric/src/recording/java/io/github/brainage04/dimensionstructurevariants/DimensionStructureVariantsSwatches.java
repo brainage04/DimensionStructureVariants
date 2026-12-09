@@ -101,8 +101,8 @@ public final class DimensionStructureVariantsSwatches {
     private static final int STABLE_TICKS = 20;
     private static final float TEXT_VIEW_RANGE = 8.0F;
 
-    private static final Block BACKDROP = Blocks.LIGHT_GRAY_CONCRETE;
-    private static final Block PEDESTAL = Blocks.GRAY_CONCRETE;
+    private static final Block BACKDROP = Blocks.CONCRETE.lightGray();
+    private static final Block PEDESTAL = Blocks.CONCRETE.gray();
 
     private DimensionStructureVariantsSwatches() {}
 
