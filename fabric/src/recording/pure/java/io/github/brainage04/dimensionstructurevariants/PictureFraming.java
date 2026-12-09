@@ -282,7 +282,6 @@ public final class PictureFraming {
         }
         double a = (rightLow + rightHigh) / 2.0D;
         double b = (upLow + upHigh) / 2.0D;
-        // Backing off along the view axis keeps every point inside the view.
         double horizontal = Math.hypot(basis[2][0], basis[2][2]);
         double sinPitch = -basis[2][1];
         double nearest = Double.POSITIVE_INFINITY;

@@ -3210,8 +3210,6 @@ public final class DimensionStructureVariantsFilm {
         context.runOnClient(client -> ShowcaseCamera.hold(prepared.picture().pose()));
         if (stage.dimension() == Dimension.NETHER) hideBelowRoof(context, stage, prepared);
         PictureCapture.setActive(true);
-        // The GUI layer keeps the window's size when a screenshot resizes the renderer (a vignette
-        // and the overlays would fill only the corner of a larger picture), so the HUD is hidden.
         boolean hudWasShown = context.computeOnClient(client -> hideHud(client));
         PictureShot shot = prepared.picture();
         try {
