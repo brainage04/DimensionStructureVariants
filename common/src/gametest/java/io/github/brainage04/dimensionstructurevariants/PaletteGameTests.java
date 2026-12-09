@@ -308,8 +308,9 @@ public final class PaletteGameTests {
 
     /**
      * In a frozen ocean fortress and bastion every column is laid out from its topmost block: 1 to
-     * 3 snow blocks, then 3 to 5 ice, then packed ice over blue ice (each half of what is left), with the depths
-     * varying by column and not by chunk order. The columns are placed by a real structure start.
+     * 3 snow blocks, then 3 to 5 ice, then packed ice over blue ice (each half of what is left),
+     * with the depths varying by column and not by chunk order. The columns are placed by a real
+     * structure start.
      */
     public static void frozenColumnsAreLayeredFromTheTop(GameTestHelper helper) {
         for (String variant : List.of("fortress_overworld", "bastion_overworld")) {
@@ -377,7 +378,9 @@ public final class PaletteGameTests {
                         }
                         helper.assertTrue(
                                 iceDepth >= MIN_ICE_DEPTH && iceDepth <= MAX_ICE_DEPTH,
-                                where + " must have 3 to 5 ice blocks under the snow, got " + column);
+                                where
+                                        + " must have 3 to 5 ice blocks under the snow, got "
+                                        + column);
                         iceDepths.add(iceDepth);
                         int remaining = column.size() - snow - iceDepth;
                         int packed = (remaining + 1) / 2;

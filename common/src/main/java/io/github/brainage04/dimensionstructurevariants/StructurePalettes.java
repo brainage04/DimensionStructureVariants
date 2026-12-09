@@ -510,8 +510,8 @@ public final class StructurePalettes {
          * Lays the palette's layers on every column the placement wrote: measured down from the
          * column's topmost layered block of the structure (a stair or slab that caps it does not
          * count), the first layer is as many blocks deep as a roll of the column picks, then the
-         * next, and the rest of the column is split by depth: the upper half (and the odd block)
-         * is the first rest block, the lower half the second. The depths follow from the column's
+         * next, and the rest of the column is split by depth: the upper half (and the odd block) is
+         * the first rest block, the lower half the second. The depths follow from the column's
          * position alone, and a column lies inside one chunk, so no chunk order changes them.
          */
         private void layColumns(WorldGenLevel level, SurfaceWrites writes) {
@@ -781,7 +781,8 @@ public final class StructurePalettes {
     /**
      * Roles whose blocks are laid in layers from the top of each column of the structure: the
      * {@code layers} in order (each as many blocks deep as a roll of the column picks between its
-     * minimum and maximum), and the rest of the column with the two {@code rest} blocks, upper half then lower.
+     * minimum and maximum), and the rest of the column with the two {@code rest} blocks, upper half
+     * then lower.
      */
     private record ColumnLayers(Set<String> roles, List<Layer> layers, List<String> rest) {}
 
@@ -1275,7 +1276,11 @@ public final class StructurePalettes {
      * The layers of a palette: the vanilla states they replace and each layer's block and depth.
      */
     private record CompiledLayers(
-            Set<BlockState> sources, BlockState[] states, int[] minimum, int[] maximum, BlockState[] rest) {}
+            Set<BlockState> sources,
+            BlockState[] states,
+            int[] minimum,
+            int[] maximum,
+            BlockState[] rest) {}
 
     private static void addMappings(
             Map<BlockState, Choice> states, Block source, Map<String, Integer> targets) {
