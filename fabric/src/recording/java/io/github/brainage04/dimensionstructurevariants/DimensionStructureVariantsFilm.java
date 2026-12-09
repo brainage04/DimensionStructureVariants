@@ -1538,8 +1538,7 @@ public final class DimensionStructureVariantsFilm {
                         surface
                                 + SEA_DEPTH
                                 - bottom
-                                - EndShipMooring.shift(pieces, surface + SEA_DEPTH)
-                                        .orElseThrow();
+                                - EndShipMooring.shift(pieces, surface + SEA_DEPTH).orElseThrow();
                 if (requiredDepth <= DEEP_PREVIEW_DEPTH) continue;
                 for (int depth : new int[] {DEEP_PREVIEW_DEPTH, SHALLOW_PREVIEW_DEPTH}) {
                     Structure.GenerationContext shallow =
