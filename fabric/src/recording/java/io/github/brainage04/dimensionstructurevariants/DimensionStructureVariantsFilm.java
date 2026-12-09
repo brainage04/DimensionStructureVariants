@@ -232,7 +232,10 @@ public final class DimensionStructureVariantsFilm {
 
     /** The camera of a stage's palette pictures and the vertical field of view it is framed for. */
     private record PictureShot(
-            ShowcaseCamera.Pose pose, double verticalFov, List<PictureFraming.Point> points) {}
+            ShowcaseCamera.Pose pose,
+            double verticalFov,
+            List<PictureFraming.Point> points,
+            double azimuth) {}
 
     /** A palette picture's size, rendered by the client at that size and never scaled. */
     private record PictureSize(String name, int width, int height) {}
@@ -532,6 +535,14 @@ public final class DimensionStructureVariantsFilm {
 
     /** Films every variant in {@code variants}, the registry keys of the mod's structures. */
     public static void run(ClientGameTestContext context, List<ResourceKey<Structure>> variants) {
+        if (picturesOnly() && !SCREEN_CAPTURE.equals(System.getenv(SCREEN_CAPTURE_ENV))) {
+            throw new IllegalStateException(
+                    "DSV_GALLERY=pictures resizes the renderer, so it needs "
+                            + SCREEN_CAPTURE_ENV
+                            + "="
+                            + SCREEN_CAPTURE
+                            + " (the recorder's game capture fails a run whose frame changes size)");
+        }
         trackMobDrops();
         Properties serverProperties = ClientGameTestServers.flatServerProperties();
         serverProperties.setProperty("view-distance", Integer.toString(START_DISTANCE));
@@ -3078,6 +3089,9 @@ public final class DimensionStructureVariantsFilm {
         // more on every side (inside the chunks the client builds), from the ground's edge to the
         // structure's top: the structure sits in the middle of the picture with the same padding
         // on each side.
+        if (build.structureChunks.isEmpty()) {
+            throw new AssertionError(stage.id() + ": no chunk holds a block of the structure");
+        }
         ChunkRange drawn = drawnChunks(build.padded);
         int minChunkX = Integer.MAX_VALUE;
         int maxChunkX = Integer.MIN_VALUE;
@@ -3104,13 +3118,38 @@ public final class DimensionStructureVariantsFilm {
                         build.occupied.maxY() + 1,
                         SectionPos.sectionToBlockCoord(shown.maxZ() + 1));
         double verticalFov = 2.0D * (halfFov + FOV_EDGE_MARGIN_DEGREES);
-        PictureFraming.Framing framing =
-                PictureFraming.frame(
+        List<PictureFraming.Framing> candidates =
+                PictureFraming.diagonals(
                         points,
                         verticalFov,
                         (double) QHD_WIDTH / QHD_HEIGHT,
                         PICTURE_MARGIN,
                         PICTURE_ELEVATION_DEGREES);
+        int[][] blocks = structureBlocks(build);
+        PictureFraming.Framing framing = null;
+        int mostSeen = -1;
+        for (PictureFraming.Framing candidate : candidates) {
+            ShowcaseCamera.Pose at = candidate.pose();
+            int seen =
+                    PictureVisibility.count(
+                            (x, y, z) -> blocksView(build.level, x, y, z),
+                            at.x(),
+                            at.y(),
+                            at.z(),
+                            blocks);
+            System.out.println(
+                    String.format(
+                            Locale.ROOT,
+                            "[DSV] %s picture along %.0f sees %d of %d structure blocks",
+                            stage.id(),
+                            candidate.azimuthDegrees(),
+                            seen,
+                            blocks.length));
+            if (seen > mostSeen) {
+                mostSeen = seen;
+                framing = candidate;
+            }
+        }
         ShowcaseCamera.Pose pose = framing.pose();
         System.out.println(
                 String.format(
@@ -3127,7 +3166,34 @@ public final class DimensionStructureVariantsFilm {
                         verticalFov,
                         build.structureChunks.size(),
                         build.occupied.maxY()));
-        return new PictureShot(pose, verticalFov, points);
+        return new PictureShot(pose, verticalFov, points, framing.azimuthDegrees());
+    }
+
+    /** Whether the block hides what is behind it in a picture: any block but air and a liquid. */
+    private static boolean blocksView(ServerLevel level, int x, int y, int z) {
+        BlockState state = level.getBlockState(new BlockPos(x, y, z));
+        return !state.isAir() && !(state.getBlock() instanceof LiquidBlock);
+    }
+
+    /**
+     * The blocks of the structure the pictures count: every block above the ground inside the
+     * pieces' box (plus the margin {@code occupiedBounds} scans) that is neither air nor a liquid.
+     */
+    private static int[][] structureBlocks(Build build) {
+        ServerLevel level = build.level;
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+        List<int[]> blocks = new ArrayList<>();
+        int lowest = build.groundY >= level.getMinY() ? build.groundY + 1 : build.pieces.minY();
+        for (int x = build.pieces.minX() - 4; x <= build.pieces.maxX() + 4; x++) {
+            for (int z = build.pieces.minZ() - 4; z <= build.pieces.maxZ() + 4; z++) {
+                for (int y = lowest; y <= build.occupied.maxY(); y++) {
+                    if (blocksView(level, cursor.set(x, y, z).getX(), y, z)) {
+                        blocks.add(new int[] {x, y, z});
+                    }
+                }
+            }
+        }
+        return blocks.toArray(int[][]::new);
     }
 
     /**
@@ -3141,14 +3207,6 @@ public final class DimensionStructureVariantsFilm {
             TestDedicatedServerContext server,
             Stage stage,
             Prepared prepared) {
-        if (!SCREEN_CAPTURE.equals(System.getenv(SCREEN_CAPTURE_ENV))) {
-            throw new IllegalStateException(
-                    "DSV_GALLERY=pictures resizes the renderer, so it needs "
-                            + SCREEN_CAPTURE_ENV
-                            + "="
-                            + SCREEN_CAPTURE
-                            + " (the recorder's game capture fails a run whose frame changes size)");
-        }
         context.runOnClient(client -> ShowcaseCamera.hold(prepared.picture().pose()));
         if (stage.dimension() == Dimension.NETHER) hideBelowRoof(context, stage, prepared);
         PictureCapture.setActive(true);
@@ -3164,13 +3222,14 @@ public final class DimensionStructureVariantsFilm {
                     context.computeOnClient(
                             client -> (double) client.gameRenderer.mainCamera().getFov());
             PictureFraming.Framing framing =
-                    PictureFraming.frame(
+                    PictureFraming.frameAlong(
                             shot.points(),
                             drawnFov,
                             (double) QHD_WIDTH / QHD_HEIGHT,
                             PICTURE_MARGIN,
-                            PICTURE_ELEVATION_DEGREES);
-            shot = new PictureShot(framing.pose(), drawnFov, shot.points());
+                            PICTURE_ELEVATION_DEGREES,
+                            shot.azimuth());
+            shot = new PictureShot(framing.pose(), drawnFov, shot.points(), shot.azimuth());
             int needed =
                     requiredDistance(prepared.padded(), new ShowcaseCamera.Pose[] {shot.pose()});
             if (needed > prepared.renderDistance())

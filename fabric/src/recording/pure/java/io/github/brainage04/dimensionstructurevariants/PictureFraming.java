@@ -88,30 +88,82 @@ public final class PictureFraming {
             throw new IllegalArgumentException(
                     "Points, field of view, aspect, margin and elevation must be given and in range");
         }
-        double tanV = Math.tan(Math.toRadians(verticalFovDegrees) / 2.0D) * (1.0D - margin);
-        double tanH = tanV * aspect;
-        double[] centre = centre(points);
         double closest = Double.POSITIVE_INFINITY;
         Framing best = null;
-        for (double azimuth = FIRST_AZIMUTH_DEGREES;
-                azimuth < FULL_TURN_DEGREES;
-                azimuth += AZIMUTH_STEP_DEGREES) {
-            double elevation = elevationDegrees;
-            double[][] basis = basis(azimuth, elevation);
-            double[] solved = solve(points, centre, basis, tanH, tanV);
-            double distance =
-                    Math.sqrt(
-                            solved[0] * solved[0] + solved[1] * solved[1] + solved[2] * solved[2]);
+        for (Framing framing :
+                diagonals(points, verticalFovDegrees, aspect, margin, elevationDegrees)) {
+            double distance = distance(points, framing);
             if (distance < closest) {
                 closest = distance;
-                best =
-                        new Framing(
-                                poseOf(centre, basis, solved, azimuth, elevation),
-                                elevation,
-                                azimuth);
+                best = framing;
             }
         }
         return best;
+    }
+
+    /**
+     * The framing along each of the four diagonals, starting at {@link #FIRST_AZIMUTH_DEGREES}, in
+     * the order of their azimuths.
+     */
+    public static List<Framing> diagonals(
+            List<Point> points,
+            double verticalFovDegrees,
+            double aspect,
+            double margin,
+            double elevationDegrees) {
+        List<Framing> result = new ArrayList<>();
+        for (double azimuth = FIRST_AZIMUTH_DEGREES;
+                azimuth < FULL_TURN_DEGREES;
+                azimuth += AZIMUTH_STEP_DEGREES) {
+            result.add(
+                    frameAlong(
+                            points, verticalFovDegrees, aspect, margin, elevationDegrees, azimuth));
+        }
+        return result;
+    }
+
+    /** The framing that looks along {@code azimuthDegrees}, which must be a diagonal. */
+    public static Framing frameAlong(
+            List<Point> points,
+            double verticalFovDegrees,
+            double aspect,
+            double margin,
+            double elevationDegrees,
+            double azimuthDegrees) {
+        if (points.isEmpty()
+                || !(verticalFovDegrees > 0.0D && verticalFovDegrees < 180.0D)
+                || !(aspect > 0.0D)
+                || !(margin >= 0.0D && margin < 1.0D)
+                || !(elevationDegrees > 0.0D && elevationDegrees < QUARTER_TURN_DEGREES)) {
+            throw new IllegalArgumentException(
+                    "Points, field of view, aspect, margin and elevation must be given and in range");
+        }
+        if (Math.abs(
+                        Math.floorMod(Math.round(azimuthDegrees * TURN_SCALE), Math.round(AZIMUTH_STEP_DEGREES * TURN_SCALE))
+                                / TURN_SCALE
+                                - FIRST_AZIMUTH_DEGREES)
+                > DRAWN_TOLERANCE_DEGREES) {
+            throw new IllegalArgumentException(
+                    "A picture looks along a diagonal, not along " + azimuthDegrees);
+        }
+        double tanV = Math.tan(Math.toRadians(verticalFovDegrees) / 2.0D) * (1.0D - margin);
+        double tanH = tanV * aspect;
+        double[] centre = centre(points);
+        double[][] basis = basis(azimuthDegrees, elevationDegrees);
+        double[] solved = solve(points, centre, basis, tanH, tanV);
+        return new Framing(
+                poseOf(centre, basis, solved, azimuthDegrees, elevationDegrees),
+                elevationDegrees,
+                azimuthDegrees);
+    }
+
+    private static double distance(List<Point> points, Framing framing) {
+        double[] centre = centre(points);
+        ShowcaseCamera.Pose pose = framing.pose();
+        return Math.sqrt(
+                Math.pow(pose.x() - centre[0], 2)
+                        + Math.pow(pose.y() - centre[1], 2)
+                        + Math.pow(pose.z() - centre[2], 2));
     }
 
     /**
