@@ -22,6 +22,11 @@ public final class EndShipMooring {
     /** How far under the topmost water block the ship's lowest layer lies (FloodedEnd's value). */
     static final int SHIP_DRAFT = 3;
 
+    static final Identifier BRIDGE_END_TEMPLATE = Identifier.withDefaultNamespace("end_city/bridge_end");
+
+    /** The least blocks of water over the ship's keel once the city is raised toward the sea. */
+    static final int MIN_KEEL_DEPTH = 1;
+
     /** Blocks of water between the seabed and the ship's keel. */
     private static final int MOORING_CLEARANCE = 2;
 
@@ -37,18 +42,39 @@ public final class EndShipMooring {
                 && SHIP_TEMPLATE.equals(template.dimensionstructurevariants$templateLocation());
     }
 
+    private static boolean isBridgeEnd(StructurePiece piece) {
+        return piece instanceof TemplateStructurePieceAccess template
+                && BRIDGE_END_TEMPLATE.equals(template.dimensionstructurevariants$templateLocation());
+    }
+
+    /**
+     * How far the whole city moves in y, ship and gate arm rigidly: the ship's keel goes {@link
+     * #SHIP_DRAFT} under the topmost water block, then the city is raised toward the sea until the
+     * floor of its lowest bridge end (the archway at the bottom of the stairs from the water) is
+     * level with the topmost water block, or the keel is only {@link #MIN_KEEL_DEPTH} under it.
+     * Empty when the city has no ship.
+     */
+    static OptionalInt shift(List<? extends StructurePiece> pieces, int waterSurfaceY) {
+        Integer keel = null;
+        Integer archFloor = null;
+        for (StructurePiece piece : pieces) {
+            int minY = piece.getBoundingBox().minY();
+            if (isShip(piece)) keel = minY;
+            if (isBridgeEnd(piece) && (archFloor == null || minY < archFloor)) archFloor = minY;
+        }
+        if (keel == null) return OptionalInt.empty();
+        int dy = waterSurfaceY - SHIP_DRAFT - keel;
+        if (archFloor == null) return OptionalInt.of(dy);
+        int toSea = waterSurfaceY - (archFloor + dy);
+        int raise = Math.max(0, Math.min(toSea, SHIP_DRAFT - MIN_KEEL_DEPTH));
+        return OptionalInt.of(dy + raise);
+    }
+
     static OptionalInt moor(
             Structure.GenerationContext context, List<StructurePiece> pieces, int waterSurfaceY) {
-        int dy = 0;
-        boolean hasShip = false;
-        for (StructurePiece piece : pieces) {
-            if (!isShip(piece)) continue;
-            int shipShift = waterSurfaceY - SHIP_DRAFT - piece.getBoundingBox().minY();
-            if (hasShip && dy != shipShift) return OptionalInt.empty();
-            dy = shipShift;
-            hasShip = true;
-        }
-        if (!hasShip) return OptionalInt.of(0);
+        OptionalInt shifted = shift(pieces, waterSurfaceY);
+        if (shifted.isEmpty()) return OptionalInt.of(0);
+        int dy = shifted.getAsInt();
 
         BoundingBox area = placeableArea(context);
         Long2IntOpenHashMap seabed = new Long2IntOpenHashMap();
