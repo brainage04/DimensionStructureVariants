@@ -214,8 +214,9 @@ public final class StructurePalettes {
         }
         SurfaceWrites writes = SURFACE_WRITES.get();
         if (writes != null) {
-            if (palette.layers != null && palette.layers.sources().contains(state)) {
-                writes.layered.add(pos.asLong());
+            if (palette.layers != null) {
+                if (palette.layers.sources().contains(state)) writes.layered.add(pos.asLong());
+                else writes.layered.remove(pos.asLong());
             }
             writes.geometry().put(pos.asLong(), result);
             if (!Boolean.TRUE.equals(ROOF_TEMPLATE.get())
@@ -505,7 +506,7 @@ public final class StructurePalettes {
 
         /**
          * Lays the palette's layers on every column the placement wrote: measured down from the
-         * column's topmost block of the structure, the first layer is as many blocks deep as a roll
+         * column's topmost layered block of the structure (a stair or slab that caps it does not count), the first layer is as many blocks deep as a roll
          * of the column picks, then the next, and the rest keeps the weighted blocks. The depths
          * follow from the column's position alone, and a column lies inside one chunk, so no chunk
          * order changes them.
@@ -514,10 +515,8 @@ public final class StructurePalettes {
             Long2IntMap tops = new Long2IntOpenHashMap();
             tops.defaultReturnValue(Integer.MIN_VALUE);
             BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-            for (Long2ObjectMap.Entry<BlockState> entry : writes.geometry.long2ObjectEntrySet()) {
-                BlockState written = entry.getValue();
-                if (written.isAir() || written.getBlock() instanceof LiquidBlock) continue;
-                pos.set(entry.getLongKey());
+            for (LongIterator iterator = writes.layered.iterator(); iterator.hasNext(); ) {
+                pos.set(iterator.nextLong());
                 long column = BlockPos.asLong(pos.getX(), 0, pos.getZ());
                 if (pos.getY() > tops.get(column)) tops.put(column, pos.getY());
             }

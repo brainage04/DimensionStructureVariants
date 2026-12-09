@@ -242,10 +242,14 @@ public final class PaletteGameTests {
                         Blocks.GOLD_BLOCK.defaultBlockState());
             }
         }
-        for (String id : List.of("fortress_overworld", "bastion_overworld")) {
+        for (String id : List.of("fortress_overworld", "bastion_overworld", "end_city_overworld")) {
             StructurePalettes.Palette ocean = palette(helper, id, Biomes.OCEAN);
             BlockState source =
-                    id.startsWith("fortress") ? brick : Blocks.BLACKSTONE.defaultBlockState();
+                    id.startsWith("fortress")
+                            ? brick
+                            : id.startsWith("end_city")
+                                    ? Blocks.PURPUR_BLOCK.defaultBlockState()
+                                    : Blocks.BLACKSTONE.defaultBlockState();
             int bricks = 0;
             int total = 0;
             for (BlockPos pos : BlockPos.betweenClosed(0, 0, 0, 31, 31, 31)) {
@@ -297,6 +301,7 @@ public final class PaletteGameTests {
     private static final int COLUMN_LENGTH = 16;
     private static final int COLUMN_DEPTH = 4;
     private static final int COLUMN_BASE_HEIGHT = 12;
+    private static final int OVERWRITTEN_HEIGHT = 4;
     private static final int MAX_SNOW_DEPTH = 3;
     private static final int MIN_ICE_DEPTH = 3;
     private static final int MAX_ICE_DEPTH = 5;
@@ -317,7 +322,11 @@ public final class PaletteGameTests {
                             chunk.getMinBlockX() + 8,
                             helper.absolutePos(new BlockPos(0, 2, 0)).getY(),
                             chunk.getMinBlockZ() + 1);
-            ColumnsPiece piece = new ColumnsPiece(origin, source);
+            Block stairs =
+                    variant.startsWith("fortress")
+                            ? Blocks.NETHER_BRICK_STAIRS
+                            : Blocks.BLACKSTONE_STAIRS;
+            ColumnsPiece piece = new ColumnsPiece(origin, source, stairs);
             BoundingBox box = piece.getBoundingBox();
             List<List<BlockState>> forward = null;
             for (boolean reverse : List.of(false, true)) {
@@ -343,9 +352,10 @@ public final class PaletteGameTests {
                 for (ChunkPos each : order) place(level, start, each);
                 List<List<BlockState>> columns = new ArrayList<>();
                 Set<Integer> snowDepths = new HashSet<>();
-                int ice = 0;
-                int packed = 0;
-                boolean packedAtLayerEnd = false;
+                int nearSamples = 0;
+                int nearPacked = 0;
+                int farSamples = 0;
+                int farPacked = 0;
                 for (int dx = 0; dx < COLUMN_LENGTH; dx++) {
                     for (int dz = 0; dz < COLUMN_DEPTH; dz++) {
                         int height = columnHeight(dx, dz);
@@ -373,24 +383,41 @@ public final class PaletteGameTests {
                             helper.assertTrue(
                                     state.is(Blocks.ICE) || state.is(Blocks.PACKED_ICE),
                                     where + " must be ice or packed ice below, got " + column);
-                            if (state.is(Blocks.ICE)) ice++;
-                            else packed++;
-                            if (depth < snow + MAX_ICE_DEPTH && state.is(Blocks.PACKED_ICE)) {
-                                packedAtLayerEnd = true;
+                            boolean packedHere = state.is(Blocks.PACKED_ICE);
+                            if (depth < snow + MAX_ICE_DEPTH) {
+                                nearSamples++;
+                                if (packedHere) nearPacked++;
+                            } else {
+                                farSamples++;
+                                if (packedHere) farPacked++;
                             }
                         }
                     }
                 }
+                BlockState cap = level.getBlockState(origin.offset(0, OVERWRITTEN_HEIGHT - 1, COLUMN_DEPTH));
+                helper.assertTrue(
+                        !cap.is(Blocks.SNOW_BLOCK)
+                                && !cap.is(Blocks.ICE)
+                                && !cap.is(Blocks.PACKED_ICE),
+                        variant + " must not layer a block a later write replaced, got " + cap);
                 helper.assertTrue(
                         snowDepths.size() >= 2,
                         variant + " must vary the snow depth by column, got " + snowDepths);
+                int nearPercent = 100 * nearPacked / nearSamples;
+                int farPercent = 100 * farPacked / farSamples;
                 helper.assertTrue(
-                        packedAtLayerEnd,
-                        variant + " must let packed ice start where the ice layer ends");
-                int percent = 100 * ice / (ice + packed);
+                        farPercent >= 40 && farPercent <= 60,
+                        variant
+                                + " must split ice and packed ice about 50/50 from snow+5 on, got "
+                                + farPercent
+                                + "% packed");
                 helper.assertTrue(
-                        percent >= 40 && percent <= 60,
-                        variant + " must split ice and packed ice about 50/50, got " + percent);
+                        nearPercent >= 12 && nearPercent <= 38,
+                        variant
+                                + " must keep ice 3 to 5 deep (packed ice in 1 of 6 blocks at"
+                                + " snow+3 and 1 of 3 at snow+4), got "
+                                + nearPercent
+                                + "% packed");
                 if (forward == null) forward = columns;
                 else
                     helper.assertTrue(
@@ -409,17 +436,19 @@ public final class PaletteGameTests {
     private static final class ColumnsPiece extends StructurePiece {
         private final BlockPos origin;
         private final Block block;
+        private final Block stairs;
 
-        private ColumnsPiece(BlockPos origin, Block block) {
+        private ColumnsPiece(BlockPos origin, Block block, Block stairs) {
             super(
                     StructurePieceType.NETHER_FORTRESS_BRIDGE_STRAIGHT,
                     0,
                     BoundingBox.fromCorners(
                             origin,
                             origin.offset(
-                                    COLUMN_LENGTH - 1, COLUMN_BASE_HEIGHT + 8, COLUMN_DEPTH - 1)));
+                                    COLUMN_LENGTH - 1, COLUMN_BASE_HEIGHT + 8, COLUMN_DEPTH)));
             this.origin = origin;
             this.block = block;
+            this.stairs = stairs;
         }
 
         @Override
@@ -447,6 +476,15 @@ public final class PaletteGameTests {
                     }
                 }
             }
+            // A column that is written as the layered block and then overwritten by a stair, as
+            // the vanilla fortress pieces do.
+            for (int y = 0; y < OVERWRITTEN_HEIGHT; y++) {
+                BlockPos pos = origin.offset(0, y, COLUMN_DEPTH);
+                if (!bounds.isInside(pos)) continue;
+                level.setBlock(pos, block.defaultBlockState(), 2);
+            }
+            BlockPos cap = origin.offset(0, OVERWRITTEN_HEIGHT - 1, COLUMN_DEPTH);
+            if (bounds.isInside(cap)) level.setBlock(cap, stairs.defaultBlockState(), 2);
         }
     }
 
@@ -1107,9 +1145,8 @@ public final class PaletteGameTests {
                 // The ocean fortress converts its stairs and bricks to dark prismarine only where
                 // a floor can stand, so both cases show whether the floor logic is right.
                 helper.assertTrue(
-                        !cornice.is(Blocks.NETHER_BRICKS)
-                                || (!ledge.is(Blocks.DARK_PRISMARINE)
-                                        && !ledge.is(Blocks.DARK_PRISMARINE_STAIRS)),
+                        !ledge.is(Blocks.DARK_PRISMARINE)
+                                && !ledge.is(Blocks.DARK_PRISMARINE_STAIRS),
                         "A one-block-wide cornice must not borrow buried wall blocks as walkable floor area");
                 BlockState terrace = level.getBlockState(destination.offset(4, 0, 0));
                 helper.assertTrue(
