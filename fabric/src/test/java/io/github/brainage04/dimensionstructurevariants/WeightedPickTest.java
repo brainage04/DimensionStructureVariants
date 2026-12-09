@@ -3,7 +3,6 @@ package io.github.brainage04.dimensionstructurevariants;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import it.unimi.dsi.fastutil.HashCommon;
 import java.util.List;
 import net.jqwik.api.Example;
 import net.jqwik.api.ForAll;
@@ -12,34 +11,66 @@ import net.jqwik.api.constraints.IntRange;
 import net.jqwik.api.constraints.Size;
 
 class WeightedPickTest {
-    /**
-     * The arithmetic of StructurePalettes.Choice.pick at fe1f6a7, returning the index it picks.
-     * WeightedPick must agree with it, or a world generated again would get other blocks.
-     */
-    private static int previousPick(int[] weights, long seed) {
-        int[] upTo = new int[weights.length];
-        int total = 0;
-        for (int i = 0; i < weights.length; i++) {
-            total += weights[i];
-            upTo[i] = total;
-        }
-        int roll = (int) Math.floorMod(HashCommon.mix(seed), (long) upTo[upTo.length - 1]);
-        for (int i = 0; i < upTo.length; i++) {
-            if (roll < upTo[i]) return i;
-        }
-        return weights.length - 1;
-    }
-
     private static int[] array(List<Integer> weights) {
         return weights.stream().mapToInt(Integer::intValue).toArray();
     }
 
-    @Property
-    void picksWhatThePalettesPickedBefore(
-            @ForAll @Size(min = 1, max = 8) List<@IntRange(min = 1, max = 1000) Integer> weights,
-            @ForAll long seed) {
-        int[] array = array(weights);
-        assertEquals(previousPick(array, seed), new WeightedPick(array).index(seed));
+    private static final int WALL_WIDTH = 40;
+    private static final int WALL_HEIGHT = 12;
+    private static final int SHARE_TOLERANCE_PERCENT = 3;
+
+    private static int[][] wall(int[] weights, int z) {
+        WeightedPick pick = new WeightedPick(weights);
+        int[][] wall = new int[WALL_HEIGHT][WALL_WIDTH];
+        for (int y = 0; y < WALL_HEIGHT; y++) {
+            for (int x = 0; x < WALL_WIDTH; x++) {
+                wall[y][x] = pick.index(net.minecraft.core.BlockPos.asLong(x - 700, y + 60, z));
+            }
+        }
+        return wall;
+    }
+
+    @Example
+    void aTwoWayPickIsNeitherACheckerboardNorRepeatedRows() {
+        for (int z : new int[] {0, 513, -2077}) {
+            int[][] wall = wall(new int[] {1, 1}, z);
+            for (int y = 0; y < WALL_HEIGHT; y++) {
+                int equalAcross = 0;
+                for (int x = 1; x < WALL_WIDTH; x++) if (wall[y][x] == wall[y][x - 1]) equalAcross++;
+                assertTrue(
+                        equalAcross >= (WALL_WIDTH - 1) / 5 && equalAcross <= 4 * (WALL_WIDTH - 1) / 5,
+                        "row " + y + " repeats or alternates: " + equalAcross + " equal neighbours");
+                if (y == 0) continue;
+                int equalBelow = 0;
+                for (int x = 0; x < WALL_WIDTH; x++) if (wall[y][x] == wall[y - 1][x]) equalBelow++;
+                assertTrue(
+                        equalBelow >= WALL_WIDTH / 5 && equalBelow <= 4 * WALL_WIDTH / 5,
+                        "rows " + (y - 1) + " and " + y + " repeat or invert: " + equalBelow);
+            }
+        }
+    }
+
+    @Example
+    void everyWeightKeepsItsShareOnAWall() {
+        int[] weights = {2, 2, 1};
+        int total = 5;
+        int[] counts = new int[weights.length];
+        int cells = 0;
+        for (int z = 0; z < 40; z++) {
+            for (int[] row : wall(weights, z)) {
+                for (int index : row) {
+                    counts[index]++;
+                    cells++;
+                }
+            }
+        }
+        for (int i = 0; i < weights.length; i++) {
+            int percent = 100 * counts[i] / cells;
+            int expected = 100 * weights[i] / total;
+            assertTrue(
+                    Math.abs(percent - expected) <= SHARE_TOLERANCE_PERCENT,
+                    "weight " + weights[i] + " got " + percent + "% not " + expected + "%");
+        }
     }
 
     @Property
