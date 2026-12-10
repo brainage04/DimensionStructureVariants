@@ -198,8 +198,12 @@ public final class DimensionStructureVariantsFilm {
     /** How steeply the picture camera looks down, in degrees below the horizon. */
     private static final double PICTURE_ELEVATION_DEGREES = 45.0D;
 
-    /** The least share of the picture's width or height the structure's box must cover. */
-    private static final double PICTURE_MIN_COVERAGE = 0.65D;
+    /**
+     * The least share of the picture's width or height the structure's box must cover. A small
+     * structure (the 16-block Nether end city) is capped near 0.56 by {@link
+     * PictureFraming#MIN_AHEAD_BLOCKS}; every other picture covers 0.69 to 0.97.
+     */
+    private static final double PICTURE_MIN_COVERAGE = 0.5D;
 
     private static final int UNBUILT_BORDER_CHUNKS = 1;
 
@@ -3145,7 +3149,12 @@ public final class DimensionStructureVariantsFilm {
             if (EndShipMooring.isBridgeEnd(piece) && (arch == null || minY < arch)) arch = minY;
         }
         if (keel == null || arch == null) return;
-        int sea = build.seaY;
+        BlockPos centre = build.startBox.getCenter();
+        int sea = build.level.getMaxY();
+        while (sea > build.level.getMinY()
+                && !build.level.getFluidState(centre.atY(sea)).is(net.minecraft.tags.FluidTags.WATER)) {
+            sea--;
+        }
         int keelDepth = sea - keel;
         int raise = EndShipMooring.SHIP_DRAFT - keelDepth;
         System.out.println(
