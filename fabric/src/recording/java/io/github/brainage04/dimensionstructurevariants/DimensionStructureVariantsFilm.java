@@ -3152,7 +3152,9 @@ public final class DimensionStructureVariantsFilm {
         BlockPos centre = build.startBox.getCenter();
         int sea = build.level.getMaxY();
         while (sea > build.level.getMinY()
-                && !build.level.getFluidState(centre.atY(sea)).is(net.minecraft.tags.FluidTags.WATER)) {
+                && !build.level
+                        .getFluidState(centre.atY(sea))
+                        .is(net.minecraft.tags.FluidTags.WATER)) {
             sea--;
         }
         int keelDepth = sea - keel;
