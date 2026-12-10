@@ -24,13 +24,13 @@ import org.spongepowered.asm.mixin.Mixin;
 @Mixin(EndCityPieces.EndCityPiece.class)
 abstract class EndCityPieceMixin {
     @WrapMethod(method = "handleDataMarker")
-    private void dimensionstructurevariants$clearIce(
-            String markerId,
-            BlockPos position,
-            ServerLevelAccessor level,
-            RandomSource random,
-            BoundingBox chunkBB,
-            Operation<Void> original) {
+    private void handleDataMarker$clearIce(
+            final String markerId,
+            final BlockPos position,
+            final ServerLevelAccessor level,
+            final RandomSource random,
+            final BoundingBox chunkBB,
+            final Operation<Void> original) {
         if (EndShipMooring.isShip((StructurePiece) (Object) this)
                 && chunkBB.isInside(position)
                 && ShipIceGuard.isVanillaIce(level.getBlockState(position))) {

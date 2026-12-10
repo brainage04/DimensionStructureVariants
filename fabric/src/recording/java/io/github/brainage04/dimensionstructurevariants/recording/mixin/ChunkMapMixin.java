@@ -16,7 +16,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(ChunkMap.class)
-abstract class ChunkMapMixin implements DimensionStructureVariantsFilm.StageChunkTracking {
+abstract class ChunkMapMixin implements DimensionStructureVariantsFilm.IStageChunkTracking {
     @Shadow
     protected abstract void applyChunkTrackingView(ServerPlayer player, ChunkTrackingView next);
 
@@ -29,9 +29,12 @@ abstract class ChunkMapMixin implements DimensionStructureVariantsFilm.StageChun
     public abstract Stream<ChunkHolder> dimensionstructurevariants$fullChunks(ChunkStatus status);
 
     @Inject(method = "updateChunkTracking", at = @At("HEAD"), cancellable = true)
-    private void dimensionstructurevariants$trackStage(ServerPlayer player, CallbackInfo ci) {
-        ChunkTrackingView window = DimensionStructureVariantsFilm.trackingWindow();
-        if (window == null) return;
+    private void dimensionstructurevariants$trackStage(
+            final ServerPlayer player, final CallbackInfo ci) {
+        final ChunkTrackingView window = DimensionStructureVariantsFilm.trackingWindow();
+        if (window == null) {
+            return;
+        }
         if (player.getChunkTrackingView() != window) {
             // ChunkMap.java:1115-1116 sends the cache centre only for its circular Positioned view.
             player.connection.send(

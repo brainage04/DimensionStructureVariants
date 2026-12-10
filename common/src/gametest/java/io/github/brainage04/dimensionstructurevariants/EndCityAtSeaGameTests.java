@@ -78,8 +78,8 @@ public final class EndCityAtSeaGameTests {
             StructureTemplateManager templates,
             Structure city) {
         /** The real Overworld terrain of {@link #SEED}, under a biome source of the ocean only. */
-        static World of(GameTestHelper helper) {
-            RegistryAccess registries = helper.getLevel().getServer().registryAccess();
+        static World of(final GameTestHelper helper) {
+            final RegistryAccess registries = helper.getLevel().getServer().registryAccess();
             return build(
                     helper,
                     new FixedBiomeSource(
@@ -95,7 +95,10 @@ public final class EndCityAtSeaGameTests {
          * to the sea level.
          */
         static World flat(
-                GameTestHelper helper, BiomeSource biomes, int waterDepth, BlockState fluid) {
+                final GameTestHelper helper,
+                final BiomeSource biomes,
+                final int waterDepth,
+                final BlockState fluid) {
             return flat(helper, biomes, fluid, seaLevel -> solidUpTo(seaLevel - 1 - waterDepth));
         }
 
@@ -105,13 +108,13 @@ public final class EndCityAtSeaGameTests {
          * higher coordinates when {@code higherSide} and on the other side otherwise.
          */
         static World flatWithDeepSide(
-                GameTestHelper helper,
-                BiomeSource biomes,
-                int shallowWater,
-                int deepWater,
-                Direction.Axis axis,
-                int edge,
-                boolean higherSide) {
+                final GameTestHelper helper,
+                final BiomeSource biomes,
+                final int shallowWater,
+                final int deepWater,
+                final Direction.Axis axis,
+                final int edge,
+                final boolean higherSide) {
             return flat(
                     helper,
                     biomes,
@@ -129,26 +132,26 @@ public final class EndCityAtSeaGameTests {
                                     solidUpTo(seaLevel - 1 - deepWater)));
         }
 
-        private static DensityFunction solidUpTo(int topSolidY) {
+        private static DensityFunction solidUpTo(final int topSolidY) {
             return DensityFunctions.yClampedGradient(topSolidY, topSolidY + 1, 1.0F, -1.0F);
         }
 
         // deprecated-api: the settings record has no copy method, so a component is read to pass on
         @SuppressWarnings("deprecation")
         private static World flat(
-                GameTestHelper helper,
-                BiomeSource biomes,
-                BlockState fluid,
-                IntFunction<DensityFunction> finalDensity) {
-            NoiseGeneratorSettings overworld =
+                final GameTestHelper helper,
+                final BiomeSource biomes,
+                final BlockState fluid,
+                final IntFunction<DensityFunction> finalDensity) {
+            final NoiseGeneratorSettings overworld =
                     helper.getLevel()
                             .getServer()
                             .registryAccess()
                             .lookupOrThrow(Registries.NOISE_SETTINGS)
                             .getOrThrow(NoiseGeneratorSettings.OVERWORLD)
                             .value();
-            NoiseRouter router = overworld.noiseRouter();
-            NoiseGeneratorSettings flat =
+            final NoiseRouter router = overworld.noiseRouter();
+            final NoiseGeneratorSettings flat =
                     new NoiseGeneratorSettings(
                             overworld.noiseSettings(),
                             overworld.defaultBlock(),
@@ -173,15 +176,16 @@ public final class EndCityAtSeaGameTests {
         }
 
         private static World build(
-                GameTestHelper helper,
-                BiomeSource biomes,
-                Holder<NoiseGeneratorSettings> settings) {
-            var server = helper.getLevel().getServer();
-            RegistryAccess registries = server.registryAccess();
-            LevelStem stem =
+                final GameTestHelper helper,
+                final BiomeSource biomes,
+                final Holder<NoiseGeneratorSettings> settings) {
+            final var server = helper.getLevel().getServer();
+            final RegistryAccess registries = server.registryAccess();
+            final LevelStem stem =
                     registries.lookupOrThrow(Registries.LEVEL_STEM).getValue(LevelStem.OVERWORLD);
-            NoiseBasedChunkGenerator generator = new NoiseBasedChunkGenerator(biomes, settings);
-            RandomState randomState =
+            final NoiseBasedChunkGenerator generator =
+                    new NoiseBasedChunkGenerator(biomes, settings);
+            final RandomState randomState =
                     RandomState.create(
                             registries.lookupOrThrow(Registries.NOISE),
                             SEED,
@@ -196,35 +200,37 @@ public final class EndCityAtSeaGameTests {
                     registries.lookupOrThrow(Registries.STRUCTURE).getValue(CITY));
         }
 
-        Structure.GenerationContext context(ChunkPos chunk) {
-            return context(chunk, SEED);
+        Structure.GenerationContext context(final ChunkPos chunk) {
+            return this.context(chunk, SEED);
         }
 
-        Structure.GenerationContext context(ChunkPos chunk, long structureSeed) {
+        Structure.GenerationContext context(final ChunkPos chunk, final long structureSeed) {
             return new Structure.GenerationContext(
-                    registries,
-                    generator,
-                    generator.getBiomeSource(),
-                    randomState.createClimateSampler(
+                    this.registries,
+                    this.generator,
+                    this.generator.getBiomeSource(),
+                    this.randomState.createClimateSampler(
                             SamplerContext.builder().enableCaches().build()),
-                    randomState,
-                    templates,
+                    this.randomState,
+                    this.templates,
                     structureSeed,
                     chunk,
-                    height,
+                    this.height,
                     biome -> true);
         }
 
         int seaLevel() {
-            return generator.getSeaLevel();
+            return this.generator.getSeaLevel();
         }
 
-        int heightAt(Heightmap.Types heightmap, int x, int z) {
-            return generator.getFirstOccupiedHeight(x, z, heightmap, height, randomState);
+        int heightAt(final Heightmap.Types heightmap, final int x, final int z) {
+            return this.generator.getFirstOccupiedHeight(
+                    x, z, heightmap, this.height, this.randomState);
         }
 
         /** The lowest of the box's four corners, as vanilla offsets them for {@code rotation}. */
-        int boxFloor(ChunkPos chunk, Rotation rotation, Heightmap.Types heightmap) {
+        int boxFloor(
+                final ChunkPos chunk, final Rotation rotation, final Heightmap.Types heightmap) {
             int dx = BOX_OFFSET;
             int dz = BOX_OFFSET;
             if (rotation == Rotation.CLOCKWISE_90) {
@@ -235,28 +241,30 @@ public final class EndCityAtSeaGameTests {
             } else if (rotation == Rotation.COUNTERCLOCKWISE_90) {
                 dz = -BOX_OFFSET;
             }
-            int x = chunk.getBlockX(START_OFFSET_IN_CHUNK);
-            int z = chunk.getBlockZ(START_OFFSET_IN_CHUNK);
+            final int x = chunk.getBlockX(START_OFFSET_IN_CHUNK);
+            final int z = chunk.getBlockZ(START_OFFSET_IN_CHUNK);
             return Math.min(
-                    Math.min(heightAt(heightmap, x, z), heightAt(heightmap, x, z + dz)),
-                    Math.min(heightAt(heightmap, x + dx, z), heightAt(heightmap, x + dx, z + dz)));
+                    Math.min(this.heightAt(heightmap, x, z), this.heightAt(heightmap, x, z + dz)),
+                    Math.min(
+                            this.heightAt(heightmap, x + dx, z),
+                            this.heightAt(heightmap, x + dx, z + dz)));
         }
 
         /** The lowest of vanilla's four box corners, for each of the four rotations. */
-        List<Integer> boxFloors(ChunkPos chunk, Heightmap.Types heightmap) {
-            int x = chunk.getBlockX(START_OFFSET_IN_CHUNK);
-            int z = chunk.getBlockZ(START_OFFSET_IN_CHUNK);
-            List<Integer> floors = new ArrayList<>();
+        List<Integer> boxFloors(final ChunkPos chunk, final Heightmap.Types heightmap) {
+            final int x = chunk.getBlockX(START_OFFSET_IN_CHUNK);
+            final int z = chunk.getBlockZ(START_OFFSET_IN_CHUNK);
+            final List<Integer> floors = new ArrayList<>();
             for (int dx : new int[] {BOX_OFFSET, -BOX_OFFSET}) {
                 for (int dz : new int[] {BOX_OFFSET, -BOX_OFFSET}) {
                     floors.add(
                             Math.min(
                                     Math.min(
-                                            heightAt(heightmap, x, z),
-                                            heightAt(heightmap, x, z + dz)),
+                                            this.heightAt(heightmap, x, z),
+                                            this.heightAt(heightmap, x, z + dz)),
                                     Math.min(
-                                            heightAt(heightmap, x + dx, z),
-                                            heightAt(heightmap, x + dx, z + dz))));
+                                            this.heightAt(heightmap, x + dx, z),
+                                            this.heightAt(heightmap, x + dx, z + dz))));
                 }
             }
             return floors;
@@ -266,13 +274,13 @@ public final class EndCityAtSeaGameTests {
          * The city as vanilla builds it for {@code seed}: the rotation first, then the pieces on
          * the lowest ocean-floor corner of the placement box.
          */
-        Layout layout(ChunkPos chunk, long seed) {
-            var context = context(chunk, seed);
-            Rotation rotation = Rotation.getRandom(context.random());
-            int floor = boxFloor(chunk, rotation, Heightmap.Types.OCEAN_FLOOR_WG);
-            List<StructurePiece> pieces = new ArrayList<>();
+        Layout layout(final ChunkPos chunk, final long seed) {
+            final var context = this.context(chunk, seed);
+            final Rotation rotation = Rotation.getRandom(context.random());
+            final int floor = this.boxFloor(chunk, rotation, Heightmap.Types.OCEAN_FLOOR_WG);
+            final List<StructurePiece> pieces = new ArrayList<>();
             EndCityPieces.startHouseTower(
-                    templates,
+                    this.templates,
                     new BlockPos(
                             chunk.getBlockX(START_OFFSET_IN_CHUNK),
                             floor,
@@ -281,25 +289,25 @@ public final class EndCityAtSeaGameTests {
                     pieces,
                     context.random());
             return new Layout(
-                    floor < boxFloor(chunk, rotation, Heightmap.Types.WORLD_SURFACE_WG),
+                    floor < this.boxFloor(chunk, rotation, Heightmap.Types.WORLD_SURFACE_WG),
                     floor,
                     pieces);
         }
 
-        boolean isShip(StructurePiece piece) {
-            StructureTemplate ship = templates.getOrCreate(SHIP);
+        boolean isShip(final StructurePiece piece) {
+            final StructureTemplate ship = this.templates.getOrCreate(SHIP);
             return piece instanceof TemplateStructurePiece template && template.template() == ship;
         }
     }
 
     /** A city's pieces as vanilla builds them, and whether water covers its floor. */
     record Layout(boolean wet, int floor, List<StructurePiece> pieces) {
-        Optional<StructurePiece> ship(World world) {
-            return pieces.stream().filter(world::isShip).findFirst();
+        Optional<StructurePiece> ship(final World world) {
+            return this.pieces.stream().filter(world::isShip).findFirst();
         }
     }
 
-    static Holder<Biome> biome(GameTestHelper helper, ResourceKey<Biome> key) {
+    static Holder<Biome> biome(final GameTestHelper helper, final ResourceKey<Biome> key) {
         return helper.getLevel()
                 .getServer()
                 .registryAccess()
@@ -309,7 +317,7 @@ public final class EndCityAtSeaGameTests {
 
     /** The probed start chunks, nearest the origin first. */
     static List<ChunkPos> probes() {
-        List<ChunkPos> chunks = new ArrayList<>();
+        final List<ChunkPos> chunks = new ArrayList<>();
         chunks.add(new ChunkPos(0, 0));
         for (int ring = 1; ring <= MAX_PROBE_RINGS; ring++) {
             for (int a = -ring; a <= ring; a++) {
@@ -322,37 +330,46 @@ public final class EndCityAtSeaGameTests {
         return chunks;
     }
 
-    static List<StructurePiece> pieces(Structure.GenerationStub stub) {
+    static List<StructurePiece> pieces(final Structure.GenerationStub stub) {
         return stub.getPiecesBuilder().build().pieces();
     }
 
     private static final ChunkPos REAL_TERRAIN_SHIP_CHUNK = new ChunkPos(-24, -33);
 
-    public static void oceanCitiesOnRealTerrainKeepTheirShipAndAlignment(GameTestHelper helper) {
-        World world = World.of(helper);
-        List<ChunkPos> chunks = probes();
+    public static void oceanCitiesOnRealTerrainKeepTheirShipAndAlignment(
+            final GameTestHelper helper) {
+        final World world = World.of(helper);
+        final List<ChunkPos> chunks = probes();
         chunks.addFirst(REAL_TERRAIN_SHIP_CHUNK);
         int oceanStarts = 0;
         int ships = 0;
         for (ChunkPos chunk : chunks) {
-            if (oceanStarts >= MIN_STARTS && ships > 0) break;
-            Layout layout = world.layout(chunk, SEED);
-            boolean pinnedShip = chunk.equals(REAL_TERRAIN_SHIP_CHUNK);
+            if (oceanStarts >= MIN_STARTS && ships > 0) {
+                break;
+            }
+            final Layout layout = world.layout(chunk, SEED);
+            final boolean pinnedShip = chunk.equals(REAL_TERRAIN_SHIP_CHUNK);
             if (pinnedShip) {
                 helper.assertTrue(
                         layout.wet() && layout.ship(world).isPresent(),
                         "the fixed real-terrain fixture must remain an ocean city with a ship");
             }
-            if (!layout.wet()) continue;
-            Optional<Structure.GenerationStub> stub =
+            if (!layout.wet()) {
+                continue;
+            }
+            final Optional<Structure.GenerationStub> stub =
                     world.city().findValidGenerationPoint(world.context(chunk));
             helper.assertTrue(
                     !pinnedShip || stub.isPresent(),
                     "the fixed sloped-ocean fixture must keep its aligned floating ship");
-            if (stub.isEmpty()) continue;
+            if (stub.isEmpty()) {
+                continue;
+            }
             assertAligned(helper, world, layout, stub.get(), "real terrain " + chunk);
             oceanStarts++;
-            if (layout.ship(world).isPresent()) ships++;
+            if (layout.ship(world).isPresent()) {
+                ships++;
+            }
             System.out.println(
                     "DSV real-terrain regression: seed="
                             + SEED
@@ -370,8 +387,8 @@ public final class EndCityAtSeaGameTests {
     }
 
     public static void oceanCitiesKeepTheirVanillaAlignmentAndFloatTheirShip(
-            GameTestHelper helper) {
-        World world =
+            final GameTestHelper helper) {
+        final World world =
                 World.flat(
                         helper,
                         new FixedBiomeSource(biome(helper, Biomes.OCEAN)),
@@ -382,13 +399,15 @@ public final class EndCityAtSeaGameTests {
         for (long seed = 0;
                 seed < FLAT_SEEDS && (ships < MIN_STARTS || shipless < MIN_STARTS);
                 seed++) {
-            Layout layout = world.layout(FLAT_CHUNK, seed);
+            final Layout layout = world.layout(FLAT_CHUNK, seed);
             helper.assertTrue(
                     layout.pieces().stream().filter(world::isShip).count() <= 1,
                     "vanilla generates at most one ship per city");
-            Optional<Structure.GenerationStub> stub =
+            final Optional<Structure.GenerationStub> stub =
                     world.city().findValidGenerationPoint(world.context(FLAT_CHUNK, seed));
-            if (stub.isEmpty()) continue;
+            if (stub.isEmpty()) {
+                continue;
+            }
             assertAligned(helper, world, layout, stub.get(), "structure seed " + seed);
             if (layout.ship(world).isPresent()) {
                 if (ships++ == 0) {
@@ -427,12 +446,12 @@ public final class EndCityAtSeaGameTests {
     }
 
     private static void assertAligned(
-            GameTestHelper helper,
-            World world,
-            Layout vanilla,
-            Structure.GenerationStub actual,
-            String what) {
-        int dy =
+            final GameTestHelper helper,
+            final World world,
+            final Layout vanilla,
+            final Structure.GenerationStub actual,
+            final String what) {
+        final int dy =
                 vanilla.ship(world)
                         .map(
                                 ship ->
@@ -442,10 +461,10 @@ public final class EndCityAtSeaGameTests {
                         .orElse(0);
         helper.assertValueEqual(
                 actual.position().getY(), vanilla.floor() + dy, what + " generation origin");
-        List<StructurePiece> got = pieces(actual);
+        final List<StructurePiece> got = pieces(actual);
         helper.assertValueEqual(got.size(), vanilla.pieces().size(), what + " piece count");
         for (int i = 0; i < got.size(); i++) {
-            StructurePiece expected = vanilla.pieces().get(i);
+            final StructurePiece expected = vanilla.pieces().get(i);
             helper.assertValueEqual(
                     got.get(i).getBoundingBox().toString(),
                     expected.getBoundingBox().moved(0, dy, 0).toString(),
@@ -458,7 +477,7 @@ public final class EndCityAtSeaGameTests {
     }
 
     /** The vanilla End city with the settings of the ocean city. */
-    private static EndCityStructure vanilla(World world) {
+    private static EndCityStructure vanilla(final World world) {
         return new EndCityStructure(
                 new Structure.StructureSettings(
                         world.city().biomes(),
@@ -469,19 +488,25 @@ public final class EndCityAtSeaGameTests {
 
     /** Whether the ocean city accepted the start exactly as vanilla did, with the same pieces. */
     private static void assertVanillasStart(
-            GameTestHelper helper, World world, ChunkPos chunk, long seed, String what) {
-        Optional<Structure.GenerationStub> expected =
+            final GameTestHelper helper,
+            final World world,
+            final ChunkPos chunk,
+            final long seed,
+            final String what) {
+        final Optional<Structure.GenerationStub> expected =
                 vanilla(world).findValidGenerationPoint(world.context(chunk, seed));
-        Optional<Structure.GenerationStub> actual =
+        final Optional<Structure.GenerationStub> actual =
                 world.city().findValidGenerationPoint(world.context(chunk, seed));
         helper.assertTrue(
                 expected.isPresent() == actual.isPresent(),
                 what + " at " + chunk + " must be accepted exactly where vanilla accepts it");
-        if (expected.isEmpty()) return;
+        if (expected.isEmpty()) {
+            return;
+        }
         helper.assertValueEqual(
                 actual.get().position(), expected.get().position(), what + " " + chunk);
-        List<StructurePiece> want = pieces(expected.get());
-        List<StructurePiece> got = pieces(actual.get());
+        final List<StructurePiece> want = pieces(expected.get());
+        final List<StructurePiece> got = pieces(actual.get());
         helper.assertValueEqual(got.size(), want.size(), "piece count of " + what + " " + chunk);
         for (int i = 0; i < want.size(); i++) {
             helper.assertValueEqual(
@@ -495,11 +520,13 @@ public final class EndCityAtSeaGameTests {
      * A start whose box has no water over it is a vanilla End city: the same position and the same
      * pieces.
      */
-    public static void landEndCitiesAreVanillas(GameTestHelper helper) {
-        World world = World.of(helper);
+    public static void landEndCitiesAreVanillas(final GameTestHelper helper) {
+        final World world = World.of(helper);
         int landStarts = 0;
         for (ChunkPos chunk : probes()) {
-            if (landStarts >= MIN_STARTS) break;
+            if (landStarts >= MIN_STARTS) {
+                break;
+            }
             if (world.boxFloors(chunk, Heightmap.Types.OCEAN_FLOOR_WG).stream()
                     .anyMatch(floor -> floor < world.seaLevel())) {
                 continue;
@@ -527,7 +554,7 @@ public final class EndCityAtSeaGameTests {
 
     static final ChunkPos FLAT_CHUNK = new ChunkPos(0, 0);
 
-    static int flatSeaSurfaceY(World world) {
+    static int flatSeaSurfaceY(final World world) {
         return world.seaLevel() - 1;
     }
 
@@ -536,15 +563,16 @@ public final class EndCityAtSeaGameTests {
      * is refused: never with the ship at the height of its bridge above the water. Cities without a
      * ship stand there as before.
      */
-    public static void citiesOverAShelfTooShallowForTheirShipAreRefused(GameTestHelper helper) {
-        World world =
+    public static void citiesOverAShelfTooShallowForTheirShipAreRefused(
+            final GameTestHelper helper) {
+        final World world =
                 World.flat(
                         helper,
                         new FixedBiomeSource(biome(helper, Biomes.OCEAN)),
                         SHALLOW_WATER,
                         Blocks.WATER.defaultBlockState());
-        int x = FLAT_CHUNK.getBlockX(START_OFFSET_IN_CHUNK);
-        int z = FLAT_CHUNK.getBlockZ(START_OFFSET_IN_CHUNK);
+        final int x = FLAT_CHUNK.getBlockX(START_OFFSET_IN_CHUNK);
+        final int z = FLAT_CHUNK.getBlockZ(START_OFFSET_IN_CHUNK);
         helper.assertValueEqual(
                 world.heightAt(Heightmap.Types.OCEAN_FLOOR_WG, x, z),
                 flatSeaSurfaceY(world) - SHALLOW_WATER,
@@ -554,10 +582,10 @@ public final class EndCityAtSeaGameTests {
         for (long seed = 0;
                 seed < FLAT_SEEDS && (refusedShips < MIN_STARTS || shiplessCities < MIN_STARTS);
                 seed++) {
-            Layout layout = world.layout(FLAT_CHUNK, seed);
+            final Layout layout = world.layout(FLAT_CHUNK, seed);
             helper.assertTrue(layout.wet(), "the shelf must have water over its floor");
-            boolean hasShip = layout.ship(world).isPresent();
-            Optional<Structure.GenerationStub> stub =
+            final boolean hasShip = layout.ship(world).isPresent();
+            final Optional<Structure.GenerationStub> stub =
                     world.city().findValidGenerationPoint(world.context(FLAT_CHUNK, seed));
             helper.assertTrue(
                     !hasShip || stub.isEmpty(),
@@ -595,15 +623,15 @@ public final class EndCityAtSeaGameTests {
      * Water is what makes a sea: a flat sea of lava, which the heightmaps cannot tell from water,
      * gets vanilla's city standing on its surface, with no floor lowering and no floating ship.
      */
-    public static void citiesOverALavaSeaAreVanillas(GameTestHelper helper) {
-        World world =
+    public static void citiesOverALavaSeaAreVanillas(final GameTestHelper helper) {
+        final World world =
                 World.flat(
                         helper,
                         new FixedBiomeSource(biome(helper, Biomes.OCEAN)),
                         DEEP_ENOUGH_WATER,
                         Blocks.LAVA.defaultBlockState());
-        int x = FLAT_CHUNK.getBlockX(START_OFFSET_IN_CHUNK);
-        int z = FLAT_CHUNK.getBlockZ(START_OFFSET_IN_CHUNK);
+        final int x = FLAT_CHUNK.getBlockX(START_OFFSET_IN_CHUNK);
+        final int z = FLAT_CHUNK.getBlockZ(START_OFFSET_IN_CHUNK);
         helper.assertTrue(
                 world.heightAt(Heightmap.Types.OCEAN_FLOOR_WG, x, z)
                         < world.heightAt(Heightmap.Types.WORLD_SURFACE_WG, x, z),
@@ -627,14 +655,14 @@ public final class EndCityAtSeaGameTests {
      * ocean too, at the same place, because the ice is kept out of the ship's box instead (see
      * {@code EndShipIceGameTests}).
      */
-    public static void citiesInAFrozenOceanKeepTheirShip(GameTestHelper helper) {
-        World ocean =
+    public static void citiesInAFrozenOceanKeepTheirShip(final GameTestHelper helper) {
+        final World ocean =
                 World.flat(
                         helper,
                         new FixedBiomeSource(biome(helper, Biomes.OCEAN)),
                         DEEP_ENOUGH_WATER,
                         Blocks.WATER.defaultBlockState());
-        World frozen =
+        final World frozen =
                 World.flat(
                         helper,
                         new FixedBiomeSource(biome(helper, Biomes.FROZEN_OCEAN)),
@@ -642,19 +670,23 @@ public final class EndCityAtSeaGameTests {
                         Blocks.WATER.defaultBlockState());
         int afloat = 0;
         for (long seed = 0; seed < FLAT_SEEDS && afloat < MIN_STARTS; seed++) {
-            Optional<Structure.GenerationStub> inOcean =
+            final Optional<Structure.GenerationStub> inOcean =
                     ocean.city().findValidGenerationPoint(ocean.context(FLAT_CHUNK, seed));
-            Optional<Structure.GenerationStub> inIce =
+            final Optional<Structure.GenerationStub> inIce =
                     frozen.city().findValidGenerationPoint(frozen.context(FLAT_CHUNK, seed));
             helper.assertTrue(
                     inOcean.isPresent() == inIce.isPresent(),
                     "the city with structure seed "
                             + seed
                             + " must be generated in a frozen ocean exactly where it is in an ocean");
-            if (inIce.isEmpty()) continue;
-            Optional<StructurePiece> ship =
+            if (inIce.isEmpty()) {
+                continue;
+            }
+            final Optional<StructurePiece> ship =
                     pieces(inIce.get()).stream().filter(frozen::isShip).findFirst();
-            if (ship.isEmpty()) continue;
+            if (ship.isEmpty()) {
+                continue;
+            }
             helper.assertValueEqual(
                     ship.get().getBoundingBox().minY(),
                     flatSeaSurfaceY(frozen) - SHIP_DRAFT,
@@ -665,8 +697,8 @@ public final class EndCityAtSeaGameTests {
         helper.succeed();
     }
 
-    public static void citiesInDeepWaterRespectTheirFullHeight(GameTestHelper helper) {
-        World world =
+    public static void citiesInDeepWaterRespectTheirFullHeight(final GameTestHelper helper) {
+        final World world =
                 World.flat(
                         helper,
                         new FixedBiomeSource(biome(helper, Biomes.OCEAN)),
@@ -677,14 +709,16 @@ public final class EndCityAtSeaGameTests {
         for (long seed = 0;
                 seed < FLAT_SEEDS && (acceptedShips < MIN_STARTS || buriedCities < MIN_STARTS);
                 seed++) {
-            Layout layout = world.layout(FLAT_CHUNK, seed);
-            Optional<StructurePiece> ship = layout.ship(world);
-            if (ship.isEmpty()) continue;
-            int dy = flatSeaSurfaceY(world) - SHIP_DRAFT - ship.get().getBoundingBox().minY();
-            boolean buried =
+            final Layout layout = world.layout(FLAT_CHUNK, seed);
+            final Optional<StructurePiece> ship = layout.ship(world);
+            if (ship.isEmpty()) {
+                continue;
+            }
+            final int dy = flatSeaSurfaceY(world) - SHIP_DRAFT - ship.get().getBoundingBox().minY();
+            final boolean buried =
                     layout.pieces().stream()
                             .anyMatch(piece -> piece.getBoundingBox().minY() + dy < layout.floor());
-            Optional<Structure.GenerationStub> stub =
+            final Optional<Structure.GenerationStub> stub =
                     world.city().findValidGenerationPoint(world.context(FLAT_CHUNK, seed));
             if (buried) {
                 helper.assertTrue(
@@ -715,29 +749,32 @@ public final class EndCityAtSeaGameTests {
 
     private static final int DEEP_OCEAN_WATER = 40;
 
-    public static void unfitAlignedCitiesAreRefusedWithoutMovingAnyPiece(GameTestHelper helper) {
-        BiomeSource ocean = new FixedBiomeSource(biome(helper, Biomes.OCEAN));
-        World world =
+    public static void unfitAlignedCitiesAreRefusedWithoutMovingAnyPiece(
+            final GameTestHelper helper) {
+        final BiomeSource ocean = new FixedBiomeSource(biome(helper, Biomes.OCEAN));
+        final World world =
                 World.flat(helper, ocean, DEEP_ENOUGH_WATER, Blocks.WATER.defaultBlockState());
         for (long seed = 0; seed < FLAT_SEEDS; seed++) {
-            Layout layout = world.layout(FLAT_CHUNK, seed);
-            Optional<StructurePiece> ship = layout.ship(world);
-            if (ship.isEmpty()) continue;
+            final Layout layout = world.layout(FLAT_CHUNK, seed);
+            final Optional<StructurePiece> ship = layout.ship(world);
+            if (ship.isEmpty()) {
+                continue;
+            }
             if (world.city().findValidGenerationPoint(world.context(FLAT_CHUNK, seed)).isEmpty()) {
                 continue;
             }
-            int dy = flatSeaSurfaceY(world) - SHIP_DRAFT - ship.get().getBoundingBox().minY();
-            int bottom =
+            final int dy = flatSeaSurfaceY(world) - SHIP_DRAFT - ship.get().getBoundingBox().minY();
+            final int bottom =
                     layout.pieces().stream()
                             .mapToInt(piece -> piece.getBoundingBox().minY() + dy)
                             .min()
                             .orElseThrow();
-            int top =
+            final int top =
                     layout.pieces().stream()
                             .mapToInt(piece -> piece.getBoundingBox().maxY() + dy)
                             .max()
                             .orElseThrow();
-            World lowCeiling =
+            final World lowCeiling =
                     new World(
                             world.registries(),
                             world.generator(),
@@ -747,7 +784,7 @@ public final class EndCityAtSeaGameTests {
                             world.templates(),
                             world.city());
             assertRefusedUnchanged(helper, lowCeiling, layout, "city above build height");
-            World highBottom =
+            final World highBottom =
                     new World(
                             world.registries(),
                             world.generator(),
@@ -757,10 +794,10 @@ public final class EndCityAtSeaGameTests {
                             world.templates(),
                             world.city());
             assertRefusedUnchanged(helper, highBottom, layout, "city below build height");
-            World lava =
+            final World lava =
                     World.flat(helper, ocean, DEEP_ENOUGH_WATER, Blocks.LAVA.defaultBlockState());
             assertRefusedUnchanged(helper, lava, layout, "ship without water at its surface");
-            World slope =
+            final World slope =
                     World.flatWithDeepSide(
                             helper,
                             ocean,
@@ -770,7 +807,7 @@ public final class EndCityAtSeaGameTests {
                             layout.pieces().getFirst().getBoundingBox().maxX() + 1,
                             true);
             assertRefusedUnchanged(helper, slope, layout, "terrain intersects submerged city");
-            TemplateStructurePiece originalShip = (TemplateStructurePiece) ship.get();
+            final TemplateStructurePiece originalShip = (TemplateStructurePiece) ship.get();
             layout.pieces()
                     .add(
                             new EndCityPieces.EndCityPiece(
@@ -786,10 +823,12 @@ public final class EndCityAtSeaGameTests {
                     "ships at different heights cannot share one translation");
             layout.pieces().removeLast();
 
-            int distance = SectionPos.sectionToBlockCoord(ChunkStatus.MAX_STRUCTURE_DISTANCE);
-            int shiftX =
+            final int distance = SectionPos.sectionToBlockCoord(ChunkStatus.MAX_STRUCTURE_DISTANCE);
+            final int shiftX =
                     FLAT_CHUNK.getMaxBlockX() + distance + 1 - ship.get().getBoundingBox().minX();
-            for (StructurePiece piece : layout.pieces()) piece.move(shiftX, 0, 0);
+            for (StructurePiece piece : layout.pieces()) {
+                piece.move(shiftX, 0, 0);
+            }
             assertRefusedUnchanged(helper, world, layout, "city outside placement radius");
             helper.succeed();
             return;
@@ -798,14 +837,17 @@ public final class EndCityAtSeaGameTests {
     }
 
     private static void assertRefusedUnchanged(
-            GameTestHelper helper, World world, Layout layout, String what) {
-        List<String> boxes =
+            final GameTestHelper helper,
+            final World world,
+            final Layout layout,
+            final String what) {
+        final List<String> boxes =
                 layout.pieces().stream().map(piece -> piece.getBoundingBox().toString()).toList();
-        List<BlockPos> origins =
+        final List<BlockPos> origins =
                 layout.pieces().stream()
                         .map(piece -> ((TemplateStructurePiece) piece).templatePosition())
                         .toList();
-        OptionalInt shift =
+        final OptionalInt shift =
                 EndShipMooring.moor(
                         world.context(FLAT_CHUNK), layout.pieces(), flatSeaSurfaceY(world));
         helper.assertTrue(shift.isEmpty(), what + " must refuse the whole city");

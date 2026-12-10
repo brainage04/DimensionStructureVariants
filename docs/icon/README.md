@@ -25,7 +25,7 @@ Capture session:
 | Audio | own PulseAudio null sink `round3_dimension5` |
 | Shader pack | **none** |
 | Resource pack | **none** – no recolouring and no compositing either |
-| World | `Dimension Natural 4`, seed `4680596595205837332`; a byte-copy of the approved `captures-dimension4` natural save, in which four additional structure starts were found by a read-only region scan and one `/locate structure` query, then given ordinary chunk generation by visiting them (no `/place`, no hand-building, no block edits) |
+| World | `EnumDimension Natural 4`, seed `4680596595205837332`; a byte-copy of the approved `captures-dimension4` natural save, in which four additional structure starts were found by a read-only region scan and one `/locate structure` query, then given ordinary chunk generation by visiting them (no `/place`, no hand-building, no block edits) |
 | Camera | `/tp @s -1360 152 -1130 facing -1505 107 -1076` → camera at x=-1359.5, y=152, z=-1129.5 |
 | Lighting | `/time set noon` before the final F2, `/weather clear`, `/effect clear @s` – native daylight, **no night vision** |
 | Screenshot | the game's own native F2 PNG, taken with **F1** (HUD hidden), no post-processing |

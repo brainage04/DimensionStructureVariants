@@ -50,24 +50,25 @@ public final class SolidGround {
 
     private SolidGround() {}
 
-    public static boolean isRequiredBy(Structure structure, Structure.GenerationContext context) {
+    public static boolean isRequiredBy(
+            final Structure structure, final Structure.GenerationContext context) {
         return context.registryAccess()
                 .lookupOrThrow(Registries.STRUCTURE)
                 .wrapAsHolder(structure)
                 .is(REQUIRED_BY);
     }
 
-    public static boolean isPresent(Structure.GenerationContext context) {
-        ChunkGenerator generator = context.chunkGenerator();
-        LevelHeightAccessor heightAccessor = context.heightAccessor();
-        RandomState randomState = context.randomState();
-        ChunkPos chunk = context.chunkPos();
-        int startX = chunk.getMinBlockX();
-        int startZ = chunk.getMinBlockZ();
-        int floor = heightAccessor.getMinY();
+    public static boolean isPresent(final Structure.GenerationContext context) {
+        final ChunkGenerator generator = context.chunkGenerator();
+        final LevelHeightAccessor heightAccessor = context.heightAccessor();
+        final RandomState randomState = context.randomState();
+        final ChunkPos chunk = context.chunkPos();
+        final int startX = chunk.getMinBlockX();
+        final int startZ = chunk.getMinBlockZ();
+        final int floor = heightAccessor.getMinY();
         for (int dx = -FOOTPRINT_RADIUS; dx <= FOOTPRINT_RADIUS; dx += SAMPLE_STEP) {
             for (int dz = -FOOTPRINT_RADIUS; dz <= FOOTPRINT_RADIUS; dz += SAMPLE_STEP) {
-                int surface =
+                final int surface =
                         generator.getFirstOccupiedHeight(
                                 startX + dx,
                                 startZ + dz,
@@ -90,21 +91,21 @@ public final class SolidGround {
      * #MAX_OVERHANG_WITHOUT_ADAPTATION} of its footprint.
      */
     public static boolean isLevelUnder(
-            StructureStart start,
-            ChunkGenerator generator,
-            LevelHeightAccessor heightAccessor,
-            RandomState randomState) {
-        boolean adapted = start.getStructure().terrainAdaptation() != TerrainAdjustment.NONE;
-        int reach = adapted ? Beardifier.BEARD_KERNEL_RADIUS : 0;
-        int floor = heightAccessor.getMinY();
+            final StructureStart start,
+            final ChunkGenerator generator,
+            final LevelHeightAccessor heightAccessor,
+            final RandomState randomState) {
+        final boolean adapted = start.getStructure().terrainAdaptation() != TerrainAdjustment.NONE;
+        final int reach = adapted ? Beardifier.BEARD_KERNEL_RADIUS : 0;
+        final int floor = heightAccessor.getMinY();
         int sampled = 0;
         int overVoid = 0;
         for (StructurePiece piece : start.getPieces()) {
-            BoundingBox box = piece.getBoundingBox().inflatedBy(reach, 0, reach);
+            final BoundingBox box = piece.getBoundingBox().inflatedBy(reach, 0, reach);
             for (int x = box.minX(); x <= box.maxX(); x += PIECE_SAMPLE_STEP) {
                 for (int z = box.minZ(); z <= box.maxZ(); z += PIECE_SAMPLE_STEP) {
                     sampled++;
-                    int surface =
+                    final int surface =
                             generator.getFirstOccupiedHeight(
                                     x,
                                     z,
@@ -112,7 +113,9 @@ public final class SolidGround {
                                     heightAccessor,
                                     randomState);
                     if (surface <= floor) {
-                        if (adapted) return false;
+                        if (adapted) {
+                            return false;
+                        }
                         overVoid++;
                     }
                 }

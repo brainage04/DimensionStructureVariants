@@ -3,7 +3,7 @@ package io.github.brainage04.dimensionstructurevariants.recording;
 import java.util.concurrent.atomic.AtomicReference;
 import net.minecraft.core.Holder;
 import net.minecraft.world.level.biome.Biome;
-import org.jspecify.annotations.Nullable;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * The biome the camera sees wherever the client has no chunk. The recording loads only the
@@ -16,7 +16,7 @@ public final class StageBiome {
 
     private StageBiome() {}
 
-    public static void set(Holder<Biome> biome) {
+    public static void set(final Holder<Biome> biome) {
         BIOME.set(biome);
     }
 

@@ -18,8 +18,8 @@ abstract class StructureBlockMixin {
                     "setBlock(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;II)Z",
             at = @At("HEAD"),
             argsOnly = true)
-    private BlockState dimensionstructurevariants$remap(
-            BlockState state, @Local(argsOnly = true) BlockPos pos) {
+    private BlockState setBlock$remap(
+            final BlockState state, @Local(argsOnly = true) final BlockPos pos) {
         return StructurePalettes.remap(state, pos);
     }
 }

@@ -77,7 +77,7 @@ class NetherVillageHeightTest {
                 REGISTRIES
                         .lookupOrThrow(Registries.NOISE_SETTINGS)
                         .getOrThrow(NoiseGeneratorSettings.NETHER);
-        DimensionType nether =
+        final DimensionType nether =
                 REGISTRIES
                         .lookupOrThrow(Registries.DIMENSION_TYPE)
                         .getOrThrow(BuiltinDimensionTypes.NETHER)
@@ -91,8 +91,8 @@ class NetherVillageHeightTest {
         assertTrue(
                 VILLAGE.has("project_start_to_heightmap"),
                 "The Nether village must follow the generator's surface");
-        int tallest = tallestTownCentre();
-        List<String> moved = new ArrayList<>();
+        final int tallest = tallestTownCentre();
+        final List<String> moved = new ArrayList<>();
         for (Floor floor : floors(VANILLA)) {
             if (floor.y() != OLD_START_HEIGHT) {
                 moved.add(floor + ": moved to y " + floor.y());
@@ -110,9 +110,11 @@ class NetherVillageHeightTest {
      */
     @Example
     void aNetherWhoseTerrainReachesTheTopGetsNoVillage() throws Exception {
-        List<String> kept = new ArrayList<>();
+        final List<String> kept = new ArrayList<>();
         for (Floor floor : floors(toTheTop())) {
-            if (!isDropped(centrePiece(floor, 1))) kept.add(floor + " at y " + floor.y());
+            if (!isDropped(centrePiece(floor, 1))) {
+                kept.add(floor + " at y " + floor.y());
+            }
         }
         assertTrue(kept.isEmpty(), "A village started above the world in " + kept);
     }
@@ -120,32 +122,33 @@ class NetherVillageHeightTest {
     private record Floor(long seed, int x, int z, int y) {
         @Override
         public String toString() {
-            return "seed " + seed + " at " + x + ", " + z;
+            return "seed " + this.seed + " at " + this.x + ", " + this.z;
         }
     }
 
     /** The floor height of a start in every sampled column of every seed. */
-    private static List<Floor> floors(Holder<NoiseGeneratorSettings> settings) {
-        Heightmap.Types heightmap =
+    private static List<Floor> floors(final Holder<NoiseGeneratorSettings> settings) {
+        final Heightmap.Types heightmap =
                 Heightmap.Types.CODEC
                         .parse(JsonOps.INSTANCE, VILLAGE.get("project_start_to_heightmap"))
                         .getOrThrow();
-        int startHeight = VILLAGE.getAsJsonObject("start_height").get("absolute").getAsInt();
-        ChunkGenerator generator =
+        final int startHeight = VILLAGE.getAsJsonObject("start_height").get("absolute").getAsInt();
+        final ChunkGenerator generator =
                 new NoiseBasedChunkGenerator(
                         new FixedBiomeSource(
                                 REGISTRIES
                                         .lookupOrThrow(Registries.BIOME)
                                         .getOrThrow(Biomes.NETHER_WASTES)),
                         settings);
-        List<Floor> floors = new ArrayList<>();
+        final List<Floor> floors = new ArrayList<>();
         for (long seed : SEEDS) {
-            RandomState random =
+            final RandomState random =
                     RandomState.create(
                             REGISTRIES.lookupOrThrow(Registries.NOISE), seed, settings.value());
             for (int x = -6000; x <= 6000; x += 375) {
                 for (int z = -6000; z <= 6000; z += 375) {
-                    int surface = generator.getFirstFreeHeight(x, z, heightmap, NETHER, random);
+                    final int surface =
+                            generator.getFirstFreeHeight(x, z, heightmap, NETHER, random);
                     floors.add(new Floor(seed, x, z, startHeight + surface));
                 }
             }
@@ -158,13 +161,14 @@ class NetherVillageHeightTest {
      * datapack would write them.
      */
     private static Holder<NoiseGeneratorSettings> toTheTop() {
-        RegistryOps<JsonElement> ops = REGISTRIES.createSerializationContext(JsonOps.INSTANCE);
-        JsonObject settings =
+        final RegistryOps<JsonElement> ops =
+                REGISTRIES.createSerializationContext(JsonOps.INSTANCE);
+        final JsonObject settings =
                 NoiseGeneratorSettings.DIRECT_CODEC
                         .encodeStart(ops, VANILLA.value())
                         .getOrThrow()
                         .getAsJsonObject();
-        JsonObject noise = settings.getAsJsonObject("noise");
+        final JsonObject noise = settings.getAsJsonObject("noise");
         noise.addProperty("min_y", NETHER.getMinY());
         noise.addProperty("height", NETHER.getHeight());
         return Holder.direct(NoiseGeneratorSettings.DIRECT_CODEC.parse(ops, settings).getOrThrow());
@@ -175,20 +179,20 @@ class NetherVillageHeightTest {
      * JigsawPlacement.java:122-123} places it: its lowest block one below the floor, by the ground
      * level delta of 1 every pool element has ({@code StructurePoolElement.java:92-94}).
      */
-    private static BoundingBox centrePiece(Floor floor, int height) {
-        int minY = floor.y() - 1;
+    private static BoundingBox centrePiece(final Floor floor, final int height) {
+        final int minY = floor.y() - 1;
         return new BoundingBox(floor.x(), minY, floor.z(), floor.x(), minY + height - 1, floor.z());
     }
 
     /** Whether the village's padding drops a start with this centre piece. */
-    private static boolean isDropped(BoundingBox centre) throws ReflectiveOperationException {
-        DimensionPadding padding =
+    private static boolean isDropped(final BoundingBox centre) throws ReflectiveOperationException {
+        final DimensionPadding padding =
                 VILLAGE.has("dimension_padding")
                         ? DimensionPadding.CODEC
                                 .parse(JsonOps.INSTANCE, VILLAGE.get("dimension_padding"))
                                 .getOrThrow()
                         : DimensionPadding.ZERO;
-        Method check =
+        final Method check =
                 JigsawPlacement.class.getDeclaredMethod(
                         "isStartTooCloseToWorldHeightLimits",
                         LevelHeightAccessor.class,
@@ -204,16 +208,18 @@ class NetherVillageHeightTest {
      * ({@code PlainVillagePools.java:39-46}).
      */
     private static int tallestTownCentre() throws IOException, URISyntaxException {
-        Identifier pool = Identifier.parse(VILLAGE.get("start_pool").getAsString());
-        String poolPath = pool.getPath();
-        String town = poolPath.substring(poolPath.lastIndexOf('/') + 1);
-        String root =
+        final Identifier pool = Identifier.parse(VILLAGE.get("start_pool").getAsString());
+        final String poolPath = pool.getPath();
+        final String town = poolPath.substring(poolPath.lastIndexOf('/') + 1);
+        final String root =
                 "data/"
                         + pool.getNamespace()
                         + "/structure/"
                         + poolPath.substring(0, poolPath.lastIndexOf('/'));
-        URL url = NetherVillageHeightTest.class.getClassLoader().getResource(root);
-        if (url == null) throw new IllegalStateException("Missing " + root);
+        final URL url = NetherVillageHeightTest.class.getClassLoader().getResource(root);
+        if (url == null) {
+            throw new IllegalStateException("Missing " + root);
+        }
         int tallest = 0;
         int templates = 0;
         try (Stream<Path> files = Files.walk(resource(url.toURI()))) {
@@ -223,7 +229,7 @@ class NetherVillageHeightTest {
                     continue;
                 }
                 try (InputStream in = Files.newInputStream(file)) {
-                    int height =
+                    final int height =
                             NbtIo.readCompressed(in, NbtAccounter.unlimitedHeap())
                                     .getListOrEmpty("size")
                                     .getIntOr(1, 0);
@@ -237,7 +243,7 @@ class NetherVillageHeightTest {
     }
 
     /** The path of a resource, opening the game jar's file system unless it is already open. */
-    private static Path resource(URI uri) throws IOException {
+    private static Path resource(final URI uri) throws IOException {
         try {
             return Path.of(uri);
         } catch (FileSystemNotFoundException notOpen) {
@@ -246,9 +252,11 @@ class NetherVillageHeightTest {
         }
     }
 
-    private static JsonObject json(String path) {
+    private static JsonObject json(final String path) {
         try (InputStream in = NetherVillageHeightTest.class.getResourceAsStream(path)) {
-            if (in == null) throw new IllegalStateException("Missing " + path);
+            if (in == null) {
+                throw new IllegalStateException("Missing " + path);
+            }
             return JsonParser.parseReader(new InputStreamReader(in, StandardCharsets.UTF_8))
                     .getAsJsonObject();
         } catch (IOException exception) {

@@ -120,7 +120,7 @@ public final class LootAndMobGameTests {
 
     private LootAndMobGameTests() {}
 
-    private static ResourceKey<LootTable> expectedTable(String palette) {
+    private static ResourceKey<LootTable> expectedTable(final String palette) {
         return ResourceKey.create(
                 Registries.LOOT_TABLE, DimensionStructureVariants.of("chests/" + palette));
     }
@@ -129,18 +129,18 @@ public final class LootAndMobGameTests {
      * Every biome group of every moved structure names its own table, and the table is one of the
      * mod's data files rather than a name that loads as an empty table.
      */
-    public static void everyMovedStructureNamesItsOwnLootTable(GameTestHelper helper) {
-        ServerLevel level = helper.getLevel();
-        var biomes = level.registryAccess().lookupOrThrow(Registries.BIOME);
-        Set<ResourceKey<LootTable>> seen = new HashSet<>();
+    public static void everyMovedStructureNamesItsOwnLootTable(final GameTestHelper helper) {
+        final ServerLevel level = helper.getLevel();
+        final var biomes = level.registryAccess().lookupOrThrow(Registries.BIOME);
+        final Set<ResourceKey<LootTable>> seen = new HashSet<>();
         for (Case each : CASES) {
-            StructurePalettes.Palette palette =
+            final StructurePalettes.Palette palette =
                     StructurePalettes.palette(
                             DimensionStructureVariants.of(each.variant()),
                             biomes.getOrThrow(each.biome()));
             helper.assertTrue(
                     palette != null, each.variant() + " has no palette in " + each.biome());
-            ResourceKey<LootTable> expected = expectedTable(each.palette());
+            final ResourceKey<LootTable> expected = expectedTable(each.palette());
             helper.assertTrue(
                     expected.equals(palette.lootTable()),
                     each.variant()
@@ -167,8 +167,8 @@ public final class LootAndMobGameTests {
      * chest the pieces wrote: each carries the variant's table, not the table its piece or its
      * template names.
      */
-    public static void movedStructuresPlaceTheirOwnLoot(GameTestHelper helper) {
-        ServerLevel level = helper.getLevel();
+    public static void movedStructuresPlaceTheirOwnLoot(final GameTestHelper helper) {
+        final ServerLevel level = helper.getLevel();
         int row = 0;
         for (Case each : CASES) {
             // One placement per variant: the first case of the variant is its representative.
@@ -178,7 +178,8 @@ public final class LootAndMobGameTests {
             }
             int chests = 0;
             for (int attempt = 0; attempt < START_ATTEMPTS && chests == 0; attempt++) {
-                ChunkPos chunk = new ChunkPos(2000 + row * CHUNK_SPACING, 2000 + attempt * 40);
+                final ChunkPos chunk =
+                        new ChunkPos(2000 + row * CHUNK_SPACING, 2000 + attempt * 40);
                 chests += placeAndCheckChests(helper, level, each, chunk);
             }
             helper.assertTrue(
@@ -191,17 +192,22 @@ public final class LootAndMobGameTests {
 
     /** Places the start, checks its chests, and returns how many it found. */
     private static int placeAndCheckChests(
-            GameTestHelper helper, ServerLevel level, Case each, ChunkPos chunk) {
-        StructureStart start = startOf(helper, level, each.variant(), chunk);
-        BoundingBox box = start.getBoundingBox();
-        List<ChunkPos> chunks = PaletteGameTests.chunks(box);
+            final GameTestHelper helper,
+            final ServerLevel level,
+            final Case each,
+            final ChunkPos chunk) {
+        final StructureStart start = startOf(helper, level, each.variant(), chunk);
+        final BoundingBox box = start.getBoundingBox();
+        final List<ChunkPos> chunks = PaletteGameTests.chunks(box);
         for (ChunkPos c : chunks) {
             level.setChunkForced(c.x(), c.z(), true);
             level.getChunk(c.x(), c.z());
         }
         PaletteGameTests.fillBiome(helper, level, box, each.biome());
-        for (ChunkPos c : chunks) PaletteGameTests.place(level, start, c);
-        ResourceKey<LootTable> expected = expectedTable(each.palette());
+        for (ChunkPos c : chunks) {
+            PaletteGameTests.place(level, start, c);
+        }
+        final ResourceKey<LootTable> expected = expectedTable(each.palette());
         int chests = 0;
         for (BlockPos pos :
                 BlockPos.betweenClosed(
@@ -221,7 +227,9 @@ public final class LootAndMobGameTests {
                                 + chest.getLootTable());
             }
         }
-        for (ChunkPos c : chunks) level.setChunkForced(c.x(), c.z(), false);
+        for (ChunkPos c : chunks) {
+            level.setChunkForced(c.x(), c.z(), false);
+        }
         return chests;
     }
 
@@ -231,9 +239,14 @@ public final class LootAndMobGameTests {
      * the structure builds them ({@code EndCityStructure.java:43}), from the surface of that world.
      */
     private static StructureStart startOf(
-            GameTestHelper helper, ServerLevel level, String id, ChunkPos chunk) {
-        if (!id.startsWith("end_city")) return PaletteGameTests.start(helper, level, id, chunk);
-        List<StructurePiece> pieces = new ArrayList<>();
+            final GameTestHelper helper,
+            final ServerLevel level,
+            final String id,
+            final ChunkPos chunk) {
+        if (!id.startsWith("end_city")) {
+            return PaletteGameTests.start(helper, level, id, chunk);
+        }
+        final List<StructurePiece> pieces = new ArrayList<>();
         EndCityPieces.startHouseTower(
                 level.getStructureTemplateManager(),
                 new BlockPos(chunk.getBlockX(7), END_CITY_Y, chunk.getBlockZ(7)),
@@ -250,11 +263,11 @@ public final class LootAndMobGameTests {
     }
 
     /** The monsters a biome spawns naturally, read as the game reads them. */
-    private static List<EntityType<?>> monsters(ServerLevel level, BlockPos pos) {
-        MobSpawnSettings settings =
+    private static List<EntityType<?>> monsters(final ServerLevel level, final BlockPos pos) {
+        final MobSpawnSettings settings =
                 level.environmentAttributes()
                         .getValue(EnvironmentAttributes.NATURAL_MOB_SPAWNS, pos);
-        List<EntityType<?>> types = new ArrayList<>();
+        final List<EntityType<?>> types = new ArrayList<>();
         for (Weighted<MobSpawnSettings.SpawnerData> each :
                 settings.getMobsToSpawn(MobCategory.MONSTER).unwrap()) {
             types.add(each.value().type());
@@ -262,14 +275,17 @@ public final class LootAndMobGameTests {
         return types;
     }
 
-    private static Holder<Biome> biome(ServerLevel level, ResourceKey<Biome> key) {
+    private static Holder<Biome> biome(final ServerLevel level, final ResourceKey<Biome> key) {
         return level.registryAccess().lookupOrThrow(Registries.BIOME).getOrThrow(key);
     }
 
     /** Fills a cube around {@code pos} with {@code biome} and loads its chunks. */
     private static void prepare(
-            GameTestHelper helper, ServerLevel level, BlockPos pos, ResourceKey<Biome> biome) {
-        BoundingBox box = new BoundingBox(pos).inflatedBy(PREPARED_RADIUS);
+            final GameTestHelper helper,
+            final ServerLevel level,
+            final BlockPos pos,
+            final ResourceKey<Biome> biome) {
+        final BoundingBox box = new BoundingBox(pos).inflatedBy(PREPARED_RADIUS);
         for (ChunkPos c : PaletteGameTests.chunks(box)) {
             level.setChunkForced(c.x(), c.z(), true);
             level.getChunk(c.x(), c.z());
@@ -282,20 +298,20 @@ public final class LootAndMobGameTests {
      * is a jockey's mount, which vanilla's mob adds when it finalizes (a zombie nautilus under a
      * Drowned with a trident, {@code Drowned.java:118-131}, a chicken under a baby zombie).
      */
-    private static List<Mob> placedMobs(ServerLevel level, AABB area) {
-        List<Mob> mobs = new ArrayList<>(level.getEntitiesOfClass(Mob.class, area));
+    private static List<Mob> placedMobs(final ServerLevel level, final AABB area) {
+        final List<Mob> mobs = new ArrayList<>(level.getEntitiesOfClass(Mob.class, area));
         mobs.removeIf(Mob::isVehicle);
         return mobs;
     }
 
     /** Generating a chunk spawns its animals; the tests count only the mobs a structure places. */
-    private static void discardMobs(ServerLevel level, BoundingBox box) {
+    private static void discardMobs(final ServerLevel level, final BoundingBox box) {
         for (Mob mob : level.getEntitiesOfClass(Mob.class, AABB.of(box).inflate(1.0D))) {
             mob.discard();
         }
     }
 
-    private static String spawnerEntity(ServerLevel level, SpawnerBlockEntity spawner) {
+    private static String spawnerEntity(final ServerLevel level, final SpawnerBlockEntity spawner) {
         return spawner.saveWithoutMetadata(level.registryAccess())
                 .getCompoundOrEmpty("SpawnData")
                 .getCompoundOrEmpty("entity")
@@ -306,10 +322,10 @@ public final class LootAndMobGameTests {
      * The fortress's throne room puts a monster of the biome in its spawner instead of a blaze, and
      * in a biome with no monster it places no spawner.
      */
-    public static void fortressThroneSpawnerTakesAMonsterOfItsBiome(GameTestHelper helper) {
-        ServerLevel level = helper.getLevel();
+    public static void fortressThroneSpawnerTakesAMonsterOfItsBiome(final GameTestHelper helper) {
+        final ServerLevel level = helper.getLevel();
         int row = 0;
-        List<Case> cases =
+        final List<Case> cases =
                 List.of(
                         new Case("fortress_overworld", Biomes.PLAINS, ""),
                         new Case("fortress_overworld", Biomes.DESERT, ""),
@@ -318,10 +334,10 @@ public final class LootAndMobGameTests {
                         new Case("fortress_end", Biomes.END_HIGHLANDS, ""),
                         new Case("fortress_overworld", Biomes.MUSHROOM_FIELDS, ""));
         for (Case each : cases) {
-            BlockPos origin = new BlockPos(3000 + row * 64, 70, 3000);
+            final BlockPos origin = new BlockPos(3000 + row * 64, 70, 3000);
             row++;
             prepare(helper, level, origin, each.biome());
-            BoundingBox box =
+            final BoundingBox box =
                     BoundingBox.orientBox(
                             origin.getX(),
                             origin.getY(),
@@ -333,9 +349,9 @@ public final class LootAndMobGameTests {
                             8,
                             9,
                             Direction.NORTH);
-            NetherFortressPieces.MonsterThrone throne =
+            final NetherFortressPieces.MonsterThrone throne =
                     new NetherFortressPieces.MonsterThrone(0, box, Direction.NORTH);
-            StructurePalettes.Palette previous =
+            final StructurePalettes.Palette previous =
                     StructurePalettes.push(
                             StructurePalettes.palette(
                                     DimensionStructureVariants.of(each.variant()),
@@ -352,7 +368,7 @@ public final class LootAndMobGameTests {
             } finally {
                 StructurePalettes.restore(previous);
             }
-            List<EntityType<?>> monsters = monsters(level, origin);
+            final List<EntityType<?>> monsters = monsters(level, origin);
             SpawnerBlockEntity spawner = null;
             for (BlockPos pos :
                     BlockPos.betweenClosed(
@@ -362,9 +378,11 @@ public final class LootAndMobGameTests {
                             box.maxX(),
                             box.maxY(),
                             box.maxZ())) {
-                if (level.getBlockEntity(pos) instanceof SpawnerBlockEntity found) spawner = found;
+                if (level.getBlockEntity(pos) instanceof SpawnerBlockEntity found) {
+                    spawner = found;
+                }
             }
-            String where = each.variant() + " in " + each.biome().identifier();
+            final String where = each.variant() + " in " + each.biome().identifier();
             if (monsters.isEmpty()) {
                 helper.assertTrue(
                         spawner == null,
@@ -372,7 +390,7 @@ public final class LootAndMobGameTests {
                 continue;
             }
             helper.assertTrue(spawner != null, where + " must place the throne room's spawner");
-            Identifier id = Identifier.parse(spawnerEntity(level, spawner));
+            final Identifier id = Identifier.parse(spawnerEntity(level, spawner));
             helper.assertTrue(
                     monsters.stream()
                             .anyMatch(
@@ -386,9 +404,9 @@ public final class LootAndMobGameTests {
      * The bastion's own mobs (piglins, brutes and hoglins) and the magma cube spawner of its lava
      * basin become monsters of the biome; in a biome with no monster none is placed.
      */
-    public static void bastionMobsAreTheBiomesMonsters(GameTestHelper helper) {
-        ServerLevel level = helper.getLevel();
-        List<Case> cases =
+    public static void bastionMobsAreTheBiomesMonsters(final GameTestHelper helper) {
+        final ServerLevel level = helper.getLevel();
+        final List<Case> cases =
                 List.of(
                         new Case("bastion_overworld", Biomes.OCEAN, ""),
                         new Case("bastion_overworld", Biomes.FROZEN_OCEAN, ""),
@@ -400,20 +418,20 @@ public final class LootAndMobGameTests {
         helper.runAfterDelay(CHUNK_PROMOTION_TICKS, () -> checkBastionMobs(helper, level, cases));
     }
 
-    private static BlockPos mobOrigin(int row) {
+    private static BlockPos mobOrigin(final int row) {
         return new BlockPos(4000 + row * MOB_ROW_SPACING, 70, 4000);
     }
 
     private static void checkBastionMobs(
-            GameTestHelper helper, ServerLevel level, List<Case> cases) {
+            final GameTestHelper helper, final ServerLevel level, final List<Case> cases) {
         int row = 0;
         for (Case each : cases) {
-            BlockPos origin = mobOrigin(row);
+            final BlockPos origin = mobOrigin(row);
             row++;
             discardMobs(level, new BoundingBox(origin).inflatedBy(PREPARED_RADIUS));
-            List<EntityType<?>> monsters = monsters(level, origin);
-            String where = each.variant() + " in " + each.biome().identifier();
-            StructurePalettes.Palette previous =
+            final List<EntityType<?>> monsters = monsters(level, origin);
+            final String where = each.variant() + " in " + each.biome().identifier();
+            final StructurePalettes.Palette previous =
                     StructurePalettes.push(
                             StructurePalettes.palette(
                                     DimensionStructureVariants.of(each.variant()),
@@ -428,11 +446,11 @@ public final class LootAndMobGameTests {
                                 "mobs/melee_piglin_always",
                                 "mobs/hoglin",
                                 "treasure/bases/lava_basin")) {
-                    StructureTemplate template =
+                    final StructureTemplate template =
                             level.getStructureTemplateManager()
                                     .get(Identifier.withDefaultNamespace("bastion/" + name))
                                     .orElseThrow();
-                    BlockPos at = origin.offset(slot++ * TEMPLATE_SPACING, 0, 0);
+                    final BlockPos at = origin.offset(slot++ * TEMPLATE_SPACING, 0, 0);
                     helper.assertTrue(
                             level.getBiome(at).is(each.biome()),
                             where
@@ -447,10 +465,10 @@ public final class LootAndMobGameTests {
                             new StructurePlaceSettings().setFinalizeEntities(true),
                             RandomSource.create(row),
                             2);
-                    BoundingBox box =
+                    final BoundingBox box =
                             BoundingBox.fromCorners(
                                     at, at.offset(template.getSize()).offset(-1, -1, -1));
-                    List<Mob> mobs = placedMobs(level, AABB.of(box).inflate(1.0D));
+                    final List<Mob> mobs = placedMobs(level, AABB.of(box).inflate(1.0D));
                     for (Mob mob : mobs) {
                         helper.assertTrue(
                                 monsters.contains(mob.getType()),
@@ -481,14 +499,16 @@ public final class LootAndMobGameTests {
                                     box.maxX(),
                                     box.maxY(),
                                     box.maxZ())) {
-                        BlockEntity entity = level.getBlockEntity(pos);
-                        if (!(entity instanceof SpawnerBlockEntity spawner)) continue;
+                        final BlockEntity entity = level.getBlockEntity(pos);
+                        if (!(entity instanceof SpawnerBlockEntity spawner)) {
+                            continue;
+                        }
                         spawners++;
                         helper.assertTrue(
                                 !monsters.isEmpty(),
                                 where + " must place no spawner without a monster");
-                        var tag = spawner.saveWithoutMetadata(level.registryAccess());
-                        List<String> ids = new ArrayList<>();
+                        final var tag = spawner.saveWithoutMetadata(level.registryAccess());
+                        final List<String> ids = new ArrayList<>();
                         ids.add(spawnerEntity(level, spawner));
                         tag.getListOrEmpty("SpawnPotentials")
                                 .forEach(
@@ -536,19 +556,19 @@ public final class LootAndMobGameTests {
      * A template's mobs become monsters of the biome and every other entity stays as the template
      * has it: an item frame or a chest minecart in a template is not a mob.
      */
-    public static void templateEntitiesThatAreNotMobsStayAsTheyAre(GameTestHelper helper) {
-        ServerLevel level = helper.getLevel();
-        BlockPos origin = new BlockPos(6000, 70, 6000);
+    public static void templateEntitiesThatAreNotMobsStayAsTheyAre(final GameTestHelper helper) {
+        final ServerLevel level = helper.getLevel();
+        final BlockPos origin = new BlockPos(6000, 70, 6000);
         prepare(helper, level, origin, Biomes.OCEAN);
         helper.runAfterDelay(
                 CHUNK_PROMOTION_TICKS,
                 () -> {
                     discardMobs(level, new BoundingBox(origin).inflatedBy(PREPARED_RADIUS));
-                    StructureTemplate template = new StructureTemplate();
+                    final StructureTemplate template = new StructureTemplate();
                     template.load(
                             level.registryAccess().lookupOrThrow(Registries.BLOCK),
                             mobAndMinecartTemplate("minecraft:piglin"));
-                    StructurePalettes.Palette previous =
+                    final StructurePalettes.Palette previous =
                             StructurePalettes.push(
                                     StructurePalettes.palette(
                                             DimensionStructureVariants.of("bastion_overworld"),
@@ -564,7 +584,7 @@ public final class LootAndMobGameTests {
                     } finally {
                         StructurePalettes.restore(previous);
                     }
-                    AABB around = new AABB(origin).inflate(2.0D);
+                    final AABB around = new AABB(origin).inflate(2.0D);
                     helper.assertTrue(
                             level.getEntitiesOfClass(
                                                     net.minecraft.world.entity.vehicle.minecart
@@ -573,8 +593,8 @@ public final class LootAndMobGameTests {
                                             .size()
                                     == 1,
                             "The chest minecart of the template must stay");
-                    List<Mob> mobs = placedMobs(level, around);
-                    List<EntityType<?>> monsters = monsters(level, origin);
+                    final List<Mob> mobs = placedMobs(level, around);
+                    final List<EntityType<?>> monsters = monsters(level, origin);
                     helper.assertTrue(
                             mobs.size() == 1 && monsters.contains(mobs.getFirst().getType()),
                             "The template's piglin must become one monster of the biome, got "
@@ -590,9 +610,9 @@ public final class LootAndMobGameTests {
      * {@code instanceof Mob} ({@code StructureTemplate.java:505-506}). The chest minecart beside it
      * stays too.
      */
-    public static void templateIronGolemsStayAsTheTemplateHasThem(GameTestHelper helper) {
-        ServerLevel level = helper.getLevel();
-        List<ResourceKey<Biome>> biomes = List.of(Biomes.OCEAN, Biomes.MUSHROOM_FIELDS);
+    public static void templateIronGolemsStayAsTheTemplateHasThem(final GameTestHelper helper) {
+        final ServerLevel level = helper.getLevel();
+        final List<ResourceKey<Biome>> biomes = List.of(Biomes.OCEAN, Biomes.MUSHROOM_FIELDS);
         for (int row = 0; row < biomes.size(); row++) {
             prepare(helper, level, golemOrigin(row), biomes.get(row));
         }
@@ -606,18 +626,21 @@ public final class LootAndMobGameTests {
                 });
     }
 
-    private static BlockPos golemOrigin(int row) {
+    private static BlockPos golemOrigin(final int row) {
         return new BlockPos(8000 + row * MOB_ROW_SPACING, 70, 8000);
     }
 
     private static void checkIronGolem(
-            GameTestHelper helper, ServerLevel level, BlockPos origin, ResourceKey<Biome> biome) {
+            final GameTestHelper helper,
+            final ServerLevel level,
+            final BlockPos origin,
+            final ResourceKey<Biome> biome) {
         discardMobs(level, new BoundingBox(origin).inflatedBy(PREPARED_RADIUS));
-        StructureTemplate template = new StructureTemplate();
+        final StructureTemplate template = new StructureTemplate();
         template.load(
                 level.registryAccess().lookupOrThrow(Registries.BLOCK),
                 mobAndMinecartTemplate("minecraft:iron_golem"));
-        StructurePalettes.Palette previous =
+        final StructurePalettes.Palette previous =
                 StructurePalettes.push(
                         StructurePalettes.palette(
                                 DimensionStructureVariants.of("bastion_overworld"),
@@ -633,8 +656,8 @@ public final class LootAndMobGameTests {
         } finally {
             StructurePalettes.restore(previous);
         }
-        AABB around = new AABB(origin).inflate(2.0D);
-        String where = "the template's iron golem in " + biome.identifier();
+        final AABB around = new AABB(origin).inflate(2.0D);
+        final String where = "the template's iron golem in " + biome.identifier();
         helper.assertTrue(
                 level.getEntitiesOfClass(
                                         net.minecraft.world.entity.vehicle.minecart.MinecartChest
@@ -643,42 +666,48 @@ public final class LootAndMobGameTests {
                                 .size()
                         == 1,
                 where + ": the chest minecart beside it must stay");
-        List<Mob> mobs = placedMobs(level, around);
+        final List<Mob> mobs = placedMobs(level, around);
         helper.assertTrue(
                 mobs.size() == 1 && mobs.getFirst().getType() == EntityTypes.IRON_GOLEM,
                 where + " must stay an iron golem, got " + mobs);
     }
 
-    private static CompoundTag mobAndMinecartTemplate(String mob) {
-        CompoundTag tag = new CompoundTag();
-        ListTag size = new ListTag();
-        for (int i = 0; i < 3; i++) size.add(IntTag.valueOf(1));
+    private static CompoundTag mobAndMinecartTemplate(final String mob) {
+        final CompoundTag tag = new CompoundTag();
+        final ListTag size = new ListTag();
+        for (int i = 0; i < 3; i++) {
+            size.add(IntTag.valueOf(1));
+        }
         tag.put("size", size);
-        CompoundTag air = new CompoundTag();
+        final CompoundTag air = new CompoundTag();
         air.putString("Name", "minecraft:air");
-        ListTag palette = new ListTag();
+        final ListTag palette = new ListTag();
         palette.add(air);
         tag.put("palette", palette);
-        CompoundTag block = new CompoundTag();
-        ListTag blockPos = new ListTag();
-        for (int i = 0; i < 3; i++) blockPos.add(IntTag.valueOf(0));
+        final CompoundTag block = new CompoundTag();
+        final ListTag blockPos = new ListTag();
+        for (int i = 0; i < 3; i++) {
+            blockPos.add(IntTag.valueOf(0));
+        }
         block.put("pos", blockPos);
         block.putInt("state", 0);
-        ListTag blocks = new ListTag();
+        final ListTag blocks = new ListTag();
         blocks.add(block);
         tag.put("blocks", blocks);
-        ListTag entities = new ListTag();
+        final ListTag entities = new ListTag();
         for (String id : List.of(mob, "minecraft:chest_minecart")) {
-            CompoundTag entity = new CompoundTag();
-            ListTag pos = new ListTag();
+            final CompoundTag entity = new CompoundTag();
+            final ListTag pos = new ListTag();
             pos.add(DoubleTag.valueOf(0.5D));
             pos.add(DoubleTag.valueOf(0.0D));
             pos.add(DoubleTag.valueOf(0.5D));
             entity.put("pos", pos);
-            ListTag entityBlockPos = new ListTag();
-            for (int i = 0; i < 3; i++) entityBlockPos.add(IntTag.valueOf(0));
+            final ListTag entityBlockPos = new ListTag();
+            for (int i = 0; i < 3; i++) {
+                entityBlockPos.add(IntTag.valueOf(0));
+            }
             entity.put("blockPos", entityBlockPos);
-            CompoundTag nbt = new CompoundTag();
+            final CompoundTag nbt = new CompoundTag();
             nbt.putString("id", id);
             entity.put("nbt", nbt);
             entities.add(entity);
@@ -692,18 +721,19 @@ public final class LootAndMobGameTests {
      * A bastion start placed in the ocean leaves no piglin, brute or hoglin, and every mob the
      * pieces placed is a monster of the biome.
      */
-    public static void placedBastionsHoldNoNetherMob(GameTestHelper helper) {
-        ServerLevel level = helper.getLevel();
-        List<Case> cases =
+    public static void placedBastionsHoldNoNetherMob(final GameTestHelper helper) {
+        final ServerLevel level = helper.getLevel();
+        final List<Case> cases =
                 List.of(
                         new Case("bastion_overworld", Biomes.OCEAN, ""),
                         new Case("bastion_end", Biomes.END_HIGHLANDS, ""));
-        List<List<StructureStart>> attempts = new ArrayList<>();
+        final List<List<StructureStart>> attempts = new ArrayList<>();
         for (int row = 0; row < cases.size(); row++) {
-            List<StructureStart> starts = new ArrayList<>();
+            final List<StructureStart> starts = new ArrayList<>();
             for (int attempt = 0; attempt < START_ATTEMPTS; attempt++) {
-                ChunkPos chunk = new ChunkPos(5000 + row * CHUNK_SPACING, 5000 + attempt * 40);
-                StructureStart start =
+                final ChunkPos chunk =
+                        new ChunkPos(5000 + row * CHUNK_SPACING, 5000 + attempt * 40);
+                final StructureStart start =
                         PaletteGameTests.start(helper, level, cases.get(row).variant(), chunk);
                 for (ChunkPos c : PaletteGameTests.chunks(start.getBoundingBox())) {
                     level.setChunkForced(c.x(), c.z(), true);
@@ -720,15 +750,15 @@ public final class LootAndMobGameTests {
     }
 
     private static void checkPlacedBastions(
-            GameTestHelper helper,
-            ServerLevel level,
-            List<Case> cases,
-            List<List<StructureStart>> attempts) {
+            final GameTestHelper helper,
+            final ServerLevel level,
+            final List<Case> cases,
+            final List<List<StructureStart>> attempts) {
         for (int row = 0; row < cases.size(); row++) {
-            Case each = cases.get(row);
+            final Case each = cases.get(row);
             int found = 0;
             for (StructureStart start : attempts.get(row)) {
-                BoundingBox box = start.getBoundingBox();
+                final BoundingBox box = start.getBoundingBox();
                 discardMobs(level, box);
                 for (ChunkPos c : PaletteGameTests.chunks(box)) {
                     PaletteGameTests.place(level, start, c);
@@ -746,7 +776,9 @@ public final class LootAndMobGameTests {
                                     + ", not a monster of its biome");
                     mob.discard();
                 }
-                if (found > 0) break;
+                if (found > 0) {
+                    break;
+                }
             }
             helper.assertTrue(
                     found > 0,

@@ -42,7 +42,7 @@ public final class DimensionStructureVariantsSwapCheck implements FabricClientGa
                     Registries.STRUCTURE, DimensionStructureVariants.of("village_nether"));
 
     @Override
-    public void runTest(ClientGameTestContext context) {
+    public void runTest(final ClientGameTestContext context) {
         // withDedicatedServer starts a recording session, and the film's is the one a recording run
         // has: a second start throws (ClientGameTestRecordingSession.start). The check runs in the
         // plain client lane, where no session is enabled.
@@ -51,7 +51,7 @@ public final class DimensionStructureVariantsSwapCheck implements FabricClientGa
                     "[DSV] swap check skipped: the film owns this run's recording session");
             return;
         }
-        Properties properties = ClientGameTestServers.flatServerProperties();
+        final Properties properties = ClientGameTestServers.flatServerProperties();
         properties.setProperty("max-tick-time", "-1");
         ClientGameTestServers.withDedicatedServer(
                 context,
@@ -60,8 +60,11 @@ public final class DimensionStructureVariantsSwapCheck implements FabricClientGa
                 server ->
                         server.runOnServer(
                                 minecraftServer -> {
-                                    ServerLevel nether = minecraftServer.getLevel(Level.NETHER);
-                                    if (nether == null) throw new AssertionError("No Nether");
+                                    final ServerLevel nether =
+                                            minecraftServer.getLevel(Level.NETHER);
+                                    if (nether == null) {
+                                        throw new AssertionError("No Nether");
+                                    }
                                     check(nether);
                                     checkVillage(nether);
                                 }));
@@ -75,8 +78,8 @@ public final class DimensionStructureVariantsSwapCheck implements FabricClientGa
      * cobblestone if it is not a source ({@code LiquidBlock.shouldSpreadLiquid}, called from {@code
      * LiquidBlock.onPlace}).
      */
-    private static void checkVillage(ServerLevel level) {
-        Holder<Structure> village =
+    private static void checkVillage(final ServerLevel level) {
+        final Holder<Structure> village =
                 level.registryAccess()
                         .lookupOrThrow(Registries.STRUCTURE)
                         .getOrThrow(VILLAGE_NETHER);
@@ -84,42 +87,56 @@ public final class DimensionStructureVariantsSwapCheck implements FabricClientGa
         for (int ring = 0; ring < 12 && start == null; ring++) {
             for (int dx = -ring; dx <= ring && start == null; dx++) {
                 for (int dz = -ring; dz <= ring && start == null; dz++) {
-                    if (Math.max(Math.abs(dx), Math.abs(dz)) != ring) continue;
-                    StructureStart candidate =
+                    if (Math.max(Math.abs(dx), Math.abs(dz)) != ring) {
+                        continue;
+                    }
+                    final StructureStart candidate =
                             generate(level, village, new ChunkPos(900 + dx * 8, 900 + dz * 8));
-                    if (candidate.isValid()) start = candidate;
+                    if (candidate.isValid()) {
+                        start = candidate;
+                    }
                 }
             }
         }
-        if (start == null) throw new AssertionError("No village start in the Nether");
-        BoundingBox box = start.getBoundingBox();
-        List<ChunkPos> chunks = chunks(box);
+        if (start == null) {
+            throw new AssertionError("No village start in the Nether");
+        }
+        final BoundingBox box = start.getBoundingBox();
+        final List<ChunkPos> chunks = chunks(box);
         for (ChunkPos chunk : chunks) {
             level.setChunkForced(chunk.x(), chunk.z(), true);
             level.getChunk(chunk.x(), chunk.z());
         }
-        for (ChunkPos chunk : chunks) place(level, start, chunk);
-        BoundingBox swap = DimensionStructureVariantsFilm.swapBox(level, true, box, box.minY());
-        BlockState[] snapshot = read(level, swap);
-        int lava = count(snapshot, Blocks.LAVA);
-        int placedSolid = count(snapshot, Blocks.OBSIDIAN) + count(snapshot, Blocks.COBBLESTONE);
-        Structure vanilla =
+        for (ChunkPos chunk : chunks) {
+            place(level, start, chunk);
+        }
+        final BoundingBox swap =
+                DimensionStructureVariantsFilm.swapBox(level, true, box, box.minY());
+        final BlockState[] snapshot = read(level, swap);
+        final int lava = count(snapshot, Blocks.LAVA);
+        final int placedSolid =
+                count(snapshot, Blocks.OBSIDIAN) + count(snapshot, Blocks.COBBLESTONE);
+        final Structure vanilla =
                 level.registryAccess()
                         .lookupOrThrow(Registries.STRUCTURE)
                         .getValue(
                                 DimensionStructureVariantsFilm.vanillaStructure("village_nether"));
-        StructureStart plain =
+        final StructureStart plain =
                 new StructureStart(
                         vanilla, start.getChunkPos(), 0, new PiecesContainer(start.getPieces()));
-        for (ChunkPos chunk : chunks) place(level, plain, chunk);
-        long writeStart = System.nanoTime();
+        for (ChunkPos chunk : chunks) {
+            place(level, plain, chunk);
+        }
+        final long writeStart = System.nanoTime();
         DimensionStructureVariantsFilm.writeBack(level, swap, snapshot);
-        long writeMillis = (System.nanoTime() - writeStart) / 1_000_000L;
-        BlockState[] after = read(level, swap);
-        int obsidian = count(after, Blocks.OBSIDIAN);
-        int cobblestone = count(after, Blocks.COBBLESTONE);
-        int lavaAfter = count(after, Blocks.LAVA);
-        for (ChunkPos chunk : chunks) level.setChunkForced(chunk.x(), chunk.z(), false);
+        final long writeMillis = (System.nanoTime() - writeStart) / 1_000_000L;
+        final BlockState[] after = read(level, swap);
+        final int obsidian = count(after, Blocks.OBSIDIAN);
+        final int cobblestone = count(after, Blocks.COBBLESTONE);
+        final int lavaAfter = count(after, Blocks.LAVA);
+        for (ChunkPos chunk : chunks) {
+            level.setChunkForced(chunk.x(), chunk.z(), false);
+        }
         System.out.println(
                 "[DSV] village swap check: box "
                         + swap
@@ -160,16 +177,19 @@ public final class DimensionStructureVariantsSwapCheck implements FabricClientGa
         }
     }
 
-    private static int count(BlockState[] states, net.minecraft.world.level.block.Block block) {
+    private static int count(
+            final BlockState[] states, final net.minecraft.world.level.block.Block block) {
         int count = 0;
         for (BlockState state : states) {
-            if (state.is(block)) count++;
+            if (state.is(block)) {
+                count++;
+            }
         }
         return count;
     }
 
-    private static void check(ServerLevel level) {
-        Holder<Structure> city =
+    private static void check(final ServerLevel level) {
+        final Holder<Structure> city =
                 level.registryAccess()
                         .lookupOrThrow(Registries.STRUCTURE)
                         .getOrThrow(END_CITY_NETHER);
@@ -177,42 +197,50 @@ public final class DimensionStructureVariantsSwapCheck implements FabricClientGa
         for (int ring = 0; ring < 12 && start == null; ring++) {
             for (int dx = -ring; dx <= ring && start == null; dx++) {
                 for (int dz = -ring; dz <= ring && start == null; dz++) {
-                    if (Math.max(Math.abs(dx), Math.abs(dz)) != ring) continue;
-                    StructureStart candidate =
+                    if (Math.max(Math.abs(dx), Math.abs(dz)) != ring) {
+                        continue;
+                    }
+                    final StructureStart candidate =
                             generate(level, city, new ChunkPos(300 + dx * 6, 300 + dz * 6));
-                    if (candidate.isValid()) start = candidate;
+                    if (candidate.isValid()) {
+                        start = candidate;
+                    }
                 }
             }
         }
-        if (start == null) throw new AssertionError("No End city start in the Nether");
-        BoundingBox box = start.getBoundingBox();
-        List<ChunkPos> chunks = chunks(box);
+        if (start == null) {
+            throw new AssertionError("No End city start in the Nether");
+        }
+        final BoundingBox box = start.getBoundingBox();
+        final List<ChunkPos> chunks = chunks(box);
         for (ChunkPos chunk : chunks) {
             level.setChunkForced(chunk.x(), chunk.z(), true);
             level.getChunk(chunk.x(), chunk.z());
         }
-        for (ChunkPos chunk : chunks) place(level, start, chunk);
-        int groundY = box.minY();
+        for (ChunkPos chunk : chunks) {
+            place(level, start, chunk);
+        }
+        final int groundY = box.minY();
         // The film's swap: the vanilla structure over the same pieces, then the palette back.
-        Structure vanilla =
+        final Structure vanilla =
                 level.registryAccess()
                         .lookupOrThrow(Registries.STRUCTURE)
                         .getValue(
                                 DimensionStructureVariantsFilm.vanillaStructure("end_city_nether"));
-        StructureStart plain =
+        final StructureStart plain =
                 new StructureStart(
                         vanilla, start.getChunkPos(), 0, new PiecesContainer(start.getPieces()));
-        BoundingBox swap = DimensionStructureVariantsFilm.swapBox(level, true, box, groundY);
+        final BoundingBox swap = DimensionStructureVariantsFilm.swapBox(level, true, box, groundY);
         // The film's swap over the box: snapshot it, put the vanilla pieces in, then put the
         // snapshot back. Anything the vanilla re-place wrote outside the box stays vanilla, which
         // is the bug. The film's Nether sweep and foundation clearing are left out: they only
         // remove blocks, so they cannot hide a block the swap failed to restore.
-        BlockState[] before = read(level, box);
+        final BlockState[] before = read(level, box);
         // The owner's ask: no purpur may remain in a Nether End city. The swap below only compares
         // the world with itself, so a placement path that skipped the remap would pass it; this
         // reads the placed city instead.
-        List<String> purpur = new ArrayList<>();
-        BlockPos.MutableBlockPos purpurCursor = new BlockPos.MutableBlockPos();
+        final List<String> purpur = new ArrayList<>();
+        final BlockPos.MutableBlockPos purpurCursor = new BlockPos.MutableBlockPos();
         int purpurIndex = 0;
         for (int y = box.minY(); y <= box.maxY(); y++) {
             for (int z = box.minZ(); z <= box.maxZ(); z++) {
@@ -239,12 +267,14 @@ public final class DimensionStructureVariantsSwapCheck implements FabricClientGa
                             + " blocks: "
                             + purpur.subList(0, Math.min(8, purpur.size())));
         }
-        BlockState[] snapshot = read(level, swap);
-        for (ChunkPos chunk : chunks) place(level, plain, chunk);
+        final BlockState[] snapshot = read(level, swap);
+        for (ChunkPos chunk : chunks) {
+            place(level, plain, chunk);
+        }
         DimensionStructureVariantsFilm.writeBack(level, swap, snapshot);
-        BlockState[] after = read(level, box);
-        List<String> differing = new ArrayList<>();
-        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+        final BlockState[] after = read(level, box);
+        final List<String> differing = new ArrayList<>();
+        final BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         int index = 0;
         for (int y = box.minY(); y <= box.maxY(); y++) {
             for (int z = box.minZ(); z <= box.maxZ(); z++) {
@@ -261,7 +291,9 @@ public final class DimensionStructureVariantsSwapCheck implements FabricClientGa
                 }
             }
         }
-        for (ChunkPos chunk : chunks) level.setChunkForced(chunk.x(), chunk.z(), false);
+        for (ChunkPos chunk : chunks) {
+            level.setChunkForced(chunk.x(), chunk.z(), false);
+        }
         System.out.println(
                 "[DSV] swap check: box "
                         + swap
@@ -283,9 +315,9 @@ public final class DimensionStructureVariantsSwapCheck implements FabricClientGa
     }
 
     private static StructureStart generate(
-            ServerLevel level, Holder<Structure> structure, ChunkPos chunk) {
-        ChunkGenerator generator = level.getChunkSource().getGenerator();
-        var randomState = level.getChunkSource().randomState();
+            final ServerLevel level, final Holder<Structure> structure, final ChunkPos chunk) {
+        final ChunkGenerator generator = level.getChunkSource().getGenerator();
+        final var randomState = level.getChunkSource().randomState();
         return structure
                 .value()
                 .generate(
@@ -305,9 +337,10 @@ public final class DimensionStructureVariantsSwapCheck implements FabricClientGa
                         biome -> true);
     }
 
-    private static BlockState[] read(ServerLevel level, BoundingBox box) {
-        BlockState[] states = new BlockState[box.getXSpan() * box.getYSpan() * box.getZSpan()];
-        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+    private static BlockState[] read(final ServerLevel level, final BoundingBox box) {
+        final BlockState[] states =
+                new BlockState[box.getXSpan() * box.getYSpan() * box.getZSpan()];
+        final BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         int index = 0;
         for (int y = box.minY(); y <= box.maxY(); y++) {
             for (int z = box.minZ(); z <= box.maxZ(); z++) {
@@ -319,8 +352,8 @@ public final class DimensionStructureVariantsSwapCheck implements FabricClientGa
         return states;
     }
 
-    private static List<ChunkPos> chunks(BoundingBox box) {
-        List<ChunkPos> chunks = new ArrayList<>();
+    private static List<ChunkPos> chunks(final BoundingBox box) {
+        final List<ChunkPos> chunks = new ArrayList<>();
         ChunkPos.rangeClosed(
                         ChunkPos.containing(new BlockPos(box.minX(), 0, box.minZ())),
                         ChunkPos.containing(new BlockPos(box.maxX(), 0, box.maxZ())))
@@ -328,7 +361,8 @@ public final class DimensionStructureVariantsSwapCheck implements FabricClientGa
         return chunks;
     }
 
-    private static void place(ServerLevel level, StructureStart start, ChunkPos chunk) {
+    private static void place(
+            final ServerLevel level, final StructureStart start, final ChunkPos chunk) {
         start.placeInChunk(
                 level,
                 level.structureManager(),

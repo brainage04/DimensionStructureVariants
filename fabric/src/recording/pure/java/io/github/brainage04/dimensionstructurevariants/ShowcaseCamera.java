@@ -83,23 +83,27 @@ public final class ShowcaseCamera {
 
     private ShowcaseCamera() {}
 
-    private static void use(Orbit next) {
+    private static void use(final Orbit next) {
         heldPose = null;
-        if (next == orbit && poses != null) return;
+        if (next == orbit && poses != null) {
+            return;
+        }
         orbit = next;
         poses = new Pose[CameraPlan.SHOT_FRAMES + 1];
-        CameraPlan.Plan plan = next.plan();
-        for (int n = 0; n < poses.length; n++) poses[n] = plan.at(n);
+        final CameraPlan.Plan plan = next.plan();
+        for (int n = 0; n < poses.length; n++) {
+            poses[n] = plan.at(n);
+        }
     }
 
     /** Holds the camera at {@code frame} of {@code orbit}; client thread only. */
-    public static void hold(Orbit orbit, int frame) {
+    public static void hold(final Orbit orbit, final int frame) {
         use(orbit);
         heldFrame = frame;
         running = false;
     }
 
-    public static void hold(Pose pose) {
+    public static void hold(final Pose pose) {
         heldPose = pose;
         running = false;
     }
@@ -108,7 +112,7 @@ public final class ShowcaseCamera {
      * Runs the shot from its frame 0 on {@code orbit}, continuing from the pose a held camera shows
      * at frame 0; test thread's client tasks only.
      */
-    public static void run(Orbit orbit) {
+    public static void run(final Orbit orbit) {
         use(orbit);
         running = true;
         nextFrame = 0;
@@ -135,7 +139,7 @@ public final class ShowcaseCamera {
      * thread only.
      */
     public static int pause() {
-        int frame = Math.max(0, lastFrame);
+        final int frame = Math.max(0, lastFrame);
         hold(orbit, frame);
         return frame;
     }
@@ -177,10 +181,14 @@ public final class ShowcaseCamera {
      * this one. Client thread only.
      */
     public static void spaceFrames() {
-        if (!running) return;
-        long until = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(PRESENT_GAP_MILLIS);
+        if (!running) {
+            return;
+        }
+        final long until = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(PRESENT_GAP_MILLIS);
         long left;
-        while ((left = until - System.nanoTime()) > 0L) LockSupport.parkNanos(left);
+        while ((left = until - System.nanoTime()) > 0L) {
+            LockSupport.parkNanos(left);
+        }
     }
 
     /**
@@ -189,12 +197,17 @@ public final class ShowcaseCamera {
      */
     public static Pose framePose() {
         frames++;
-        long now = System.nanoTime();
-        if (lastFrameNanos != 0L)
+        final long now = System.nanoTime();
+        if (lastFrameNanos != 0L) {
             longestFrameGapNanos = Math.max(longestFrameGapNanos, now - lastFrameNanos);
+        }
         lastFrameNanos = now;
-        if (heldPose != null) return heldPose;
-        if (orbit == null) return null;
+        if (heldPose != null) {
+            return heldPose;
+        }
+        if (orbit == null) {
+            return null;
+        }
         int frame = heldFrame;
         pendingLog = false;
         if (running) {
@@ -210,7 +223,9 @@ public final class ShowcaseCamera {
             // The picture stands still while the pose stays where it was: the frames of a wait or
             // of a shot past its end. The still clock starts at the shot's first frame and at the
             // first after a resume.
-            if (stillStartNanos == 0L) stillStartNanos = now;
+            if (stillStartNanos == 0L) {
+                stillStartNanos = now;
+            }
             if (frame != lastFrame) {
                 pictures++;
                 if (now - stillStartNanos > longestStillNanos) {
@@ -232,8 +247,11 @@ public final class ShowcaseCamera {
      * Records the camera the frame was drawn from, read back from the game's own camera after it
      * was placed; client thread only, once per frame, after {@link #framePose} placed it.
      */
-    public static void applied(double x, double y, double z, float yaw, float pitch) {
-        if (!pendingLog) return;
+    public static void applied(
+            final double x, final double y, final double z, final float yaw, final float pitch) {
+        if (!pendingLog) {
+            return;
+        }
         pendingLog = false;
         if (logged < LOG_FRAMES) {
             LOG_X[logged] = x;
@@ -254,7 +272,7 @@ public final class ShowcaseCamera {
 
     /** The frames of the last shot, in the order they were drawn; client thread only. */
     public static List<PathCheck.Frame> appliedFrames() {
-        List<PathCheck.Frame> frames = new ArrayList<>();
+        final List<PathCheck.Frame> frames = new ArrayList<>();
         for (int n = 0; n < Math.min(logged, LOG_FRAMES); n++) {
             frames.add(
                     new PathCheck.Frame(
@@ -273,7 +291,7 @@ public final class ShowcaseCamera {
      * client went without drawing. Client thread only.
      */
     public static long takeLongestFrameGap() {
-        long longest = longestFrameGapNanos;
+        final long longest = longestFrameGapNanos;
         longestFrameGapNanos = 0L;
         return longest;
     }
@@ -284,7 +302,7 @@ public final class ShowcaseCamera {
      * that draws the same frame twice as a still with repeats. Client thread only.
      */
     public static Still takeStill() {
-        Still taken = new Still(longestStillNanos, longestStillRepeats, repeats, pictures);
+        final Still taken = new Still(longestStillNanos, longestStillRepeats, repeats, pictures);
         longestStillNanos = 0L;
         longestStillRepeats = 0L;
         repeats = 0L;
@@ -320,31 +338,37 @@ public final class ShowcaseCamera {
             double startAngle) {
         public CameraPlan.Plan plan() {
             return CameraPlan.Plan.of(
-                    centreX, centreY, centreZ, radius, endY, ceilingY, startAngle);
+                    this.centreX,
+                    this.centreY,
+                    this.centreZ,
+                    this.radius,
+                    this.endY,
+                    this.ceilingY,
+                    this.startAngle);
         }
 
         /** The pose at film frame {@code frame}, or between two frames. */
-        public Pose at(double frame) {
-            return plan().at(frame);
+        public Pose at(final double frame) {
+            return this.plan().at(frame);
         }
 
         /** The pose at film frame {@code frame}. */
-        public Pose atFrame(int frame) {
-            return at(frame);
+        public Pose atFrame(final int frame) {
+            return this.at(frame);
         }
 
         /** The camera's height at the shot's first frame. */
         public double startY() {
-            return plan().startY();
+            return this.plan().startY();
         }
 
         public double finalUpAngle() {
-            return -finalPitch();
+            return -this.finalPitch();
         }
 
         /** Degrees below the horizon the camera looks at the end. */
         public double finalPitch() {
-            return at(CameraPlan.SHOT_FRAMES).pitch();
+            return this.at(CameraPlan.SHOT_FRAMES).pitch();
         }
     }
 }

@@ -16,12 +16,13 @@ import net.minecraft.world.level.levelgen.structure.Structure;
 public final class VariantRegistrationGameTests {
     private VariantRegistrationGameTests() {}
 
-    public static void allVariantsAreRegisteredForTheirTargetDimensions(GameTestHelper helper) {
-        var registries = helper.getLevel().registryAccess();
-        var structures = registries.lookupOrThrow(Registries.STRUCTURE);
-        var biomes = registries.lookupOrThrow(Registries.BIOME);
+    public static void allVariantsAreRegisteredForTheirTargetDimensions(
+            final GameTestHelper helper) {
+        final var registries = helper.getLevel().registryAccess();
+        final var structures = registries.lookupOrThrow(Registries.STRUCTURE);
+        final var biomes = registries.lookupOrThrow(Registries.BIOME);
         for (StructureVariantCatalog.Variant variant : StructureVariantCatalog.VARIANTS) {
-            var structure = structures.getOrThrow(variant.structure());
+            final var structure = structures.getOrThrow(variant.structure());
             helper.assertTrue(
                     structure.value().biomes().contains(biomes.getOrThrow(variant.targetBiome())),
                     variant.structure().identifier() + " must target its intended dimension");
@@ -32,7 +33,7 @@ public final class VariantRegistrationGameTests {
                             .contains(biomes.getOrThrow(variant.excludedBiome())),
                     variant.structure().identifier() + " must not target its source dimension");
         }
-        var structureSets = registries.lookupOrThrow(Registries.STRUCTURE_SET);
+        final var structureSets = registries.lookupOrThrow(Registries.STRUCTURE_SET);
         for (var structureSet : StructureVariantCatalog.STRUCTURE_SETS) {
             helper.assertTrue(
                     structureSets.get(structureSet).isPresent(),
@@ -41,10 +42,10 @@ public final class VariantRegistrationGameTests {
         helper.succeed();
     }
 
-    public static void allVariantsBelongToNaturalStructureSets(GameTestHelper helper) {
-        var structureSets =
+    public static void allVariantsBelongToNaturalStructureSets(final GameTestHelper helper) {
+        final var structureSets =
                 helper.getLevel().registryAccess().lookupOrThrow(Registries.STRUCTURE_SET);
-        Set<ResourceKey<Structure>> placedStructures = new HashSet<>();
+        final Set<ResourceKey<Structure>> placedStructures = new HashSet<>();
         for (var structureSet : StructureVariantCatalog.STRUCTURE_SETS) {
             structureSets
                     .getOrThrow(structureSet)
@@ -66,10 +67,10 @@ public final class VariantRegistrationGameTests {
      * Fortresses in the End take their biomes from a tag of their own, as vanilla's End city does
      * ({@code BiomeTagsProvider.java:209}), so a datapack can add a biome.
      */
-    public static void fortressEndTakesItsBiomesFromItsOwnTag(GameTestHelper helper) {
-        var registries = helper.getLevel().registryAccess();
-        var biomes = registries.lookupOrThrow(Registries.BIOME);
-        var fortress =
+    public static void fortressEndTakesItsBiomesFromItsOwnTag(final GameTestHelper helper) {
+        final var registries = helper.getLevel().registryAccess();
+        final var biomes = registries.lookupOrThrow(Registries.BIOME);
+        final var fortress =
                 registries
                         .lookupOrThrow(Registries.STRUCTURE)
                         .getOrThrow(
@@ -77,7 +78,7 @@ public final class VariantRegistrationGameTests {
                                         Registries.STRUCTURE,
                                         DimensionStructureVariants.of("fortress_end")))
                         .value();
-        TagKey<Biome> tag =
+        final TagKey<Biome> tag =
                 TagKey.create(
                         Registries.BIOME,
                         DimensionStructureVariants.of("has_structure/fortress_end"));

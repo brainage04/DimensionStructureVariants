@@ -38,14 +38,16 @@ public final class ShipIceGuard {
         private final BlockPos origin;
         private BoundingBox[] ships;
 
-        private Placement(WorldGenLevel level, BlockPos origin) {
+        private Placement(final WorldGenLevel level, final BlockPos origin) {
             this.level = level;
             this.origin = origin;
         }
 
         private BoundingBox[] ships() {
-            if (ships == null) ships = shipBoxes(level, origin);
-            return ships;
+            if (this.ships == null) {
+                this.ships = shipBoxes(this.level, this.origin);
+            }
+            return this.ships;
         }
     }
 
@@ -54,13 +56,13 @@ public final class ShipIceGuard {
      *
      * @return the run it interrupts, to give to {@link #restore}; null when there was none
      */
-    public static Placement push(WorldGenLevel level, BlockPos origin) {
-        Placement previous = CURRENT.get();
+    public static Placement push(final WorldGenLevel level, final BlockPos origin) {
+        final Placement previous = CURRENT.get();
         CURRENT.set(new Placement(level, origin));
         return previous;
     }
 
-    public static void restore(Placement previous) {
+    public static void restore(final Placement previous) {
         if (previous == null) {
             CURRENT.remove();
         } else {
@@ -69,7 +71,7 @@ public final class ShipIceGuard {
     }
 
     /** The blocks vanilla's frozen ocean builds its ice and snow from. */
-    public static boolean isVanillaIce(BlockState state) {
+    public static boolean isVanillaIce(final BlockState state) {
         return state.is(Blocks.PACKED_ICE)
                 || state.is(Blocks.BLUE_ICE)
                 || state.is(Blocks.SNOW_BLOCK)
@@ -77,12 +79,16 @@ public final class ShipIceGuard {
     }
 
     /** Whether {@code pos} lies in the box of an End city ship of the running feature's region. */
-    public static boolean blocks(BlockPos pos) {
-        Placement placement = CURRENT.get();
-        if (placement == null) return false;
-        BoundingBox[] ships = placement.ships();
+    public static boolean blocks(final BlockPos pos) {
+        final Placement placement = CURRENT.get();
+        if (placement == null) {
+            return false;
+        }
+        final BoundingBox[] ships = placement.ships();
         for (int i = 0; i < ships.length; i++) {
-            if (ships[i].isInside(pos)) return true;
+            if (ships[i].isInside(pos)) {
+                return true;
+            }
         }
         return false;
     }
@@ -92,8 +98,8 @@ public final class ShipIceGuard {
      * A feature writes only into those chunks ({@code ChunkPyramid.java:23-28}), and each chunk
      * holds the box of every ship that touches it, so no start is read.
      */
-    private static BoundingBox[] shipBoxes(WorldGenLevel level, BlockPos origin) {
-        List<BoundingBox> boxes = new ArrayList<>();
+    private static BoundingBox[] shipBoxes(final WorldGenLevel level, final BlockPos origin) {
+        final List<BoundingBox> boxes = new ArrayList<>();
         ChunkPos.rangeClosed(ChunkPos.containing(origin), FEATURE_REGION_RADIUS)
                 .forEach(
                         chunk -> {
@@ -103,7 +109,9 @@ public final class ShipIceGuard {
                                                     chunk.x(),
                                                     chunk.z(),
                                                     ChunkStatus.STRUCTURE_REFERENCES))) {
-                                if (!boxes.contains(box)) boxes.add(box);
+                                if (!boxes.contains(box)) {
+                                    boxes.add(box);
+                                }
                             }
                         });
         return boxes.toArray(BoundingBox[]::new);

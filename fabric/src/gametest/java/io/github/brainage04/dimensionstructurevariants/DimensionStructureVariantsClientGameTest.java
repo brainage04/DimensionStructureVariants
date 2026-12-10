@@ -7,7 +7,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 @SuppressWarnings("UnstableApiUsage")
 public final class DimensionStructureVariantsClientGameTest implements FabricClientGameTest {
     @Override
-    public void runTest(ClientGameTestContext context) {
+    public void runTest(final ClientGameTestContext context) {
         DimensionStructureVariantsFilm.run(
                 context,
                 StructureVariantCatalog.VARIANTS.stream()

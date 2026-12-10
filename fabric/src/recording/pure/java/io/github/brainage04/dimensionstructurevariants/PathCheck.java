@@ -40,19 +40,19 @@ public final class PathCheck {
                     Locale.ROOT,
                     "%d frames, worst deviation from the plan %.6f blocks, %.6f degrees of yaw and"
                             + " %.6f degrees of pitch, %.4f orbits, palette on from frame %d",
-                    frames,
-                    worstPosition,
-                    worstYaw,
-                    worstPitch,
-                    orbits,
-                    paletteFrame);
+                    this.frames,
+                    this.worstPosition,
+                    this.worstYaw,
+                    this.worstPitch,
+                    this.orbits,
+                    this.paletteFrame);
         }
     }
 
-    public static Report verify(CameraPlan.Plan plan, List<Frame> frames) {
-        List<String> problems = new ArrayList<>();
-        List<String> deviations = new ArrayList<>();
-        int expected = CameraPlan.SHOT_FRAMES + 1;
+    public static Report verify(final CameraPlan.Plan plan, final List<Frame> frames) {
+        final List<String> problems = new ArrayList<>();
+        final List<String> deviations = new ArrayList<>();
+        final int expected = CameraPlan.SHOT_FRAMES + 1;
         if (frames.size() != expected) {
             problems.add(
                     "the shot drew "
@@ -61,20 +61,20 @@ public final class PathCheck {
                             + expected
                             + " it plans");
         }
-        int count = frames.size();
+        final int count = frames.size();
         double worstPosition = 0.0D;
         double worstYaw = 0.0D;
         double worstPitch = 0.0D;
         for (int n = 0; n < count; n++) {
-            Frame frame = frames.get(n);
-            ShowcaseCamera.Pose planned = plan.at(n);
-            double position =
+            final Frame frame = frames.get(n);
+            final ShowcaseCamera.Pose planned = plan.at(n);
+            final double position =
                     Math.sqrt(
                             square(frame.x() - planned.x())
                                     + square(frame.y() - planned.y())
                                     + square(frame.z() - planned.z()));
-            double yaw = Math.abs(wrapDegrees(frame.yaw() - planned.yaw()));
-            double pitch = Math.abs(frame.pitch() - planned.pitch());
+            final double yaw = Math.abs(wrapDegrees(frame.yaw() - planned.yaw()));
+            final double pitch = Math.abs(frame.pitch() - planned.pitch());
             worstPosition = Math.max(worstPosition, position);
             worstYaw = Math.max(worstYaw, yaw);
             worstPitch = Math.max(worstPitch, pitch);
@@ -106,15 +106,15 @@ public final class PathCheck {
         }
 
         double orbits = 0.0D;
-        double[] angleSteps = new double[Math.max(0, count - 1)];
-        double[] heightSteps = new double[angleSteps.length];
-        double[] pitchSteps = new double[angleSteps.length];
+        final double[] angleSteps = new double[Math.max(0, count - 1)];
+        final double[] heightSteps = new double[angleSteps.length];
+        final double[] pitchSteps = new double[angleSteps.length];
         for (int n = 1; n < count; n++) {
-            Frame before = frames.get(n - 1);
-            Frame now = frames.get(n);
-            double angleBefore =
+            final Frame before = frames.get(n - 1);
+            final Frame now = frames.get(n);
+            final double angleBefore =
                     Math.atan2(before.z() - plan.centreZ(), before.x() - plan.centreX());
-            double angleNow = Math.atan2(now.z() - plan.centreZ(), now.x() - plan.centreX());
+            final double angleNow = Math.atan2(now.z() - plan.centreZ(), now.x() - plan.centreX());
             double step = Math.toDegrees(angleNow - angleBefore);
             step = wrapDegrees(step);
             angleSteps[n - 1] = step;
@@ -154,7 +154,7 @@ public final class PathCheck {
         if (switchFrame >= 1 && switchFrame < count) {
             // The step into the first palette frame against the steps beside it: a stop or a
             // reversal at the switch shows here even where every frame is within tolerance.
-            int across = switchFrame - 1;
+            final int across = switchFrame - 1;
             problems.addAll(acrossSwitch("angle", angleSteps, across, ANGLE_TOLERANCE));
             problems.addAll(acrossSwitch("height", heightSteps, across, POSITION_TOLERANCE));
             problems.addAll(acrossSwitch("pitch", pitchSteps, across, ANGLE_TOLERANCE));
@@ -164,10 +164,12 @@ public final class PathCheck {
     }
 
     private static List<String> acrossSwitch(
-            String what, double[] steps, int across, double tolerance) {
-        List<String> problems = new ArrayList<>();
-        if (across <= 0 || across >= steps.length - 1) return problems;
-        double beside = (steps[across - 1] + steps[across + 1]) / 2.0D;
+            final String what, final double[] steps, final int across, final double tolerance) {
+        final List<String> problems = new ArrayList<>();
+        if (across <= 0 || across >= steps.length - 1) {
+            return problems;
+        }
+        final double beside = (steps[across - 1] + steps[across + 1]) / 2.0D;
         if (Math.abs(steps[across] - beside) > tolerance) {
             problems.add(
                     String.format(
@@ -182,14 +184,18 @@ public final class PathCheck {
         return problems;
     }
 
-    private static double square(double value) {
+    private static double square(final double value) {
         return value * value;
     }
 
-    private static double wrapDegrees(double degrees) {
+    private static double wrapDegrees(final double degrees) {
         double wrapped = degrees % 360.0D;
-        if (wrapped >= 180.0D) wrapped -= 360.0D;
-        if (wrapped < -180.0D) wrapped += 360.0D;
+        if (wrapped >= 180.0D) {
+            wrapped -= 360.0D;
+        }
+        if (wrapped < -180.0D) {
+            wrapped += 360.0D;
+        }
         return wrapped;
     }
 }

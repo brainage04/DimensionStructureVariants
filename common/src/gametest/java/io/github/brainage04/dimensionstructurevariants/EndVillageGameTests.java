@@ -60,30 +60,32 @@ public final class EndVillageGameTests {
      * around it generates, as natural generation does, and places the pieces once the chunks are
      * generated.
      */
-    public static void endVillageFarmWaterStaysInItsFarm(GameTestHelper helper) {
-        ServerLevel end = helper.getLevel().getServer().getLevel(Level.END);
+    public static void endVillageFarmWaterStaysInItsFarm(final GameTestHelper helper) {
+        final ServerLevel end = helper.getLevel().getServer().getLevel(Level.END);
         helper.assertTrue(end != null, "The End must be loaded");
-        Holder<Structure> village =
+        final Holder<Structure> village =
                 end.registryAccess().lookupOrThrow(Registries.STRUCTURE).getOrThrow(VILLAGE_END);
-        List<StructureStart> starts = islandStarts(end, village);
+        final List<StructureStart> starts = islandStarts(end, village);
         helper.assertTrue(
                 starts.size() == VILLAGES,
                 "Expected " + VILLAGES + " End village starts, found " + starts.size());
-        List<ChunkPos> forced = new ArrayList<>();
+        final List<ChunkPos> forced = new ArrayList<>();
         for (StructureStart start : starts) {
-            List<ChunkPos> chunks = chunks(start.getBoundingBox());
+            final List<ChunkPos> chunks = chunks(start.getBoundingBox());
             for (ChunkPos chunk : chunks) {
                 end.setChunkForced(chunk.x(), chunk.z(), true);
                 forced.add(chunk);
                 end.getChunk(chunk.x(), chunk.z());
             }
-            for (ChunkPos chunk : chunks) place(end, start, chunk);
+            for (ChunkPos chunk : chunks) {
+                place(end, start, chunk);
+            }
             wakeWater(end, start);
         }
 
-        List<String> floating = new ArrayList<>();
-        int[] columns = new int[1];
-        List<String> open = new ArrayList<>();
+        final List<String> floating = new ArrayList<>();
+        final int[] columns = new int[1];
+        final List<String> open = new ArrayList<>();
         for (StructureStart start : starts) {
             floating.addAll(floatingColumns(end, start, columns));
             open.addAll(openFarmWater(end, start));
@@ -99,9 +101,13 @@ public final class EndVillageGameTests {
         helper.runAfterDelay(
                 FLOW_TICKS,
                 () -> {
-                    List<String> flowing = new ArrayList<>();
-                    for (StructureStart start : starts) flowing.addAll(escapedWater(end, start));
-                    for (ChunkPos chunk : forced) end.setChunkForced(chunk.x(), chunk.z(), false);
+                    final List<String> flowing = new ArrayList<>();
+                    for (StructureStart start : starts) {
+                        flowing.addAll(escapedWater(end, start));
+                    }
+                    for (ChunkPos chunk : forced) {
+                        end.setChunkForced(chunk.x(), chunk.z(), false);
+                    }
                     helper.assertTrue(
                             floating.size() <= MAX_FLOATING_SHARE * columns[0],
                             "Rigid End village pieces over air in "
@@ -123,28 +129,37 @@ public final class EndVillageGameTests {
      * the outer islands, each handed to its chunk while that chunk has its structure starts and
      * nothing more, which is where natural generation keeps them.
      */
-    private static List<StructureStart> islandStarts(ServerLevel end, Holder<Structure> village) {
-        ChunkGeneratorStructureState state = end.getChunkSource().getGeneratorState();
+    private static List<StructureStart> islandStarts(
+            final ServerLevel end, final Holder<Structure> village) {
+        final ChunkGeneratorStructureState state = end.getChunkSource().getGeneratorState();
         RandomSpreadStructurePlacement placement = null;
         for (StructurePlacement candidate : state.getPlacementsForStructure(village)) {
-            if (candidate instanceof RandomSpreadStructurePlacement spread) placement = spread;
+            if (candidate instanceof RandomSpreadStructurePlacement spread) {
+                placement = spread;
+            }
         }
-        if (placement == null) throw new AssertionError("End villages need a random spread");
-        var generator = end.getChunkSource().getGenerator();
-        var randomState = end.getChunkSource().randomState();
-        var sampler =
+        if (placement == null) {
+            throw new AssertionError("End villages need a random spread");
+        }
+        final var generator = end.getChunkSource().getGenerator();
+        final var randomState = end.getChunkSource().randomState();
+        final var sampler =
                 randomState.createClimateSampler(SamplerContext.builder().enableCaches().build());
-        List<StructureStart> starts = new ArrayList<>();
-        int spacing = placement.spacing();
+        final List<StructureStart> starts = new ArrayList<>();
+        final int spacing = placement.spacing();
         for (int ring = 3; ring <= 24 && starts.size() < VILLAGES; ring++) {
             for (int rx = -ring; rx <= ring && starts.size() < VILLAGES; rx++) {
                 for (int rz = -ring; rz <= ring && starts.size() < VILLAGES; rz++) {
-                    if (Math.max(Math.abs(rx), Math.abs(rz)) != ring) continue;
-                    ChunkPos chunk =
+                    if (Math.max(Math.abs(rx), Math.abs(rz)) != ring) {
+                        continue;
+                    }
+                    final ChunkPos chunk =
                             placement.getPotentialStructureChunk(
                                     state.getLevelSeed(), rx * spacing, rz * spacing);
-                    if (!placement.isStructureChunk(state, chunk.x(), chunk.z())) continue;
-                    StructureStart start =
+                    if (!placement.isStructureChunk(state, chunk.x(), chunk.z())) {
+                        continue;
+                    }
+                    final StructureStart start =
                             village.value()
                                     .generate(
                                             village,
@@ -160,8 +175,10 @@ public final class EndVillageGameTests {
                                             0,
                                             end,
                                             biome -> village.value().biomes().contains(biome));
-                    if (!start.isValid()) continue;
-                    ChunkAccess origin =
+                    if (!start.isValid()) {
+                        continue;
+                    }
+                    final ChunkAccess origin =
                             end.getChunkSource()
                                     .getChunk(
                                             chunk.x(),
@@ -180,8 +197,8 @@ public final class EndVillageGameTests {
         return starts;
     }
 
-    private static List<ChunkPos> chunks(BoundingBox box) {
-        List<ChunkPos> chunks = new ArrayList<>();
+    private static List<ChunkPos> chunks(final BoundingBox box) {
+        final List<ChunkPos> chunks = new ArrayList<>();
         ChunkPos.rangeClosed(
                         ChunkPos.containing(new BlockPos(box.minX(), 0, box.minZ())),
                         ChunkPos.containing(new BlockPos(box.maxX(), 0, box.maxZ())))
@@ -189,7 +206,8 @@ public final class EndVillageGameTests {
         return chunks;
     }
 
-    private static void place(ServerLevel level, StructureStart start, ChunkPos chunk) {
+    private static void place(
+            final ServerLevel level, final StructureStart start, final ChunkPos chunk) {
         start.placeInChunk(
                 level,
                 level.structureManager(),
@@ -209,14 +227,16 @@ public final class EndVillageGameTests {
      * The columns under a rigid piece's bottom layer that hold air; counts all in {@code columns}.
      */
     private static List<String> floatingColumns(
-            ServerLevel level, StructureStart start, int[] columns) {
-        List<String> floating = new ArrayList<>();
-        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+            final ServerLevel level, final StructureStart start, final int[] columns) {
+        final List<String> floating = new ArrayList<>();
+        final BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         for (StructurePiece piece : start.getPieces()) {
             if (!(piece instanceof PoolElementStructurePiece pool)
-                    || pool.getElement().getProjection() != StructureTemplatePool.Projection.RIGID)
+                    || pool.getElement().getProjection()
+                            != StructureTemplatePool.Projection.RIGID) {
                 continue;
-            BoundingBox box = piece.getBoundingBox();
+            }
+            final BoundingBox box = piece.getBoundingBox();
             for (int x = box.minX(); x <= box.maxX(); x++) {
                 for (int z = box.minZ(); z <= box.maxZ(); z++) {
                     columns[0]++;
@@ -230,11 +250,11 @@ public final class EndVillageGameTests {
     }
 
     /** Water sources in the village's pieces with air beside or below them. */
-    private static List<String> openFarmWater(ServerLevel level, StructureStart start) {
-        List<String> open = new ArrayList<>();
-        BlockPos.MutableBlockPos neighbour = new BlockPos.MutableBlockPos();
+    private static List<String> openFarmWater(final ServerLevel level, final StructureStart start) {
+        final List<String> open = new ArrayList<>();
+        final BlockPos.MutableBlockPos neighbour = new BlockPos.MutableBlockPos();
         for (StructurePiece piece : start.getPieces()) {
-            BoundingBox box = piece.getBoundingBox();
+            final BoundingBox box = piece.getBoundingBox();
             for (BlockPos pos :
                     BlockPos.betweenClosed(
                             box.minX(),
@@ -243,9 +263,13 @@ public final class EndVillageGameTests {
                             box.maxX(),
                             box.maxY(),
                             box.maxZ())) {
-                if (!level.getFluidState(pos).isSourceOfType(Fluids.WATER)) continue;
+                if (!level.getFluidState(pos).isSourceOfType(Fluids.WATER)) {
+                    continue;
+                }
                 for (Direction direction : Direction.values()) {
-                    if (direction == Direction.UP) continue;
+                    if (direction == Direction.UP) {
+                        continue;
+                    }
                     if (level.getBlockState(neighbour.setWithOffset(pos, direction)).isAir()) {
                         open.add(pos.toShortString() + " " + direction.getName());
                         break;
@@ -257,9 +281,9 @@ public final class EndVillageGameTests {
     }
 
     /** Schedules every water block of the pieces for its fluid tick. */
-    private static void wakeWater(ServerLevel level, StructureStart start) {
+    private static void wakeWater(final ServerLevel level, final StructureStart start) {
         for (StructurePiece piece : start.getPieces()) {
-            BoundingBox box = piece.getBoundingBox();
+            final BoundingBox box = piece.getBoundingBox();
             for (BlockPos pos :
                     BlockPos.betweenClosed(
                             box.minX(),
@@ -268,7 +292,7 @@ public final class EndVillageGameTests {
                             box.maxX(),
                             box.maxY(),
                             box.maxZ())) {
-                var fluid = level.getFluidState(pos);
+                final var fluid = level.getFluidState(pos);
                 if (fluid.is(Fluids.WATER)) {
                     level.scheduleTick(
                             pos.immutable(), fluid.getType(), fluid.getType().getTickDelay(level));
@@ -278,9 +302,9 @@ public final class EndVillageGameTests {
     }
 
     /** Water outside every piece, in the village's bounding box and the 16 blocks below it. */
-    private static List<String> escapedWater(ServerLevel level, StructureStart start) {
-        List<String> escaped = new ArrayList<>();
-        BoundingBox box = start.getBoundingBox();
+    private static List<String> escapedWater(final ServerLevel level, final StructureStart start) {
+        final List<String> escaped = new ArrayList<>();
+        final BoundingBox box = start.getBoundingBox();
         for (BlockPos pos :
                 BlockPos.betweenClosed(
                         box.minX(),
@@ -289,7 +313,9 @@ public final class EndVillageGameTests {
                         box.maxX(),
                         box.maxY(),
                         box.maxZ())) {
-            if (!level.getFluidState(pos).is(Fluids.WATER)) continue;
+            if (!level.getFluidState(pos).is(Fluids.WATER)) {
+                continue;
+            }
             boolean inPiece = false;
             for (StructurePiece piece : start.getPieces()) {
                 if (piece.getBoundingBox().isInside(pos)) {
@@ -297,9 +323,13 @@ public final class EndVillageGameTests {
                     break;
                 }
             }
-            if (inPiece) continue;
+            if (inPiece) {
+                continue;
+            }
             escaped.add(pos.toShortString());
-            if (escaped.size() >= 8) break;
+            if (escaped.size() >= 8) {
+                break;
+            }
         }
         return escaped;
     }

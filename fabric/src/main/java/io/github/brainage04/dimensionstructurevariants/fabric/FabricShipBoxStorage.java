@@ -9,19 +9,19 @@ import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 
 /** Keeps the ship boxes of a chunk in a persistent Fabric data attachment. */
-final class FabricShipBoxStorage implements ShipBoxes.Storage {
+final class FabricShipBoxStorage implements ShipBoxes.IStorage {
     private static final AttachmentType<List<BoundingBox>> BOXES =
             AttachmentRegistry.createPersistent(
                     DimensionStructureVariants.of("ship_boxes"), BoundingBox.CODEC.listOf());
 
     @Override
-    public List<BoundingBox> get(ChunkAccess chunk) {
-        List<BoundingBox> boxes = chunk.getAttached(BOXES);
+    public List<BoundingBox> get(final ChunkAccess chunk) {
+        final List<BoundingBox> boxes = chunk.getAttached(BOXES);
         return boxes == null ? List.of() : boxes;
     }
 
     @Override
-    public void set(ChunkAccess chunk, List<BoundingBox> boxes) {
+    public void set(final ChunkAccess chunk, final List<BoundingBox> boxes) {
         chunk.setAttached(BOXES, boxes);
         chunk.markUnsaved();
     }

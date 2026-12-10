@@ -15,10 +15,10 @@ class PathCheckTest {
 
     /** The plan's own frames, each drawn from the plan's frame {@code source.applyAsInt(n)}. */
     private static List<PathCheck.Frame> frames(
-            int count, IntUnaryOperator source, int paletteFrame) {
-        List<PathCheck.Frame> frames = new ArrayList<>();
+            final int count, final IntUnaryOperator source, final int paletteFrame) {
+        final List<PathCheck.Frame> frames = new ArrayList<>();
         for (int n = 0; n < count; n++) {
-            ShowcaseCamera.Pose pose = PLAN.at(source.applyAsInt(n));
+            final ShowcaseCamera.Pose pose = PLAN.at(source.applyAsInt(n));
             frames.add(
                     new PathCheck.Frame(
                             pose.x(),
@@ -31,17 +31,17 @@ class PathCheckTest {
         return frames;
     }
 
-    private static List<String> problems(List<PathCheck.Frame> frames) {
+    private static List<String> problems(final List<PathCheck.Frame> frames) {
         return PathCheck.verify(PLAN, frames).problems();
     }
 
-    private static boolean mentions(List<String> problems, String text) {
+    private static boolean mentions(final List<String> problems, final String text) {
         return problems.stream().anyMatch(line -> line.contains(text));
     }
 
     @Example
     void theFirstFrameOneFrameLateIsOffThePlan() {
-        List<String> problems =
+        final List<String> problems =
                 problems(
                         frames(
                                 CameraPlan.SHOT_FRAMES + 1,
@@ -52,9 +52,9 @@ class PathCheckTest {
 
     @Example
     void anUnexpectedHeightChangeIsCaught() {
-        List<PathCheck.Frame> frames =
+        final List<PathCheck.Frame> frames =
                 frames(CameraPlan.SHOT_FRAMES + 1, n -> n, CameraPlan.PALETTE_FRAME);
-        PathCheck.Frame was = frames.get(80);
+        final PathCheck.Frame was = frames.get(80);
         frames.set(
                 80,
                 new PathCheck.Frame(
@@ -64,10 +64,10 @@ class PathCheckTest {
 
     @Example
     void aQuarterTurnInsteadOfHalfATurnIsCaught() {
-        List<PathCheck.Frame> slow = new ArrayList<>();
+        final List<PathCheck.Frame> slow = new ArrayList<>();
         for (int n = 0; n <= CameraPlan.SHOT_FRAMES; n++) {
-            ShowcaseCamera.Pose pose = PLAN.at(n);
-            ShowcaseCamera.Pose half = PLAN.at(n / 2.0D);
+            final ShowcaseCamera.Pose pose = PLAN.at(n);
+            final ShowcaseCamera.Pose half = PLAN.at(n / 2.0D);
             slow.add(
                     new PathCheck.Frame(
                             half.x(),
@@ -77,13 +77,13 @@ class PathCheckTest {
                             pose.pitch(),
                             n >= CameraPlan.PALETTE_FRAME));
         }
-        List<String> problems = problems(slow);
+        final List<String> problems = problems(slow);
         assertTrue(mentions(problems, "times around the structure"), problems.toString());
     }
 
     @Example
     void aPaletteSwitchOneFrameLateIsCaught() {
-        List<String> problems =
+        final List<String> problems =
                 problems(frames(CameraPlan.SHOT_FRAMES + 1, n -> n, CameraPlan.PALETTE_FRAME + 1));
         assertTrue(mentions(problems, "palette came on at frame 61"), problems.toString());
     }
@@ -91,7 +91,7 @@ class PathCheckTest {
     @Example
     void aCameraThatStandsStillAtTheSwitchIsCaught() {
         // The camera shows the pose of frame 59 twice, then carries on one frame behind.
-        List<String> problems =
+        final List<String> problems =
                 problems(
                         frames(
                                 CameraPlan.SHOT_FRAMES + 1,
@@ -103,14 +103,14 @@ class PathCheckTest {
 
     @Example
     void aShotOfTheWrongLengthIsCaught() {
-        List<String> problems =
+        final List<String> problems =
                 problems(frames(CameraPlan.SHOT_FRAMES, n -> n, CameraPlan.PALETTE_FRAME));
         assertTrue(mentions(problems, "drew 120 frames, not the 121"), problems.toString());
     }
 
     @Example
     void thePlanReportsNoDeviation() {
-        PathCheck.Report report =
+        final PathCheck.Report report =
                 PathCheck.verify(
                         PLAN, frames(CameraPlan.SHOT_FRAMES + 1, n -> n, CameraPlan.PALETTE_FRAME));
         assertEquals(0.0D, report.worstPosition(), 1.0E-9D);

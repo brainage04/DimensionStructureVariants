@@ -39,13 +39,15 @@ public final class StructureVines {
     private StructureVines() {}
 
     public static void grow(
-            WorldGenLevel level,
-            StructurePalettes.Palette palette,
-            List<StructurePiece> pieces,
-            ChunkPos chunk) {
-        float chance = palette.vines();
-        if (chance <= 0.0F) return;
-        BoundingBox bounds =
+            final WorldGenLevel level,
+            final StructurePalettes.Palette palette,
+            final List<StructurePiece> pieces,
+            final ChunkPos chunk) {
+        final float chance = palette.vines();
+        if (chance <= 0.0F) {
+            return;
+        }
+        final BoundingBox bounds =
                 new BoundingBox(
                         chunk.getMinBlockX(),
                         level.getMinY(),
@@ -53,10 +55,10 @@ public final class StructureVines {
                         chunk.getMaxBlockX(),
                         level.getMaxY(),
                         chunk.getMaxBlockZ());
-        BlockPos.MutableBlockPos wall = new BlockPos.MutableBlockPos();
-        BlockPos.MutableBlockPos air = new BlockPos.MutableBlockPos();
+        final BlockPos.MutableBlockPos wall = new BlockPos.MutableBlockPos();
+        final BlockPos.MutableBlockPos air = new BlockPos.MutableBlockPos();
         for (StructurePiece piece : pieces) {
-            BoundingBox box = piece.getBoundingBox();
+            final BoundingBox box = piece.getBoundingBox();
             for (int x = Math.max(box.minX(), bounds.minX());
                     x <= Math.min(box.maxX(), bounds.maxX());
                     x++) {
@@ -66,17 +68,21 @@ public final class StructureVines {
                     for (int z = Math.max(box.minZ(), bounds.minZ());
                             z <= Math.min(box.maxZ(), bounds.maxZ());
                             z++) {
-                        long hash = HashCommon.mix(BlockPos.asLong(x, y, z) ^ SALT);
+                        final long hash = HashCommon.mix(BlockPos.asLong(x, y, z) ^ SALT);
                         if ((hash & ((1L << ROLL_BITS) - 1)) >= chance * (1L << ROLL_BITS)) {
                             continue;
                         }
                         wall.set(x, y, z);
-                        Direction side =
+                        final Direction side =
                                 Direction.from2DDataValue((int) (hash >>> DIRECTION_SHIFT) & 3);
                         air.setWithOffset(wall, side);
-                        if (!bounds.isInside(air)) continue;
-                        BlockState state = level.getBlockState(wall);
-                        if (state.isAir() || !level.getBlockState(air).isAir()) continue;
+                        if (!bounds.isInside(air)) {
+                            continue;
+                        }
+                        final BlockState state = level.getBlockState(wall);
+                        if (state.isAir() || !level.getBlockState(air).isAir()) {
+                            continue;
+                        }
                         if (!Block.isFaceFull(state.getCollisionShape(level, wall), side)) {
                             continue;
                         }
@@ -92,8 +98,12 @@ public final class StructureVines {
     }
 
     /** A vine on {@code face} at {@code top} and as many more below it as there is air for. */
-    private static void hang(WorldGenLevel level, BlockPos top, BooleanProperty face, int length) {
-        BlockPos.MutableBlockPos pos = top.mutable();
+    private static void hang(
+            final WorldGenLevel level,
+            final BlockPos top,
+            final BooleanProperty face,
+            final int length) {
+        final BlockPos.MutableBlockPos pos = top.mutable();
         for (int i = 0; i < length && level.getBlockState(pos).isAir(); i++) {
             level.setBlock(pos, Blocks.VINE.defaultBlockState().setValue(face, true), FLAGS);
             pos.move(Direction.DOWN);

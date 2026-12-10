@@ -19,8 +19,8 @@ abstract class StructurePieceMixin {
                             target =
                                     "Lnet/minecraft/world/level/levelgen/structure/StructurePiece;"
                                             + "getWorldPos(III)Lnet/minecraft/core/BlockPos$MutableBlockPos;"))
-    private BlockPos.MutableBlockPos dimensionstructurevariants$surfaceSupport(
-            BlockPos.MutableBlockPos pos, @Local(argsOnly = true) BlockState state) {
+    private BlockPos.MutableBlockPos placeBlock$surfaceSupport(
+            final BlockPos.MutableBlockPos pos, @Local(argsOnly = true) final BlockState state) {
         StructurePalettes.recordSurfaceSupport(state, pos);
         return pos;
     }

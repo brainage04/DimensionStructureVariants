@@ -74,13 +74,13 @@ public final class PaletteGameTests {
 
     private PaletteGameTests() {}
 
-    public static void fenceConnectionsSurviveWallConversion(GameTestHelper helper) {
+    public static void fenceConnectionsSurviveWallConversion(final GameTestHelper helper) {
         for (int mask = 0; mask < 16; mask++) {
-            boolean north = (mask & 1) != 0;
-            boolean east = (mask & 2) != 0;
-            boolean south = (mask & 4) != 0;
-            boolean west = (mask & 8) != 0;
-            BlockState expected =
+            final boolean north = (mask & 1) != 0;
+            final boolean east = (mask & 2) != 0;
+            final boolean south = (mask & 4) != 0;
+            final boolean west = (mask & 8) != 0;
+            final BlockState expected =
                     Blocks.END_STONE_BRICK_WALL
                             .defaultBlockState()
                             .setValue(
@@ -95,7 +95,7 @@ public final class PaletteGameTests {
                             .setValue(
                                     BlockStateProperties.WEST_WALL,
                                     west ? WallSide.LOW : WallSide.NONE);
-            BlockState fence =
+            final BlockState fence =
                     Blocks.OAK_FENCE
                             .defaultBlockState()
                             .setValue(BlockStateProperties.NORTH, north)
@@ -109,7 +109,7 @@ public final class PaletteGameTests {
                     Biomes.END_HIGHLANDS,
                     fence,
                     expected.setValue(BlockStateProperties.WATERLOGGED, true));
-            BlockState netherFence =
+            final BlockState netherFence =
                     Blocks.NETHER_BRICK_FENCE
                             .defaultBlockState()
                             .setValue(BlockStateProperties.NORTH, north)
@@ -121,7 +121,7 @@ public final class PaletteGameTests {
         helper.succeed();
     }
 
-    public static void dimensionMaterialsAndProperties(GameTestHelper helper) {
+    public static void dimensionMaterialsAndProperties(final GameTestHelper helper) {
         assertRemap(
                 helper,
                 "end_city_overworld",
@@ -256,7 +256,7 @@ public final class PaletteGameTests {
      * fortress is no longer vanilla nether brick anywhere, and no two biome groups of one variant
      * share their palette.
      */
-    public static void biomeGroupsGetTheirOwnPalette(GameTestHelper helper) {
+    public static void biomeGroupsGetTheirOwnPalette(final GameTestHelper helper) {
         assertDistinctPalettes(
                 helper,
                 "fortress_overworld",
@@ -324,19 +324,19 @@ public final class PaletteGameTests {
      * vanilla biome that reaches it, for example one a new game version adds to {@code
      * #minecraft:is_overworld}, needs a rule written for it.
      */
-    public static void everyTargetedBiomeResolvesAPalette(GameTestHelper helper) {
-        var registries = helper.getLevel().registryAccess();
-        var structures = registries.lookupOrThrow(Registries.STRUCTURE);
-        var biomes = registries.lookupOrThrow(Registries.BIOME);
+    public static void everyTargetedBiomeResolvesAPalette(final GameTestHelper helper) {
+        final var registries = helper.getLevel().registryAccess();
+        final var structures = registries.lookupOrThrow(Registries.STRUCTURE);
+        final var biomes = registries.lookupOrThrow(Registries.BIOME);
         for (StructureVariantCatalog.Variant variant : StructureVariantCatalog.VARIANTS) {
-            Identifier id = variant.structure().identifier();
+            final Identifier id = variant.structure().identifier();
             helper.assertTrue(
                     StructurePalettes.palette(id, biomes.getOrThrow(variant.targetBiome())) != null,
                     id + " has no palette");
-            List<String> missing = new ArrayList<>();
+            final List<String> missing = new ArrayList<>();
             for (Holder<Biome> biome :
                     structures.getOrThrow(variant.structure()).value().biomes()) {
-                Identifier biomeId = biome.unwrapKey().orElseThrow().identifier();
+                final Identifier biomeId = biome.unwrapKey().orElseThrow().identifier();
                 if (biomeId.getNamespace().equals(Identifier.DEFAULT_NAMESPACE)
                         && !StructurePalettes.hasRule(id, biome)) {
                     missing.add(biomeId.toString());
@@ -365,15 +365,15 @@ public final class PaletteGameTests {
         helper.succeed();
     }
 
-    public static void placementRestoresContextAfterSuccessAndFailure(GameTestHelper helper) {
-        var level = helper.getLevel();
-        BlockPos pos = helper.absolutePos(new BlockPos(0, 2, 0));
-        BoundingBox bounds = new BoundingBox(pos);
-        Structure structure =
+    public static void placementRestoresContextAfterSuccessAndFailure(final GameTestHelper helper) {
+        final var level = helper.getLevel();
+        final BlockPos pos = helper.absolutePos(new BlockPos(0, 2, 0));
+        final BoundingBox bounds = new BoundingBox(pos);
+        final Structure structure =
                 structure(helper, DimensionStructureVariants.of("fortress_overworld"));
         for (boolean fail : new boolean[] {false, true}) {
-            RuntimeException failure = new RuntimeException("Deliberate piece failure");
-            StructureStart start =
+            final RuntimeException failure = new RuntimeException("Deliberate piece failure");
+            final StructureStart start =
                     new StructureStart(
                             structure,
                             ChunkPos.containing(pos),
@@ -390,7 +390,9 @@ public final class PaletteGameTests {
                         ChunkPos.containing(pos));
                 helper.assertTrue(!fail, "The failing piece must throw");
             } catch (RuntimeException exception) {
-                if (exception != failure) throw exception;
+                if (exception != failure) {
+                    throw exception;
+                }
             }
             helper.assertTrue(
                     brickChoice(helper).states().contains(level.getBlockState(pos)),
@@ -403,18 +405,18 @@ public final class PaletteGameTests {
         helper.succeed();
     }
 
-    public static void nestedAndWorkerContextsStayIsolated(GameTestHelper helper) {
-        var biomes = helper.getLevel().registryAccess().lookupOrThrow(Registries.BIOME);
-        StructurePalettes.Palette previous =
+    public static void nestedAndWorkerContextsStayIsolated(final GameTestHelper helper) {
+        final var biomes = helper.getLevel().registryAccess().lookupOrThrow(Registries.BIOME);
+        final StructurePalettes.Palette previous =
                 StructurePalettes.push(
                         StructurePalettes.palette(
                                 DimensionStructureVariants.of("fortress_overworld"),
                                 biomes.getOrThrow(Biomes.PLAINS)));
         try {
-            BlockState source = Blocks.NETHER_BRICKS.defaultBlockState();
-            BlockPos pos = BlockPos.ZERO;
-            AtomicReference<BlockState> workerResult = new AtomicReference<>();
-            Thread worker =
+            final BlockState source = Blocks.NETHER_BRICKS.defaultBlockState();
+            final BlockPos pos = BlockPos.ZERO;
+            final AtomicReference<BlockState> workerResult = new AtomicReference<>();
+            final Thread worker =
                     Thread.ofPlatform()
                             .unstarted(
                                     () -> workerResult.set(StructurePalettes.remap(source, pos)));
@@ -428,7 +430,7 @@ public final class PaletteGameTests {
             helper.assertTrue(
                     workerResult.get() == source,
                     "A worker must not inherit another thread's palette");
-            StructurePalettes.Palette outer =
+            final StructurePalettes.Palette outer =
                     StructurePalettes.push(
                             StructurePalettes.palette(
                                     helper.getLevel(),
@@ -486,18 +488,18 @@ public final class PaletteGameTests {
      * the position alone, and fills the windows the vanilla fortress fences with a block the eye
      * passes through.
      */
-    public static void fortressWallsAreTexturedAndWindowsSeeThrough(GameTestHelper helper) {
-        BlockState brick = Blocks.NETHER_BRICKS.defaultBlockState();
-        BlockState fence =
+    public static void fortressWallsAreTexturedAndWindowsSeeThrough(final GameTestHelper helper) {
+        final BlockState brick = Blocks.NETHER_BRICKS.defaultBlockState();
+        final BlockState fence =
                 Blocks.NETHER_BRICK_FENCE
                         .defaultBlockState()
                         .setValue(BlockStateProperties.EAST, true)
                         .setValue(BlockStateProperties.WEST, true);
         for (ResourceKey<Biome> biome : TEXTURED_FORTRESS_BIOMES) {
-            StructurePalettes.Palette palette = palette(helper, "fortress_overworld", biome);
-            Set<BlockState> walls = new HashSet<>();
+            final StructurePalettes.Palette palette = palette(helper, "fortress_overworld", biome);
+            final Set<BlockState> walls = new HashSet<>();
             for (BlockPos pos : BlockPos.betweenClosed(0, 64, 0, 15, 67, 15)) {
-                BlockState block = palette.remap(brick, pos);
+                final BlockState block = palette.remap(brick, pos);
                 helper.assertTrue(
                         block == palette.remap(brick, pos.immutable()),
                         "fortress_overworld in "
@@ -514,8 +516,8 @@ public final class PaletteGameTests {
                             + walls);
         }
         for (ResourceKey<Biome> biome : FORTRESS_BIOMES) {
-            StructurePalettes.Palette palette = palette(helper, "fortress_overworld", biome);
-            BlockState window = palette.remap(fence, BlockPos.ZERO);
+            final StructurePalettes.Palette palette = palette(helper, "fortress_overworld", biome);
+            final BlockState window = palette.remap(fence, BlockPos.ZERO);
             helper.assertTrue(
                     !(window.getBlock() instanceof WallBlock) && !window.isSolidRender(),
                     "fortress_overworld in "
@@ -532,18 +534,18 @@ public final class PaletteGameTests {
      * prismarines one role each ({@code OceanMonumentPieces.java:1417-1419}) and uses dark
      * prismarine as trim in about half its room types rather than in a share of every wall.
      */
-    public static void accentPiecesWearTheAccentBlock(GameTestHelper helper) {
-        BlockState brick = Blocks.NETHER_BRICKS.defaultBlockState();
+    public static void accentPiecesWearTheAccentBlock(final GameTestHelper helper) {
+        final BlockState brick = Blocks.NETHER_BRICKS.defaultBlockState();
         for (ResourceKey<Biome> biome : List.of(Biomes.SNOWY_PLAINS, Biomes.MUSHROOM_FIELDS)) {
-            boolean snowy = biome == Biomes.SNOWY_PLAINS;
-            Block expectedMain = snowy ? Blocks.PACKED_ICE : Blocks.RED_MUSHROOM_BLOCK;
-            Block expectedAccent = snowy ? Blocks.BLUE_ICE : Blocks.MUSHROOM_STEM;
-            StructurePalettes.Palette palette = palette(helper, "fortress_overworld", biome);
-            StructurePalettes.Accent accent = palette.accent();
+            final boolean snowy = biome == Biomes.SNOWY_PLAINS;
+            final Block expectedMain = snowy ? Blocks.PACKED_ICE : Blocks.RED_MUSHROOM_BLOCK;
+            final Block expectedAccent = snowy ? Blocks.BLUE_ICE : Blocks.MUSHROOM_STEM;
+            final StructurePalettes.Palette palette = palette(helper, "fortress_overworld", biome);
+            final StructurePalettes.Accent accent = palette.accent();
             helper.assertTrue(
                     accent != null,
                     "fortress_overworld in " + biome.identifier() + " must name an accent");
-            BlockState main = palette.choiceFor(brick).main();
+            final BlockState main = palette.choiceFor(brick).main();
             helper.assertTrue(
                     main.is(expectedMain),
                     "fortress_overworld in "
@@ -554,10 +556,12 @@ public final class PaletteGameTests {
                             + main);
             BlockState accentBlock = null;
             for (Identifier piece : accent.pieces()) {
-                Identifier previous = StructurePalettes.pushPiece(piece);
+                final Identifier previous = StructurePalettes.pushPiece(piece);
                 try {
-                    BlockState block = palette.choiceFor(brick).main();
-                    if (accentBlock == null) accentBlock = block;
+                    final BlockState block = palette.choiceFor(brick).main();
+                    if (accentBlock == null) {
+                        accentBlock = block;
+                    }
                     helper.assertTrue(
                             block == accentBlock,
                             "fortress_overworld in "
@@ -580,17 +584,18 @@ public final class PaletteGameTests {
                             + expectedAccent
                             + ", got "
                             + accentBlock);
-            BlockState fence = Blocks.NETHER_BRICK_FENCE.defaultBlockState();
-            Block expectedWindow = snowy ? Blocks.ICE : Blocks.STAINED_GLASS_PANE.red();
-            Block expectedRail = snowy ? Blocks.PACKED_ICE : Blocks.STAINED_GLASS_PANE.white();
+            final BlockState fence = Blocks.NETHER_BRICK_FENCE.defaultBlockState();
+            final Block expectedWindow = snowy ? Blocks.ICE : Blocks.STAINED_GLASS_PANE.red();
+            final Block expectedRail =
+                    snowy ? Blocks.PACKED_ICE : Blocks.STAINED_GLASS_PANE.white();
             helper.assertTrue(
                     palette.remap(fence, BlockPos.ZERO).is(expectedWindow),
                     "fortress_overworld in "
                             + biome.identifier()
                             + " must fill its windows with "
                             + expectedWindow);
-            Identifier railPiece = accent.pieces().iterator().next();
-            Identifier beforeRail = StructurePalettes.pushPiece(railPiece);
+            final Identifier railPiece = accent.pieces().iterator().next();
+            final Identifier beforeRail = StructurePalettes.pushPiece(railPiece);
             try {
                 helper.assertTrue(
                         palette.remap(fence, BlockPos.ZERO).is(expectedRail),
@@ -603,7 +608,7 @@ public final class PaletteGameTests {
             } finally {
                 StructurePalettes.restorePiece(beforeRail);
             }
-            Identifier previous =
+            final Identifier previous =
                     StructurePalettes.pushPiece(Identifier.withDefaultNamespace("neccs"));
             try {
                 helper.assertTrue(
@@ -618,13 +623,13 @@ public final class PaletteGameTests {
         helper.succeed();
     }
 
-    public static void rareBlocksKeepTheirShare(GameTestHelper helper) {
+    public static void rareBlocksKeepTheirShare(final GameTestHelper helper) {
         wallCornicesNeedOpenNeighbors(helper);
-        StructurePalettes.Palette snowy =
+        final StructurePalettes.Palette snowy =
                 palette(helper, "fortress_overworld", Biomes.SNOWY_PLAINS);
-        StructurePalettes.Palette ocean = palette(helper, "fortress_overworld", Biomes.OCEAN);
-        BlockState brick = Blocks.NETHER_BRICKS.defaultBlockState();
-        BlockState fill = Blocks.NETHERRACK.defaultBlockState();
+        final StructurePalettes.Palette ocean = palette(helper, "fortress_overworld", Biomes.OCEAN);
+        final BlockState brick = Blocks.NETHER_BRICKS.defaultBlockState();
+        final BlockState fill = Blocks.NETHERRACK.defaultBlockState();
         assertRareShare(helper, "snowy walls", snowy, brick, Blocks.SNOW_BLOCK, SNOWY_SNOW_PERCENT);
         assertRareShare(helper, "snowy fill", snowy, fill, Blocks.SNOW_BLOCK, SNOWY_SNOW_PERCENT);
         assertRareShare(helper, "snowy walls", snowy, brick, Blocks.BLUE_ICE, SNOWY_BLUE_PERCENT);
@@ -632,7 +637,8 @@ public final class PaletteGameTests {
         assertRareShare(
                 helper, "snowy walls", snowy, brick, Blocks.PACKED_ICE, SNOWY_PACKED_PERCENT);
         assertRareShare(helper, "snowy fill", snowy, fill, Blocks.PACKED_ICE, SNOWY_PACKED_PERCENT);
-        Identifier previous = StructurePalettes.pushPiece(Identifier.withDefaultNamespace("nebs"));
+        final Identifier previous =
+                StructurePalettes.pushPiece(Identifier.withDefaultNamespace("nebs"));
         try {
             assertRareShare(
                     helper, "snowy bridges", snowy, brick, Blocks.SNOW_BLOCK, SNOWY_SNOW_PERCENT);
@@ -670,14 +676,14 @@ public final class PaletteGameTests {
         helper.succeed();
     }
 
-    private static void wallCornicesNeedOpenNeighbors(GameTestHelper helper) {
-        ServerLevel level = helper.getLevel();
-        BlockPos source = helper.absolutePos(new BlockPos(160, 2, 1));
-        ChunkPos first = ChunkPos.containing(source.offset(16, 0, 0));
-        BlockPos destination =
+    private static void wallCornicesNeedOpenNeighbors(final GameTestHelper helper) {
+        final ServerLevel level = helper.getLevel();
+        final BlockPos source = helper.absolutePos(new BlockPos(160, 2, 1));
+        final ChunkPos first = ChunkPos.containing(source.offset(16, 0, 0));
+        final BlockPos destination =
                 new BlockPos(first.getMinBlockX() + 15, source.getY(), first.getMinBlockZ() + 1);
-        Vec3i size = new Vec3i(6, 4, 4);
-        BlockState topStair =
+        final Vec3i size = new Vec3i(6, 4, 4);
+        final BlockState topStair =
                 Blocks.PURPUR_STAIRS
                         .defaultBlockState()
                         .setValue(BlockStateProperties.HALF, Half.TOP)
@@ -700,26 +706,31 @@ public final class PaletteGameTests {
                     BlockPos.betweenClosed(source.offset(4, 0, 0), source.offset(5, 0, 1))) {
                 level.setBlock(pos, topStair, 2);
             }
-            StructureTemplate template = new StructureTemplate();
+            final StructureTemplate template = new StructureTemplate();
             template.fillFromWorld(level, source, size, false, List.of());
-            BoundingBox area = BoundingBox.fromCorners(destination, destination.offset(5, 3, 3));
-            for (ChunkPos chunk : chunks(area)) level.getChunk(chunk.x(), chunk.z());
+            final BoundingBox area =
+                    BoundingBox.fromCorners(destination, destination.offset(5, 3, 3));
+            for (ChunkPos chunk : chunks(area)) {
+                level.getChunk(chunk.x(), chunk.z());
+            }
             List<BlockState> forward = null;
             for (boolean reverse : List.of(false, true)) {
                 for (BlockPos pos :
                         BlockPos.betweenClosed(destination, destination.offset(5, 3, 3))) {
                     level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
                 }
-                List<ChunkPos> order = new ArrayList<>(chunks(area));
-                if (reverse) java.util.Collections.reverse(order);
+                final List<ChunkPos> order = new ArrayList<>(chunks(area));
+                if (reverse) {
+                    java.util.Collections.reverse(order);
+                }
                 for (ChunkPos chunk : order) {
-                    StructurePalettes.Palette palette =
+                    final StructurePalettes.Palette palette =
                             palette(helper, "end_city_overworld", Biomes.OCEAN);
-                    StructurePalettes.Palette previous = StructurePalettes.push(palette);
-                    StructurePalettes.SurfaceWrites previousSurfaces =
+                    final StructurePalettes.Palette previous = StructurePalettes.push(palette);
+                    final StructurePalettes.SurfaceWrites previousSurfaces =
                             StructurePalettes.pushSurfaceWrites(palette, chunk);
                     try {
-                        BoundingBox bounds =
+                        final BoundingBox bounds =
                                 new BoundingBox(
                                         chunk.getMinBlockX(),
                                         area.minY(),
@@ -742,38 +753,40 @@ public final class PaletteGameTests {
                         StructurePalettes.restore(previous);
                     }
                 }
-                BlockState ledge = level.getBlockState(destination.offset(0, 0, 1));
+                final BlockState ledge = level.getBlockState(destination.offset(0, 0, 1));
                 helper.assertTrue(
                         !ledge.is(Blocks.DARK_PRISMARINE)
                                 && !ledge.is(Blocks.DARK_PRISMARINE_STAIRS),
                         "A one-block-wide cornice must not borrow buried wall blocks as walkable floor area");
-                BlockState terrace = level.getBlockState(destination.offset(4, 0, 0));
+                final BlockState terrace = level.getBlockState(destination.offset(4, 0, 0));
                 helper.assertTrue(
                         terrace.is(Blocks.DARK_PRISMARINE_STAIRS)
                                 && terrace.getValue(BlockStateProperties.HALF) == Half.TOP,
                         "An open two-by-two top-stair terrace must remain an eligible floor");
-                List<BlockState> result = new ArrayList<>();
+                final List<BlockState> result = new ArrayList<>();
                 for (BlockPos pos :
                         BlockPos.betweenClosed(destination, destination.offset(5, 3, 3))) {
                     result.add(level.getBlockState(pos));
                 }
-                if (forward == null) forward = result;
-                else
+                if (forward == null) {
+                    forward = result;
+                } else {
                     helper.assertTrue(
                             forward.equals(result),
                             "Cornices and terraces must not depend on chunk order");
+                }
             }
         }
     }
 
-    private static void oceanFloorsFollowGeometry(GameTestHelper helper) {
-        ServerLevel level = helper.getLevel();
-        BlockPos origin = helper.absolutePos(new BlockPos(1, 2, 1));
+    private static void oceanFloorsFollowGeometry(final GameTestHelper helper) {
+        final ServerLevel level = helper.getLevel();
+        final BlockPos origin = helper.absolutePos(new BlockPos(1, 2, 1));
         for (String variant :
                 List.of("fortress_overworld", "bastion_overworld", "end_city_overworld")) {
-            StructurePalettes.Palette palette = palette(helper, variant, Biomes.OCEAN);
-            StructurePalettes.Palette previous = StructurePalettes.push(palette);
-            StructurePalettes.SurfaceWrites previousSurfaces =
+            final StructurePalettes.Palette palette = palette(helper, variant, Biomes.OCEAN);
+            final StructurePalettes.Palette previous = StructurePalettes.push(palette);
+            final StructurePalettes.SurfaceWrites previousSurfaces =
                     StructurePalettes.pushSurfaceWrites(palette, ChunkPos.containing(origin));
             try {
                 for (BlockPos pos : BlockPos.betweenClosed(origin, origin.offset(5, 5, 5))) {
@@ -786,7 +799,7 @@ public final class PaletteGameTests {
                         BlockPos.betweenClosed(origin.offset(0, 1, 0), origin.offset(0, 3, 5))) {
                     level.setBlock(pos, Blocks.PRISMARINE.defaultBlockState(), 2);
                 }
-                BlockState slab =
+                final BlockState slab =
                         Blocks.PRISMARINE_SLAB
                                 .defaultBlockState()
                                 .setValue(BlockStateProperties.WATERLOGGED, true);
@@ -794,7 +807,7 @@ public final class PaletteGameTests {
                         BlockPos.betweenClosed(origin.offset(3, 0, 3), origin.offset(4, 0, 4))) {
                     level.setBlock(pos, slab, 2);
                 }
-                BlockState stair =
+                final BlockState stair =
                         Blocks.PRISMARINE_STAIRS
                                 .defaultBlockState()
                                 .setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.EAST);
@@ -830,10 +843,10 @@ public final class PaletteGameTests {
         }
     }
 
-    private static void templateDetailsFollowPalettes(GameTestHelper helper) {
-        ServerLevel level = helper.getLevel();
-        BlockPos lampPos = helper.absolutePos(new BlockPos(12, 2, 1));
-        StructureTemplate lamp =
+    private static void templateDetailsFollowPalettes(final GameTestHelper helper) {
+        final ServerLevel level = helper.getLevel();
+        final BlockPos lampPos = helper.absolutePos(new BlockPos(12, 2, 1));
+        final StructureTemplate lamp =
                 level.getServer()
                         .getStructureTemplateManager()
                         .get(Identifier.withDefaultNamespace("village/plains/plains_lamp_1"))
@@ -857,8 +870,8 @@ public final class PaletteGameTests {
                 level.getBlockState(lampPos.offset(1, 3, 1)).is(Blocks.PURPUR_PILLAR),
                 "The vanilla lamp's stripped oak wood cap must use the village palette");
 
-        BlockPos towerPos = helper.absolutePos(new BlockPos(20, 2, 1));
-        StructureTemplate tower =
+        final BlockPos towerPos = helper.absolutePos(new BlockPos(20, 2, 1));
+        final StructureTemplate tower =
                 level.getServer()
                         .getStructureTemplateManager()
                         .get(Identifier.withDefaultNamespace("end_city/tower_top"))
@@ -877,11 +890,11 @@ public final class PaletteGameTests {
         } finally {
             StructurePalettes.restore(previous);
         }
-        BlockPos bannerPos = towerPos.offset(0, 0, 2);
+        final BlockPos bannerPos = towerPos.offset(0, 0, 2);
         helper.assertTrue(
                 level.getBlockEntity(bannerPos) instanceof BannerBlockEntity,
                 "The palette banner must retain its block entity");
-        BannerBlockEntity banner = (BannerBlockEntity) level.getBlockEntity(bannerPos);
+        final BannerBlockEntity banner = (BannerBlockEntity) level.getBlockEntity(bannerPos);
         helper.assertTrue(
                 banner.getBaseColor() == DyeColor.LIGHT_BLUE,
                 "The End-city banner base must follow the ocean palette");
@@ -892,10 +905,10 @@ public final class PaletteGameTests {
                 "The End-city banner must retain its two neutral black patterns");
     }
 
-    private static void templateSurfacesRespectRoofsAndChunkOrder(GameTestHelper helper) {
-        ServerLevel level = helper.getLevel();
-        ChunkPos chunk = ChunkPos.containing(helper.absolutePos(new BlockPos(40, 2, 1)));
-        BlockPos origin =
+    private static void templateSurfacesRespectRoofsAndChunkOrder(final GameTestHelper helper) {
+        final ServerLevel level = helper.getLevel();
+        final ChunkPos chunk = ChunkPos.containing(helper.absolutePos(new BlockPos(40, 2, 1)));
+        final BlockPos origin =
                 new BlockPos(
                         chunk.getMinBlockX() + 15,
                         helper.absolutePos(new BlockPos(0, 2, 0)).getY(),
@@ -903,14 +916,14 @@ public final class PaletteGameTests {
         for (String name : List.of("bridge_piece", "base_roof")) {
             List<BlockState> forward = null;
             for (boolean reverse : List.of(false, true)) {
-                EndCityPieces.EndCityPiece piece =
+                final EndCityPieces.EndCityPiece piece =
                         new EndCityPieces.EndCityPiece(
                                 level.getServer().getStructureTemplateManager(),
                                 name,
                                 origin,
                                 Rotation.NONE,
                                 true);
-                BoundingBox box = piece.getBoundingBox();
+                final BoundingBox box = piece.getBoundingBox();
                 for (BlockPos pos :
                         BlockPos.betweenClosed(
                                 box.minX(),
@@ -922,7 +935,7 @@ public final class PaletteGameTests {
                     level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
                 }
                 fillBiome(helper, level, box, Biomes.OCEAN);
-                StructureStart start =
+                final StructureStart start =
                         new StructureStart(
                                 structure(
                                         helper,
@@ -930,10 +943,14 @@ public final class PaletteGameTests {
                                 chunk,
                                 0,
                                 new PiecesContainer(List.of(piece)));
-                List<ChunkPos> order = new ArrayList<>(chunks(box));
-                if (reverse) java.util.Collections.reverse(order);
-                for (ChunkPos each : order) place(level, start, each);
-                List<BlockState> result = new ArrayList<>();
+                final List<ChunkPos> order = new ArrayList<>(chunks(box));
+                if (reverse) {
+                    java.util.Collections.reverse(order);
+                }
+                for (ChunkPos each : order) {
+                    place(level, start, each);
+                }
+                final List<BlockState> result = new ArrayList<>();
                 for (BlockPos pos :
                         BlockPos.betweenClosed(
                                 box.minX(),
@@ -944,11 +961,13 @@ public final class PaletteGameTests {
                                 box.maxZ())) {
                     result.add(level.getBlockState(pos));
                 }
-                if (forward == null) forward = result;
-                else
+                if (forward == null) {
+                    forward = result;
+                } else {
                     helper.assertTrue(
                             forward.equals(result),
                             name + " must not depend on chunk placement order");
+                }
                 if (name.equals("base_roof")) {
                     helper.assertTrue(
                             result.stream()
@@ -969,11 +988,13 @@ public final class PaletteGameTests {
         }
     }
 
-    private static void fortressSurfacesFollowSourceGeometry(GameTestHelper helper) {
-        ServerLevel level = helper.getLevel();
-        BlockPos origin = helper.absolutePos(new BlockPos(64, 2, 1));
-        BoundingBox box = BoundingBox.fromCorners(origin, origin.offset(4, 9, 18));
-        for (ChunkPos chunk : chunks(box)) level.getChunk(chunk.x(), chunk.z());
+    private static void fortressSurfacesFollowSourceGeometry(final GameTestHelper helper) {
+        final ServerLevel level = helper.getLevel();
+        final BlockPos origin = helper.absolutePos(new BlockPos(64, 2, 1));
+        final BoundingBox box = BoundingBox.fromCorners(origin, origin.offset(4, 9, 18));
+        for (ChunkPos chunk : chunks(box)) {
+            level.getChunk(chunk.x(), chunk.z());
+        }
         fillBiome(helper, level, box, Biomes.OCEAN);
         List<BlockState> forward = null;
         for (boolean reverse : List.of(false, true)) {
@@ -987,19 +1008,23 @@ public final class PaletteGameTests {
                             box.maxZ())) {
                 level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
             }
-            NetherFortressPieces.BridgeStraight piece =
+            final NetherFortressPieces.BridgeStraight piece =
                     new NetherFortressPieces.BridgeStraight(
                             0, RandomSource.create(0), box, Direction.SOUTH);
-            StructureStart start =
+            final StructureStart start =
                     new StructureStart(
                             structure(helper, DimensionStructureVariants.of("fortress_overworld")),
                             ChunkPos.containing(origin),
                             0,
                             new PiecesContainer(List.of(piece)));
-            List<ChunkPos> order = new ArrayList<>(chunks(box));
-            if (reverse) java.util.Collections.reverse(order);
-            for (ChunkPos each : order) place(level, start, each);
-            List<BlockState> result = new ArrayList<>();
+            final List<ChunkPos> order = new ArrayList<>(chunks(box));
+            if (reverse) {
+                java.util.Collections.reverse(order);
+            }
+            for (ChunkPos each : order) {
+                place(level, start, each);
+            }
+            final List<BlockState> result = new ArrayList<>();
             for (BlockPos pos :
                     BlockPos.betweenClosed(
                             box.minX(),
@@ -1010,10 +1035,12 @@ public final class PaletteGameTests {
                             box.maxZ())) {
                 result.add(level.getBlockState(pos));
             }
-            if (forward == null) forward = result;
-            else
+            if (forward == null) {
+                forward = result;
+            } else {
                 helper.assertTrue(
                         forward.equals(result), "Fortress floors must not depend on chunk order");
+            }
             helper.assertTrue(
                     level.getBlockState(origin.offset(2, 4, 8)).is(Blocks.DARK_PRISMARINE),
                     "The fortress bridge's actual nether-brick deck must become dark prismarine");
@@ -1026,17 +1053,17 @@ public final class PaletteGameTests {
         }
     }
 
-    private static void bastionSurfacesRespectRoofTemplates(GameTestHelper helper) {
-        ServerLevel level = helper.getLevel();
-        BlockPos origin = helper.absolutePos(new BlockPos(96, 2, 1));
+    private static void bastionSurfacesRespectRoofTemplates(final GameTestHelper helper) {
+        final ServerLevel level = helper.getLevel();
+        final BlockPos origin = helper.absolutePos(new BlockPos(96, 2, 1));
         for (String path :
                 List.of(
                         "bastion/treasure/extensions/large_bridge_0",
                         "bastion/treasure/roofs/center_roof")) {
-            SinglePoolElement element =
+            final SinglePoolElement element =
                     StructurePoolElement.single("minecraft:" + path)
                             .apply(StructureTemplatePool.Projection.RIGID);
-            BoundingBox box =
+            final BoundingBox box =
                     element.getBoundingBox(
                             level.getServer().getStructureTemplateManager(), origin, Rotation.NONE);
             for (BlockPos pos :
@@ -1050,7 +1077,7 @@ public final class PaletteGameTests {
                 level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
             }
             fillBiome(helper, level, box, Biomes.OCEAN);
-            PoolElementStructurePiece piece =
+            final PoolElementStructurePiece piece =
                     new PoolElementStructurePiece(
                             level.getServer().getStructureTemplateManager(),
                             element,
@@ -1059,13 +1086,15 @@ public final class PaletteGameTests {
                             Rotation.NONE,
                             box,
                             LiquidSettings.IGNORE_WATERLOGGING);
-            StructureStart start =
+            final StructureStart start =
                     new StructureStart(
                             structure(helper, DimensionStructureVariants.of("bastion_overworld")),
                             ChunkPos.containing(origin),
                             0,
                             new PiecesContainer(List.of(piece)));
-            for (ChunkPos each : chunks(box)) place(level, start, each);
+            for (ChunkPos each : chunks(box)) {
+                place(level, start, each);
+            }
             boolean darkFloor = false;
             for (BlockPos pos :
                     BlockPos.betweenClosed(
@@ -1084,17 +1113,19 @@ public final class PaletteGameTests {
     }
 
     private static void assertRareShare(
-            GameTestHelper helper,
-            String what,
-            StructurePalettes.Palette palette,
-            BlockState source,
-            Block rare,
-            int percent) {
+            final GameTestHelper helper,
+            final String what,
+            final StructurePalettes.Palette palette,
+            final BlockState source,
+            final Block rare,
+            final int percent) {
         int hits = 0;
         int sampled = 0;
         for (BlockPos pos : BlockPos.betweenClosed(0, 64, 0, 63, 67, 63)) {
             sampled++;
-            if (palette.remap(source, pos).is(rare)) hits++;
+            if (palette.remap(source, pos).is(rare)) {
+                hits++;
+            }
         }
         if (percent == 0) {
             helper.assertTrue(hits == 0, what + " must never contain " + rare);
@@ -1121,21 +1152,23 @@ public final class PaletteGameTests {
      * {@code BakedQuad.java:76}). The counts come from a fortress placed in a snowy plains, not
      * from the palette alone.
      */
-    public static void snowyFortressWeightsBlocksByStrength(GameTestHelper helper) {
-        ServerLevel level = helper.getLevel();
-        ChunkPos chunk = new ChunkPos(1200, 1200);
-        StructureStart start = start(helper, level, "fortress_overworld", chunk);
-        BoundingBox box = start.getBoundingBox();
-        List<ChunkPos> chunks = chunks(box);
+    public static void snowyFortressWeightsBlocksByStrength(final GameTestHelper helper) {
+        final ServerLevel level = helper.getLevel();
+        final ChunkPos chunk = new ChunkPos(1200, 1200);
+        final StructureStart start = start(helper, level, "fortress_overworld", chunk);
+        final BoundingBox box = start.getBoundingBox();
+        final List<ChunkPos> chunks = chunks(box);
         for (ChunkPos each : chunks) {
             level.setChunkForced(each.x(), each.z(), true);
             level.getChunk(each.x(), each.z());
         }
         fillBiome(helper, level, box, Biomes.SNOWY_PLAINS);
-        for (ChunkPos each : chunks) place(level, start, each);
-        Map<Block, Integer> counts = new LinkedHashMap<>();
+        for (ChunkPos each : chunks) {
+            place(level, start, each);
+        }
+        final Map<Block, Integer> counts = new LinkedHashMap<>();
         for (StructurePiece piece : start.getPieces()) {
-            BoundingBox pieceBox = piece.getBoundingBox();
+            final BoundingBox pieceBox = piece.getBoundingBox();
             for (BlockPos pos :
                     BlockPos.betweenClosed(
                             pieceBox.minX(),
@@ -1144,7 +1177,7 @@ public final class PaletteGameTests {
                             pieceBox.maxX(),
                             pieceBox.maxY(),
                             pieceBox.maxZ())) {
-                BlockState state = level.getBlockState(pos);
+                final BlockState state = level.getBlockState(pos);
                 if (state.is(Blocks.PACKED_ICE)
                         || state.is(Blocks.BLUE_ICE)
                         || state.is(Blocks.ICE)
@@ -1154,12 +1187,14 @@ public final class PaletteGameTests {
                 }
             }
         }
-        for (ChunkPos each : chunks) level.setChunkForced(each.x(), each.z(), false);
-        int packed = counts.getOrDefault(Blocks.PACKED_ICE, 0);
-        int blue = counts.getOrDefault(Blocks.BLUE_ICE, 0);
-        int ice = counts.getOrDefault(Blocks.ICE, 0);
-        int snow = counts.getOrDefault(Blocks.SNOW_BLOCK, 0);
-        int walls = packed + blue + snow;
+        for (ChunkPos each : chunks) {
+            level.setChunkForced(each.x(), each.z(), false);
+        }
+        final int packed = counts.getOrDefault(Blocks.PACKED_ICE, 0);
+        final int blue = counts.getOrDefault(Blocks.BLUE_ICE, 0);
+        final int ice = counts.getOrDefault(Blocks.ICE, 0);
+        final int snow = counts.getOrDefault(Blocks.SNOW_BLOCK, 0);
+        final int walls = packed + blue + snow;
         System.out.println(
                 "[DSV] Snowy fortress: "
                         + packed
@@ -1200,30 +1235,32 @@ public final class PaletteGameTests {
      * blocks in 100 of the main mix. The test reads the world, not the palette, so a piece id the
      * game does not know, or a mixin that names the wrong piece, fails here.
      */
-    public static void placedFortressWearsTheAccentInItsPieces(GameTestHelper helper) {
-        ServerLevel level = helper.getLevel();
-        ChunkPos chunk = new ChunkPos(1300, 1300);
-        StructureStart start = start(helper, level, "fortress_overworld", chunk);
-        BoundingBox box = start.getBoundingBox();
-        List<ChunkPos> chunks = chunks(box);
+    public static void placedFortressWearsTheAccentInItsPieces(final GameTestHelper helper) {
+        final ServerLevel level = helper.getLevel();
+        final ChunkPos chunk = new ChunkPos(1300, 1300);
+        final StructureStart start = start(helper, level, "fortress_overworld", chunk);
+        final BoundingBox box = start.getBoundingBox();
+        final List<ChunkPos> chunks = chunks(box);
         for (ChunkPos each : chunks) {
             level.setChunkForced(each.x(), each.z(), true);
             level.getChunk(each.x(), each.z());
         }
         fillBiome(helper, level, box, Biomes.SNOWY_PLAINS);
-        for (ChunkPos each : chunks) place(level, start, each);
-        StructurePalettes.Palette palette =
+        for (ChunkPos each : chunks) {
+            place(level, start, each);
+        }
+        final StructurePalettes.Palette palette =
                 palette(helper, "fortress_overworld", Biomes.SNOWY_PLAINS);
-        StructurePalettes.Accent accent = palette.accent();
+        final StructurePalettes.Accent accent = palette.accent();
         helper.assertTrue(accent != null, "The snowy fortress must name an accent");
-        Set<Identifier> named = accent.pieces();
-        Map<Identifier, Integer> blueIn = new LinkedHashMap<>();
-        Map<Identifier, Integer> wallsIn = new LinkedHashMap<>();
+        final Set<Identifier> named = accent.pieces();
+        final Map<Identifier, Integer> blueIn = new LinkedHashMap<>();
+        final Map<Identifier, Integer> wallsIn = new LinkedHashMap<>();
         int blueOut = 0;
         int wallsOut = 0;
         for (StructurePiece piece : start.getPieces()) {
-            Identifier id = BuiltInRegistries.STRUCTURE_PIECE.getKey(piece.getType());
-            BoundingBox pieceBox = piece.getBoundingBox();
+            final Identifier id = BuiltInRegistries.STRUCTURE_PIECE.getKey(piece.getType());
+            final BoundingBox pieceBox = piece.getBoundingBox();
             for (BlockPos pos :
                     BlockPos.betweenClosed(
                             pieceBox.minX(),
@@ -1232,21 +1269,27 @@ public final class PaletteGameTests {
                             pieceBox.maxX(),
                             pieceBox.maxY(),
                             pieceBox.maxZ())) {
-                BlockState state = level.getBlockState(pos);
-                boolean blue = state.is(Blocks.BLUE_ICE);
+                final BlockState state = level.getBlockState(pos);
+                final boolean blue = state.is(Blocks.BLUE_ICE);
                 if (!blue && !state.is(Blocks.PACKED_ICE) && !state.is(Blocks.SNOW_BLOCK)) {
                     continue;
                 }
                 if (named.contains(id)) {
                     wallsIn.merge(id, 1, Integer::sum);
-                    if (blue) blueIn.merge(id, 1, Integer::sum);
+                    if (blue) {
+                        blueIn.merge(id, 1, Integer::sum);
+                    }
                 } else {
                     wallsOut++;
-                    if (blue) blueOut++;
+                    if (blue) {
+                        blueOut++;
+                    }
                 }
             }
         }
-        for (ChunkPos each : chunks) level.setChunkForced(each.x(), each.z(), false);
+        for (ChunkPos each : chunks) {
+            level.setChunkForced(each.x(), each.z(), false);
+        }
         System.out.println(
                 "[DSV] Snowy fortress accent: blue ice "
                         + blueIn
@@ -1268,8 +1311,8 @@ public final class PaletteGameTests {
                         + " of "
                         + wallsOut);
         for (Identifier id : named) {
-            int walls = wallsIn.getOrDefault(id, 0);
-            int blue = blueIn.getOrDefault(id, 0);
+            final int walls = wallsIn.getOrDefault(id, 0);
+            final int blue = blueIn.getOrDefault(id, 0);
             helper.assertTrue(
                     walls > 0 && blue * 100 >= walls * ACCENT_PIECE_MIN_BLUE_PERCENT,
                     "The accent piece "
@@ -1288,14 +1331,15 @@ public final class PaletteGameTests {
      * of sandstone: terracotta of any colour would add a second colour to the walls (owner, 28 Nov
      * 2026).
      */
-    public static void badlandsFortressUsesNoTerracotta(GameTestHelper helper) {
-        StructurePalettes.Palette palette = palette(helper, "fortress_overworld", Biomes.BADLANDS);
+    public static void badlandsFortressUsesNoTerracotta(final GameTestHelper helper) {
+        final StructurePalettes.Palette palette =
+                palette(helper, "fortress_overworld", Biomes.BADLANDS);
         for (BlockState target : palette.targets()) {
             helper.assertTrue(
                     !target.is(BlockTags.TERRACOTTA),
                     "The badlands fortress must place no terracotta, found " + target);
         }
-        StructurePalettes.Choice walls =
+        final StructurePalettes.Choice walls =
                 palette.choiceFor(Blocks.NETHER_BRICKS.defaultBlockState());
         for (BlockState wall : walls.states()) {
             helper.assertTrue(
@@ -1310,7 +1354,7 @@ public final class PaletteGameTests {
      * deltas village lays no gilded blackstone, among the blocks its ground still mixes (owner, 28
      * Nov 2026).
      */
-    public static void villageGroundHoldsNoBoneOrGildedBlocks(GameTestHelper helper) {
+    public static void villageGroundHoldsNoBoneOrGildedBlocks(final GameTestHelper helper) {
         assertGroundBlocks(
                 helper,
                 Biomes.SOUL_SAND_VALLEY,
@@ -1325,12 +1369,12 @@ public final class PaletteGameTests {
     }
 
     private static void assertGroundBlocks(
-            GameTestHelper helper,
-            ResourceKey<Biome> biome,
-            List<Block> expected,
-            List<Block> forbidden) {
-        StructurePalettes.Palette palette = palette(helper, "village_nether", biome);
-        Set<BlockState> placed = new HashSet<>(palette.targets());
+            final GameTestHelper helper,
+            final ResourceKey<Biome> biome,
+            final List<Block> expected,
+            final List<Block> forbidden) {
+        final StructurePalettes.Palette palette = palette(helper, "village_nether", biome);
+        final Set<BlockState> placed = new HashSet<>(palette.targets());
         placed.addAll(palette.ground().states());
         for (Block block : expected) {
             helper.assertTrue(
@@ -1349,23 +1393,25 @@ public final class PaletteGameTests {
      * own vine rule keeps it; the swamp and plains fortresses grow none (owner, 28 Nov 2026: "just
      * for the jungle ones").
      */
-    public static void jungleFortressesGrowVines(GameTestHelper helper) {
-        ServerLevel level = helper.getLevel();
+    public static void jungleFortressesGrowVines(final GameTestHelper helper) {
+        final ServerLevel level = helper.getLevel();
         int x = 1500;
         for (ResourceKey<Biome> biome :
                 List.<ResourceKey<Biome>>of(
                         Biomes.JUNGLE, Biomes.SWAMP, Biomes.PLAINS, Biomes.BADLANDS)) {
-            ChunkPos chunk = new ChunkPos(x, 1500);
+            final ChunkPos chunk = new ChunkPos(x, 1500);
             x += 40;
-            StructureStart start = start(helper, level, "fortress_overworld", chunk);
-            BoundingBox box = start.getBoundingBox().inflatedBy(1);
-            List<ChunkPos> chunks = chunks(box);
+            final StructureStart start = start(helper, level, "fortress_overworld", chunk);
+            final BoundingBox box = start.getBoundingBox().inflatedBy(1);
+            final List<ChunkPos> chunks = chunks(box);
             for (ChunkPos each : chunks) {
                 level.setChunkForced(each.x(), each.z(), true);
                 level.getChunk(each.x(), each.z());
             }
             fillBiome(helper, level, box, biome);
-            for (ChunkPos each : chunks) place(level, start, each);
+            for (ChunkPos each : chunks) {
+                place(level, start, each);
+            }
             int vines = 0;
             for (BlockPos pos :
                     BlockPos.betweenClosed(
@@ -1375,13 +1421,17 @@ public final class PaletteGameTests {
                             box.maxX(),
                             box.maxY(),
                             box.maxZ())) {
-                BlockState state = level.getBlockState(pos);
-                if (!state.is(Blocks.VINE)) continue;
+                final BlockState state = level.getBlockState(pos);
+                if (!state.is(Blocks.VINE)) {
+                    continue;
+                }
                 vines++;
                 helper.assertTrue(
                         state.canSurvive(level, pos), "The vine at " + pos + " must stay attached");
             }
-            for (ChunkPos each : chunks) level.setChunkForced(each.x(), each.z(), false);
+            for (ChunkPos each : chunks) {
+                level.setChunkForced(each.x(), each.z(), false);
+            }
             System.out.println("[DSV] Fortress vines in " + biome.identifier() + ": " + vines);
             if (biome == Biomes.JUNGLE) {
                 helper.assertTrue(
@@ -1408,17 +1458,20 @@ public final class PaletteGameTests {
      * test world cannot satisfy.
      */
     static StructureStart start(
-            GameTestHelper helper, ServerLevel level, String id, ChunkPos chunk) {
-        Structure structure =
+            final GameTestHelper helper,
+            final ServerLevel level,
+            final String id,
+            final ChunkPos chunk) {
+        final Structure structure =
                 level.registryAccess()
                         .lookupOrThrow(Registries.STRUCTURE)
                         .getOrThrow(
                                 ResourceKey.create(
                                         Registries.STRUCTURE, DimensionStructureVariants.of(id)))
                         .value();
-        ChunkGenerator generator = level.getChunkSource().getGenerator();
-        var randomState = level.getChunkSource().randomState();
-        Structure.GenerationContext context =
+        final ChunkGenerator generator = level.getChunkSource().getGenerator();
+        final var randomState = level.getChunkSource().randomState();
+        final Structure.GenerationContext context =
                 new Structure.GenerationContext(
                         level.registryAccess(),
                         generator,
@@ -1431,7 +1484,7 @@ public final class PaletteGameTests {
                         chunk,
                         level,
                         biome -> true);
-        StructureStart start =
+        final StructureStart start =
                 structure
                         .findValidGenerationPoint(context)
                         .map(
@@ -1453,17 +1506,22 @@ public final class PaletteGameTests {
      * :83-89}), so the box goes in cubes small enough to stay under the limit once rounded.
      */
     static void fillBiome(
-            GameTestHelper helper, ServerLevel level, BoundingBox box, ResourceKey<Biome> biome) {
-        Holder<Biome> holder =
+            final GameTestHelper helper,
+            final ServerLevel level,
+            final BoundingBox box,
+            final ResourceKey<Biome> biome) {
+        final Holder<Biome> holder =
                 level.registryAccess().lookupOrThrow(Registries.BIOME).getOrThrow(biome);
-        int limit = level.getGameRules().get(GameRules.MAX_BLOCK_MODIFICATIONS);
+        final int limit = level.getGameRules().get(GameRules.MAX_BLOCK_MODIFICATIONS);
         int side = 1;
-        while ((side + 3) * (side + 3) * (side + 3) <= limit) side++;
+        while ((side + 3) * (side + 3) * (side + 3) <= limit) {
+            side++;
+        }
         side--;
         for (int x = box.minX(); x <= box.maxX(); x += side) {
             for (int y = box.minY(); y <= box.maxY(); y += side) {
                 for (int z = box.minZ(); z <= box.maxZ(); z += side) {
-                    var result =
+                    final var result =
                             FillBiomeCommand.fill(
                                     level,
                                     new BlockPos(x, y, z),
@@ -1484,8 +1542,8 @@ public final class PaletteGameTests {
         }
     }
 
-    static List<ChunkPos> chunks(BoundingBox box) {
-        List<ChunkPos> chunks = new ArrayList<>();
+    static List<ChunkPos> chunks(final BoundingBox box) {
+        final List<ChunkPos> chunks = new ArrayList<>();
         ChunkPos.rangeClosed(
                         ChunkPos.containing(new BlockPos(box.minX(), 0, box.minZ())),
                         ChunkPos.containing(new BlockPos(box.maxX(), 0, box.maxZ())))
@@ -1493,7 +1551,7 @@ public final class PaletteGameTests {
         return chunks;
     }
 
-    static void place(ServerLevel level, StructureStart start, ChunkPos chunk) {
+    static void place(final ServerLevel level, final StructureStart start, final ChunkPos chunk) {
         start.placeInChunk(
                 level,
                 level.structureManager(),
@@ -1514,13 +1572,13 @@ public final class PaletteGameTests {
      * mixes the biome's blocks in it, covers every column under the pieces, and lays the same patch
      * at the same place every time.
      */
-    public static void villageGroundIsANaturalPatch(GameTestHelper helper) {
-        ServerLevel level = helper.getLevel();
-        StructurePalettes.Palette palette =
+    public static void villageGroundIsANaturalPatch(final GameTestHelper helper) {
+        final ServerLevel level = helper.getLevel();
+        final StructurePalettes.Palette palette =
                 palette(helper, "village_nether", Biomes.CRIMSON_FOREST);
-        BlockPos corner = helper.absolutePos(BlockPos.ZERO).offset(4096, 0, 4096);
-        int y = 200;
-        BoundingBox pieceBox =
+        final BlockPos corner = helper.absolutePos(BlockPos.ZERO).offset(4096, 0, 4096);
+        final int y = 200;
+        final BoundingBox pieceBox =
                 new BoundingBox(
                         corner.getX(),
                         y,
@@ -1528,35 +1586,37 @@ public final class PaletteGameTests {
                         corner.getX() + 15,
                         y + 3,
                         corner.getZ() + 8);
-        BoundingBox area = pieceBox.inflatedBy(16, 0, 16);
-        List<StructurePiece> pieces = List.of(new BoxPiece(pieceBox));
-        List<BlockState> first = layGround(level, palette, pieces, area, y);
-        List<BlockState> second = layGround(level, palette, pieces, area, y);
+        final BoundingBox area = pieceBox.inflatedBy(16, 0, 16);
+        final List<StructurePiece> pieces = List.of(new BoxPiece(pieceBox));
+        final List<BlockState> first = layGround(level, palette, pieces, area, y);
+        final List<BlockState> second = layGround(level, palette, pieces, area, y);
         clearGround(level, area, y);
         helper.assertTrue(first.equals(second), "The village must lay the same ground every time");
 
-        Set<BlockState> blocks = new HashSet<>();
+        final Set<BlockState> blocks = new HashSet<>();
         int outside = 0;
         int minX = Integer.MAX_VALUE, maxX = Integer.MIN_VALUE;
         int minZ = Integer.MAX_VALUE, maxZ = Integer.MIN_VALUE;
         int index = 0;
         for (int x = area.minX(); x <= area.maxX(); x++) {
             for (int z = area.minZ(); z <= area.maxZ(); z++) {
-                BlockState ground = first.get(index++);
-                boolean under = pieceBox.isInside(new BlockPos(x, y, z));
+                final BlockState ground = first.get(index++);
+                final boolean under = pieceBox.isInside(new BlockPos(x, y, z));
                 if (ground.isAir()) {
                     helper.assertTrue(!under, "No ground under the piece at " + x + " " + z);
                     continue;
                 }
                 blocks.add(ground);
-                if (!under) outside++;
+                if (!under) {
+                    outside++;
+                }
                 minX = Math.min(minX, x);
                 maxX = Math.max(maxX, x);
                 minZ = Math.min(minZ, z);
                 maxZ = Math.max(maxZ, z);
             }
         }
-        int laid = (int) first.stream().filter(state -> !state.isAir()).count();
+        final int laid = (int) first.stream().filter(state -> !state.isAir()).count();
         helper.assertTrue(outside > 0, "The ground must reach past the pieces");
         helper.assertTrue(
                 laid < (maxX - minX + 1) * (maxZ - minZ + 1),
@@ -1570,11 +1630,11 @@ public final class PaletteGameTests {
 
     /** Lays the ground over a stone floor in {@code area} and returns the ground row, x then z. */
     private static List<BlockState> layGround(
-            ServerLevel level,
-            StructurePalettes.Palette palette,
-            List<StructurePiece> pieces,
-            BoundingBox area,
-            int y) {
+            final ServerLevel level,
+            final StructurePalettes.Palette palette,
+            final List<StructurePiece> pieces,
+            final BoundingBox area,
+            final int y) {
         clearGround(level, area, y);
         for (int x = area.minX(); x <= area.maxX(); x++) {
             for (int z = area.minZ(); z <= area.maxZ(); z++) {
@@ -1592,7 +1652,7 @@ public final class PaletteGameTests {
                                         palette,
                                         pieces,
                                         chunk));
-        List<BlockState> row = new ArrayList<>();
+        final List<BlockState> row = new ArrayList<>();
         for (int x = area.minX(); x <= area.maxX(); x++) {
             for (int z = area.minZ(); z <= area.maxZ(); z++) {
                 row.add(level.getBlockState(new BlockPos(x, y, z)));
@@ -1602,8 +1662,8 @@ public final class PaletteGameTests {
     }
 
     /** Clears the floor, the ground and anything grown on it, chunk margin included. */
-    private static void clearGround(ServerLevel level, BoundingBox area, int y) {
-        BoundingBox chunks =
+    private static void clearGround(final ServerLevel level, final BoundingBox area, final int y) {
+        final BoundingBox chunks =
                 new BoundingBox(
                         SectionPos.blockToSectionCoord(area.minX()) * 16 - 16,
                         y - 1,
@@ -1627,8 +1687,11 @@ public final class PaletteGameTests {
 
     /** The main block the fortress puts in place of nether bricks in this biome. */
     private static void assertMain(
-            GameTestHelper helper, String id, ResourceKey<Biome> biome, Block expected) {
-        StructurePalettes.Choice choice =
+            final GameTestHelper helper,
+            final String id,
+            final ResourceKey<Biome> biome,
+            final Block expected) {
+        final StructurePalettes.Choice choice =
                 palette(helper, id, biome).choiceFor(Blocks.NETHER_BRICKS.defaultBlockState());
         helper.assertTrue(
                 choice != null && choice.main().is(expected),
@@ -1636,16 +1699,19 @@ public final class PaletteGameTests {
     }
 
     /** What the plains fortress puts in place of nether bricks. */
-    private static StructurePalettes.Choice brickChoice(GameTestHelper helper) {
+    private static StructurePalettes.Choice brickChoice(final GameTestHelper helper) {
         return palette(helper, "fortress_overworld", Biomes.PLAINS)
                 .choiceFor(Blocks.NETHER_BRICKS.defaultBlockState());
     }
 
     /** Asserts the ground block the variant lays under its footprint in this biome. */
     private static void assertGround(
-            GameTestHelper helper, String id, ResourceKey<Biome> biome, Block expected) {
-        var biomes = helper.getLevel().registryAccess().lookupOrThrow(Registries.BIOME);
-        StructurePalettes.Choice ground =
+            final GameTestHelper helper,
+            final String id,
+            final ResourceKey<Biome> biome,
+            final Block expected) {
+        final var biomes = helper.getLevel().registryAccess().lookupOrThrow(Registries.BIOME);
+        final StructurePalettes.Choice ground =
                 StructurePalettes.palette(
                                 DimensionStructureVariants.of(id), biomes.getOrThrow(biome))
                         .ground();
@@ -1656,10 +1722,10 @@ public final class PaletteGameTests {
 
     /** Asserts that every named biome answers with a palette of its own. */
     private static void assertDistinctPalettes(
-            GameTestHelper helper, String id, List<ResourceKey<Biome>> biomes) {
-        Set<Set<BlockState>> seen = new HashSet<>();
+            final GameTestHelper helper, final String id, final List<ResourceKey<Biome>> biomes) {
+        final Set<Set<BlockState>> seen = new HashSet<>();
         for (ResourceKey<Biome> biome : biomes) {
-            Set<BlockState> targets = palette(helper, id, biome).targets();
+            final Set<BlockState> targets = palette(helper, id, biome).targets();
             helper.assertTrue(
                     seen.add(targets),
                     id
@@ -1670,8 +1736,12 @@ public final class PaletteGameTests {
     }
 
     private static BlockState remap(
-            GameTestHelper helper, String id, ResourceKey<Biome> biome, BlockState source) {
-        StructurePalettes.Palette previous = StructurePalettes.push(palette(helper, id, biome));
+            final GameTestHelper helper,
+            final String id,
+            final ResourceKey<Biome> biome,
+            final BlockState source) {
+        final StructurePalettes.Palette previous =
+                StructurePalettes.push(palette(helper, id, biome));
         try {
             return StructurePalettes.remap(source, BlockPos.ZERO);
         } finally {
@@ -1680,12 +1750,12 @@ public final class PaletteGameTests {
     }
 
     private static void assertRemap(
-            GameTestHelper helper,
-            String id,
-            ResourceKey<Biome> biome,
-            BlockState source,
-            BlockState expected) {
-        BlockState actual = remap(helper, id, biome, source);
+            final GameTestHelper helper,
+            final String id,
+            final ResourceKey<Biome> biome,
+            final BlockState source,
+            final BlockState expected) {
+        final BlockState actual = remap(helper, id, biome, source);
         helper.assertTrue(
                 actual == expected,
                 id
@@ -1700,19 +1770,19 @@ public final class PaletteGameTests {
     }
 
     private static StructurePalettes.Palette palette(
-            GameTestHelper helper, String id, ResourceKey<Biome> biome) {
-        Holder<Biome> holder =
+            final GameTestHelper helper, final String id, final ResourceKey<Biome> biome) {
+        final Holder<Biome> holder =
                 helper.getLevel()
                         .registryAccess()
                         .lookupOrThrow(Registries.BIOME)
                         .getOrThrow(biome);
-        StructurePalettes.Palette palette =
+        final StructurePalettes.Palette palette =
                 StructurePalettes.palette(DimensionStructureVariants.of(id), holder);
         helper.assertTrue(palette != null, id + " has no palette in " + biome.identifier());
         return palette;
     }
 
-    private static Structure structure(GameTestHelper helper, Identifier id) {
+    private static Structure structure(final GameTestHelper helper, final Identifier id) {
         return helper.getLevel().registryAccess().lookupOrThrow(Registries.STRUCTURE).getValue(id);
     }
 
@@ -1723,7 +1793,7 @@ public final class PaletteGameTests {
         private final BlockPos pos;
         private final RuntimeException failure;
 
-        private ProbePiece(BlockPos pos, RuntimeException failure) {
+        private ProbePiece(final BlockPos pos, final RuntimeException failure) {
             super(StructurePieceType.NETHER_FORTRESS_BRIDGE_STRAIGHT, 0, new BoundingBox(pos));
             this.pos = pos;
             this.failure = failure;
@@ -1731,44 +1801,46 @@ public final class PaletteGameTests {
 
         @Override
         protected void addAdditionalSaveData(
-                StructurePieceSerializationContext context, CompoundTag tag) {
+                final StructurePieceSerializationContext context, final CompoundTag tag) {
             throw new UnsupportedOperationException("The placement probe is never serialized");
         }
 
         @Override
         public void postProcess(
-                WorldGenLevel level,
-                StructureManager structures,
-                ChunkGenerator generator,
-                RandomSource random,
-                BoundingBox bounds,
-                ChunkPos chunk,
-                BlockPos pivot) {
-            level.setBlock(pos, Blocks.NETHER_BRICKS.defaultBlockState(), 2);
-            if (failure != null) throw failure;
+                final WorldGenLevel level,
+                final StructureManager structures,
+                final ChunkGenerator generator,
+                final RandomSource random,
+                final BoundingBox bounds,
+                final ChunkPos chunk,
+                final BlockPos pivot) {
+            level.setBlock(this.pos, Blocks.NETHER_BRICKS.defaultBlockState(), 2);
+            if (this.failure != null) {
+                throw this.failure;
+            }
         }
     }
 
     /** A piece that only has a footprint, for the ground around it. */
     private static final class BoxPiece extends StructurePiece {
-        private BoxPiece(BoundingBox box) {
+        private BoxPiece(final BoundingBox box) {
             super(StructurePieceType.NETHER_FORTRESS_BRIDGE_STRAIGHT, 0, box);
         }
 
         @Override
         protected void addAdditionalSaveData(
-                StructurePieceSerializationContext context, CompoundTag tag) {
+                final StructurePieceSerializationContext context, final CompoundTag tag) {
             throw new UnsupportedOperationException("The ground probe is never serialized");
         }
 
         @Override
         public void postProcess(
-                WorldGenLevel level,
-                StructureManager structures,
-                ChunkGenerator generator,
-                RandomSource random,
-                BoundingBox bounds,
-                ChunkPos chunk,
-                BlockPos pivot) {}
+                final WorldGenLevel level,
+                final StructureManager structures,
+                final ChunkGenerator generator,
+                final RandomSource random,
+                final BoundingBox bounds,
+                final ChunkPos chunk,
+                final BlockPos pivot) {}
     }
 }

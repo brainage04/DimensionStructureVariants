@@ -20,13 +20,13 @@ import org.spongepowered.asm.mixin.injection.At;
 @Mixin(BlueIceFeature.class)
 abstract class BlueIceFeatureMixin {
     @WrapMethod(method = "place")
-    private boolean dimensionstructurevariants$guardShips(
-            WorldGenLevel level,
-            ChunkGenerator generator,
-            RandomSource random,
-            BlockPos origin,
-            Operation<Boolean> original) {
-        ShipIceGuard.Placement previous = ShipIceGuard.push(level, origin);
+    private boolean place$guardShips(
+            final WorldGenLevel level,
+            final ChunkGenerator generator,
+            final RandomSource random,
+            final BlockPos origin,
+            final Operation<Boolean> original) {
+        final ShipIceGuard.Placement previous = ShipIceGuard.push(level, origin);
         try {
             return original.call(level, generator, random, origin);
         } finally {
@@ -43,12 +43,12 @@ abstract class BlueIceFeatureMixin {
                                     "Lnet/minecraft/world/level/WorldGenLevel;"
                                             + "setBlock(Lnet/minecraft/core/BlockPos;"
                                             + "Lnet/minecraft/world/level/block/state/BlockState;I)Z"))
-    private boolean dimensionstructurevariants$skipShips(
-            WorldGenLevel level,
-            BlockPos pos,
-            BlockState state,
-            int flags,
-            Operation<Boolean> original) {
+    private boolean place$skipShips(
+            final WorldGenLevel level,
+            final BlockPos pos,
+            final BlockState state,
+            final int flags,
+            final Operation<Boolean> original) {
         return !ShipIceGuard.blocks(pos) && original.call(level, pos, state, flags);
     }
 }

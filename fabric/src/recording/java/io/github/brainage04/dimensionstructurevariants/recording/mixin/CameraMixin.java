@@ -18,13 +18,15 @@ abstract class CameraMixin {
     protected abstract void setRotation(float yRot, float xRot);
 
     @Inject(method = "alignWithEntity", at = @At("TAIL"))
-    private void dimensionstructurevariants$fly(float partialTicks, CallbackInfo ci) {
-        ShowcaseCamera.Pose pose = ShowcaseCamera.framePose();
-        if (pose == null) return;
-        setRotation(pose.yaw(), pose.pitch());
-        setPosition(pose.x(), pose.y(), pose.z());
+    private void dimensionstructurevariants$fly(final float partialTicks, final CallbackInfo ci) {
+        final ShowcaseCamera.Pose pose = ShowcaseCamera.framePose();
+        if (pose == null) {
+            return;
+        }
+        this.setRotation(pose.yaw(), pose.pitch());
+        this.setPosition(pose.x(), pose.y(), pose.z());
         // What the game's own camera holds now is what this frame is drawn from.
-        Camera camera = (Camera) (Object) this;
+        final Camera camera = (Camera) (Object) this;
         ShowcaseCamera.applied(
                 camera.position().x,
                 camera.position().y,

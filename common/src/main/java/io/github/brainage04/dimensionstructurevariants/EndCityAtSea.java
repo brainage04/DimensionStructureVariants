@@ -34,33 +34,40 @@ public final class EndCityAtSea extends Structure {
     /** Vanilla's five-by-five placement box: how far its corners lie from the start per axis. */
     private static final int BOX_OFFSET = 5;
 
-    public EndCityAtSea(StructureSettings settings) {
+    public EndCityAtSea(final StructureSettings settings) {
         super(settings);
     }
 
     @Override
-    protected Optional<GenerationStub> findGenerationPoint(GenerationContext context) {
-        int x = context.chunkPos().getBlockX(START_OFFSET_IN_CHUNK);
-        int z = context.chunkPos().getBlockZ(START_OFFSET_IN_CHUNK);
-        if (!context.couldValidBiomeExistInTerrainColumn(x, z)) return Optional.empty();
+    protected Optional<GenerationStub> findGenerationPoint(final GenerationContext context) {
+        final int x = context.chunkPos().getBlockX(START_OFFSET_IN_CHUNK);
+        final int z = context.chunkPos().getBlockZ(START_OFFSET_IN_CHUNK);
+        if (!context.couldValidBiomeExistInTerrainColumn(x, z)) {
+            return Optional.empty();
+        }
 
-        Rotation rotation = Rotation.getRandom(context.random());
-        BlockPos surface = lowestCorner(context, rotation, Heightmap.Types.WORLD_SURFACE_WG);
-        BlockPos floor = lowestCorner(context, rotation, Heightmap.Types.OCEAN_FLOOR_WG);
-        OptionalInt waterSurfaceY =
+        final Rotation rotation = Rotation.getRandom(context.random());
+        final BlockPos surface = lowestCorner(context, rotation, Heightmap.Types.WORLD_SURFACE_WG);
+        final BlockPos floor = lowestCorner(context, rotation, Heightmap.Types.OCEAN_FLOOR_WG);
+        final OptionalInt waterSurfaceY =
                 floor.getY() < surface.getY()
                         ? waterSurfaceOver(context, floor)
                         : OptionalInt.empty();
-        boolean wet = waterSurfaceY.isPresent();
-        if (!wet && surface.getY() < MINIMUM_GROUND_Y) return Optional.empty();
+        final boolean wet = waterSurfaceY.isPresent();
+        if (!wet && surface.getY() < MINIMUM_GROUND_Y) {
+            return Optional.empty();
+        }
 
         BlockPos origin = new BlockPos(x, wet ? floor.getY() : surface.getY(), z);
-        List<StructurePiece> pieces = Lists.newArrayList();
+        final List<StructurePiece> pieces = Lists.newArrayList();
         EndCityPieces.startHouseTower(
                 context.structureTemplateManager(), origin, rotation, pieces, context.random());
         if (wet) {
-            OptionalInt shift = EndShipMooring.moor(context, pieces, waterSurfaceY.getAsInt());
-            if (shift.isEmpty()) return Optional.empty();
+            final OptionalInt shift =
+                    EndShipMooring.moor(context, pieces, waterSurfaceY.getAsInt());
+            if (shift.isEmpty()) {
+                return Optional.empty();
+            }
             origin = origin.offset(0, shift.getAsInt(), 0);
         }
         return Optional.of(
@@ -72,8 +79,9 @@ public final class EndCityAtSea extends Structure {
      * water. A heightmap difference shows only that something that is not air lies over the floor:
      * a generator whose default fluid is lava, or any other block, has no sea.
      */
-    private static OptionalInt waterSurfaceOver(GenerationContext context, BlockPos corner) {
-        NoiseColumn column =
+    private static OptionalInt waterSurfaceOver(
+            final GenerationContext context, final BlockPos corner) {
+        final NoiseColumn column =
                 context.chunkGenerator()
                         .getBaseColumn(
                                 corner.getX(),
@@ -83,8 +91,10 @@ public final class EndCityAtSea extends Structure {
         for (int y = context.heightAccessor().getMaxY();
                 y >= context.heightAccessor().getMinY();
                 y--) {
-            BlockState state = column.getBlock(y);
-            if (state.isAir()) continue;
+            final BlockState state = column.getBlock(y);
+            if (state.isAir()) {
+                continue;
+            }
             return state.getFluidState().is(FluidTags.WATER)
                     ? OptionalInt.of(y)
                     : OptionalInt.empty();
@@ -98,7 +108,9 @@ public final class EndCityAtSea extends Structure {
      * {@code heightmap} as the y.
      */
     private static BlockPos lowestCorner(
-            GenerationContext context, Rotation rotation, Heightmap.Types heightmap) {
+            final GenerationContext context,
+            final Rotation rotation,
+            final Heightmap.Types heightmap) {
         int dx = BOX_OFFSET;
         int dz = BOX_OFFSET;
         if (rotation == Rotation.CLOCKWISE_90) {
@@ -109,21 +121,26 @@ public final class EndCityAtSea extends Structure {
         } else if (rotation == Rotation.COUNTERCLOCKWISE_90) {
             dz = -BOX_OFFSET;
         }
-        int x = context.chunkPos().getBlockX(START_OFFSET_IN_CHUNK);
-        int z = context.chunkPos().getBlockZ(START_OFFSET_IN_CHUNK);
+        final int x = context.chunkPos().getBlockX(START_OFFSET_IN_CHUNK);
+        final int z = context.chunkPos().getBlockZ(START_OFFSET_IN_CHUNK);
         BlockPos lowest = corner(context, heightmap, x, z);
         for (BlockPos candidate :
                 List.of(
                         corner(context, heightmap, x, z + dz),
                         corner(context, heightmap, x + dx, z),
                         corner(context, heightmap, x + dx, z + dz))) {
-            if (candidate.getY() < lowest.getY()) lowest = candidate;
+            if (candidate.getY() < lowest.getY()) {
+                lowest = candidate;
+            }
         }
         return lowest;
     }
 
     private static BlockPos corner(
-            GenerationContext context, Heightmap.Types heightmap, int x, int z) {
+            final GenerationContext context,
+            final Heightmap.Types heightmap,
+            final int x,
+            final int z) {
         return new BlockPos(
                 x,
                 context.chunkGenerator()

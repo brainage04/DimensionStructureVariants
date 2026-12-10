@@ -36,7 +36,7 @@ public final class DimensionStructureVariantsNeoForge {
         STRUCTURE_TYPES.register(EndCityAtSea.NAME, () -> EndCityAtSea.TYPE);
     }
 
-    public DimensionStructureVariantsNeoForge(IEventBus modBus) {
+    public DimensionStructureVariantsNeoForge(final IEventBus modBus) {
         DimensionStructureVariants.initialize();
         ShipBoxes.install(new NeoForgeShipBoxStorage(SHIP_BOXES));
         STRUCTURE_TYPES.register(modBus);

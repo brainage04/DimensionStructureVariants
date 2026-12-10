@@ -19,11 +19,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(ChunkGenerator.class)
 abstract class ChunkGeneratorMixin {
     @Inject(method = "createReferences", at = @At("TAIL"))
-    private void dimensionstructurevariants$recordShips(
-            WorldGenLevel level,
-            StructureManager structureManager,
-            ChunkAccess centerChunk,
-            CallbackInfo callback) {
+    private void createReferences$recordShips(
+            final WorldGenLevel level,
+            final StructureManager structureManager,
+            final ChunkAccess centerChunk,
+            final CallbackInfo callback) {
         ShipBoxes.record(structureManager, centerChunk);
     }
 }

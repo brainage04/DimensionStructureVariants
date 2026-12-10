@@ -19,8 +19,7 @@ abstract class RandomizableContainerBlockEntityMixin {
             method = "setLootTable(Lnet/minecraft/resources/ResourceKey;)V",
             at = @At("HEAD"),
             argsOnly = true)
-    private ResourceKey<LootTable> dimensionstructurevariants$swapLootTable(
-            ResourceKey<LootTable> table) {
+    private ResourceKey<LootTable> setLootTable$swapLootTable(final ResourceKey<LootTable> table) {
         return StructurePalettes.lootTable(table);
     }
 }

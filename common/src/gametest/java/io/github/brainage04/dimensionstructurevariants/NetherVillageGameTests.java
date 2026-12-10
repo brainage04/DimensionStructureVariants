@@ -56,39 +56,43 @@ public final class NetherVillageGameTests {
      * turns structures off), so the test gives each start to its chunk before the terrain around it
      * generates, as natural generation does, and places the pieces once the chunks are generated.
      */
-    public static void netherVillageFarmsUseSoulSandAndKeepComposters(GameTestHelper helper) {
-        ServerLevel nether = helper.getLevel().getServer().getLevel(Level.NETHER);
+    public static void netherVillageFarmsUseSoulSandAndKeepComposters(final GameTestHelper helper) {
+        final ServerLevel nether = helper.getLevel().getServer().getLevel(Level.NETHER);
         helper.assertTrue(nether != null, "The Nether must be loaded");
-        Holder<Structure> village =
+        final Holder<Structure> village =
                 nether.registryAccess()
                         .lookupOrThrow(Registries.STRUCTURE)
                         .getOrThrow(VILLAGE_NETHER);
-        List<StructureStart> starts = roofStarts(nether, village);
+        final List<StructureStart> starts = roofStarts(nether, village);
         helper.assertTrue(
                 starts.size() == VILLAGES,
                 "Expected " + VILLAGES + " Nether village starts, found " + starts.size());
 
-        List<ChunkPos> forced = new ArrayList<>();
+        final List<ChunkPos> forced = new ArrayList<>();
         for (StructureStart start : starts) {
-            List<ChunkPos> chunks = chunks(start.getBoundingBox());
+            final List<ChunkPos> chunks = chunks(start.getBoundingBox());
             for (ChunkPos chunk : chunks) {
                 nether.setChunkForced(chunk.x(), chunk.z(), true);
                 forced.add(chunk);
                 nether.getChunk(chunk.x(), chunk.z());
             }
-            for (ChunkPos chunk : chunks) place(nether, start, chunk);
+            for (ChunkPos chunk : chunks) {
+                place(nether, start, chunk);
+            }
         }
 
-        Counts counts = new Counts();
-        Set<BlockPos> composters = new HashSet<>();
-        Set<BlockPos> lava = new LinkedHashSet<>();
-        List<String> farmland = new ArrayList<>();
-        List<String> crops = new ArrayList<>();
+        final Counts counts = new Counts();
+        final Set<BlockPos> composters = new HashSet<>();
+        final Set<BlockPos> lava = new LinkedHashSet<>();
+        final List<String> farmland = new ArrayList<>();
+        final List<String> crops = new ArrayList<>();
         for (StructureStart start : starts) {
             count(nether, start, counts, composters, lava, farmland, crops);
         }
-        Set<BlockPos> withinReach = withinLavaReach(nether, lava, composters);
-        for (ChunkPos chunk : forced) nether.setChunkForced(chunk.x(), chunk.z(), false);
+        final Set<BlockPos> withinReach = withinLavaReach(nether, lava, composters);
+        for (ChunkPos chunk : forced) {
+            nether.setChunkForced(chunk.x(), chunk.z(), false);
+        }
 
         System.out.println(
                 "[DSV] Nether villages: "
@@ -138,29 +142,38 @@ public final class NetherVillageGameTests {
      * from the roof above the world origin, each handed to its chunk while that chunk has its
      * structure starts and nothing more, which is where natural generation keeps them.
      */
-    private static List<StructureStart> roofStarts(ServerLevel nether, Holder<Structure> village) {
-        ChunkGeneratorStructureState state = nether.getChunkSource().getGeneratorState();
+    private static List<StructureStart> roofStarts(
+            final ServerLevel nether, final Holder<Structure> village) {
+        final ChunkGeneratorStructureState state = nether.getChunkSource().getGeneratorState();
         RandomSpreadStructurePlacement placement = null;
         for (StructurePlacement candidate : state.getPlacementsForStructure(village)) {
-            if (candidate instanceof RandomSpreadStructurePlacement spread) placement = spread;
+            if (candidate instanceof RandomSpreadStructurePlacement spread) {
+                placement = spread;
+            }
         }
-        if (placement == null) throw new AssertionError("Nether villages need a random spread");
-        var generator = nether.getChunkSource().getGenerator();
-        var randomState = nether.getChunkSource().randomState();
-        var sampler =
+        if (placement == null) {
+            throw new AssertionError("Nether villages need a random spread");
+        }
+        final var generator = nether.getChunkSource().getGenerator();
+        final var randomState = nether.getChunkSource().randomState();
+        final var sampler =
                 randomState.createClimateSampler(SamplerContext.builder().enableCaches().build());
-        List<StructureStart> starts = new ArrayList<>();
-        int spacing = placement.spacing();
+        final List<StructureStart> starts = new ArrayList<>();
+        final int spacing = placement.spacing();
         for (int ring = 0; ring <= 24 && starts.size() < VILLAGES; ring++) {
             for (int rx = -ring; rx <= ring && starts.size() < VILLAGES; rx++) {
                 for (int rz = -ring; rz <= ring && starts.size() < VILLAGES; rz++) {
-                    if (Math.max(Math.abs(rx), Math.abs(rz)) != ring) continue;
-                    ChunkPos chunk =
+                    if (Math.max(Math.abs(rx), Math.abs(rz)) != ring) {
+                        continue;
+                    }
+                    final ChunkPos chunk =
                             placement.getPotentialStructureChunk(
                                     state.getLevelSeed(), rx * spacing, rz * spacing);
-                    if (!placement.isStructureChunk(state, chunk.x(), chunk.z())) continue;
+                    if (!placement.isStructureChunk(state, chunk.x(), chunk.z())) {
+                        continue;
+                    }
                     // The set holds the End village too; in the Nether only this one generates.
-                    StructureStart start =
+                    final StructureStart start =
                             village.value()
                                     .generate(
                                             village,
@@ -176,8 +189,10 @@ public final class NetherVillageGameTests {
                                             0,
                                             nether,
                                             biome -> village.value().biomes().contains(biome));
-                    if (!start.isValid()) continue;
-                    ChunkAccess origin =
+                    if (!start.isValid()) {
+                        continue;
+                    }
+                    final ChunkAccess origin =
                             nether.getChunkSource()
                                     .getChunk(
                                             chunk.x(),
@@ -196,8 +211,8 @@ public final class NetherVillageGameTests {
         return starts;
     }
 
-    private static List<ChunkPos> chunks(BoundingBox box) {
-        List<ChunkPos> chunks = new ArrayList<>();
+    private static List<ChunkPos> chunks(final BoundingBox box) {
+        final List<ChunkPos> chunks = new ArrayList<>();
         ChunkPos.rangeClosed(
                         ChunkPos.containing(new BlockPos(box.minX(), 0, box.minZ())),
                         ChunkPos.containing(new BlockPos(box.maxX(), 0, box.maxZ())))
@@ -205,7 +220,8 @@ public final class NetherVillageGameTests {
         return chunks;
     }
 
-    private static void place(ServerLevel level, StructureStart start, ChunkPos chunk) {
+    private static void place(
+            final ServerLevel level, final StructureStart start, final ChunkPos chunk) {
         start.placeInChunk(
                 level,
                 level.structureManager(),
@@ -223,15 +239,15 @@ public final class NetherVillageGameTests {
 
     /** Reads every block of every piece of {@code start} into the counts and the lists. */
     private static void count(
-            ServerLevel level,
-            StructureStart start,
-            Counts counts,
-            Set<BlockPos> composters,
-            Set<BlockPos> lava,
-            List<String> farmland,
-            List<String> crops) {
+            final ServerLevel level,
+            final StructureStart start,
+            final Counts counts,
+            final Set<BlockPos> composters,
+            final Set<BlockPos> lava,
+            final List<String> farmland,
+            final List<String> crops) {
         for (StructurePiece piece : start.getPieces()) {
-            BoundingBox box = piece.getBoundingBox();
+            final BoundingBox box = piece.getBoundingBox();
             for (BlockPos pos :
                     BlockPos.betweenClosed(
                             box.minX(),
@@ -240,7 +256,7 @@ public final class NetherVillageGameTests {
                             box.maxX(),
                             box.maxY(),
                             box.maxZ())) {
-                BlockState state = level.getBlockState(pos);
+                final BlockState state = level.getBlockState(pos);
                 if (state.is(Blocks.COMPOSTER)) {
                     counts.composters++;
                     composters.add(pos.immutable());
@@ -271,14 +287,18 @@ public final class NetherVillageGameTests {
      * ({@code ServerLevel.java:1941}), which is a question of who is nearby, not of the village.
      */
     private static Set<BlockPos> withinLavaReach(
-            ServerLevel level, Set<BlockPos> lava, Set<BlockPos> composters) {
-        Set<BlockPos> reach = new HashSet<>();
+            final ServerLevel level, final Set<BlockPos> lava, final Set<BlockPos> composters) {
+        final Set<BlockPos> reach = new HashSet<>();
         for (BlockPos source : lava) {
             for (BlockPos fire : firePositions(source)) {
-                if (!level.getBlockState(fire).isAir()) continue;
+                if (!level.getBlockState(fire).isAir()) {
+                    continue;
+                }
                 for (Direction direction : Direction.values()) {
-                    BlockPos neighbour = fire.relative(direction);
-                    if (composters.contains(neighbour)) reach.add(neighbour);
+                    final BlockPos neighbour = fire.relative(direction);
+                    if (composters.contains(neighbour)) {
+                        reach.add(neighbour);
+                    }
                 }
             }
         }
@@ -290,8 +310,8 @@ public final class NetherVillageGameTests {
      * burnable block at its own level, and after a second step two blocks up and two to either
      * side.
      */
-    private static List<BlockPos> firePositions(BlockPos lava) {
-        List<BlockPos> positions = new ArrayList<>();
+    private static List<BlockPos> firePositions(final BlockPos lava) {
+        final List<BlockPos> positions = new ArrayList<>();
         for (int dx = -1; dx <= 1; dx++) {
             for (int dz = -1; dz <= 1; dz++) {
                 positions.add(lava.offset(dx, 1, dz));
@@ -306,7 +326,7 @@ public final class NetherVillageGameTests {
     }
 
     /** The first few entries of a list, for an assertion message that names positions. */
-    private static List<String> first(List<String> positions) {
+    private static List<String> first(final List<String> positions) {
         return positions.subList(0, Math.min(8, positions.size()));
     }
 }

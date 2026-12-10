@@ -41,14 +41,16 @@ abstract class AmbientLoopKeeperMixin {
     private int dimensionstructurevariants$deadTicks;
 
     @Inject(method = "tick", at = @At("TAIL"))
-    private void dimensionstructurevariants$restartDroppedLoop(CallbackInfo ci) {
-        BiomeAmbientSoundsHandler.LoopSoundInstance instance =
+    private void dimensionstructurevariants$restartDroppedLoop(final CallbackInfo ci) {
+        final BiomeAmbientSoundsHandler.LoopSoundInstance instance =
                 this.previousLoopSound == null ? null : this.loopSounds.get(this.previousLoopSound);
         if (instance == null || instance.isStopped() || this.soundManager.isActive(instance)) {
             this.dimensionstructurevariants$deadTicks = 0;
             return;
         }
-        if (++this.dimensionstructurevariants$deadTicks < DEAD_TICKS_BEFORE_RESTART) return;
+        if (++this.dimensionstructurevariants$deadTicks < DEAD_TICKS_BEFORE_RESTART) {
+            return;
+        }
         this.dimensionstructurevariants$deadTicks = 0;
         this.loopSounds.remove(this.previousLoopSound);
         System.out.println(

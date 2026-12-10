@@ -28,23 +28,23 @@ import net.minecraft.world.level.levelgen.structure.StructureStart;
  */
 public final class ShipBoxes {
     /** Where a loader keeps the boxes of a chunk. */
-    public interface Storage {
+    public interface IStorage {
         /** The boxes recorded on {@code chunk}; empty when none were. */
         List<BoundingBox> get(ChunkAccess chunk);
 
         void set(ChunkAccess chunk, List<BoundingBox> boxes);
     }
 
-    private static Storage storage;
+    private static IStorage storage;
 
     private ShipBoxes() {}
 
     /** Sets the loader's storage, once, before any chunk generates. */
-    public static void install(Storage loaderStorage) {
+    public static void install(final IStorage loaderStorage) {
         storage = loaderStorage;
     }
 
-    public static List<BoundingBox> get(ChunkAccess chunk) {
+    public static List<BoundingBox> get(final ChunkAccess chunk) {
         return storage.get(chunk);
     }
 
@@ -52,21 +52,28 @@ public final class ShipBoxes {
      * Records on {@code chunk}, whose structure references were just made, the boxes of the ships
      * of the starts it references that intersect it.
      */
-    public static void record(StructureManager structures, ChunkAccess chunk) {
-        List<BoundingBox> boxes = new ArrayList<>();
-        ChunkPos pos = chunk.getPos();
+    public static void record(final StructureManager structures, final ChunkAccess chunk) {
+        final List<BoundingBox> boxes = new ArrayList<>();
+        final ChunkPos pos = chunk.getPos();
         for (Map.Entry<Structure, LongSet> entry : chunk.getAllReferences().entrySet()) {
-            if (!(entry.getKey() instanceof EndCityAtSea)) continue;
+            if (!(entry.getKey() instanceof EndCityAtSea)) {
+                continue;
+            }
             structures.fillStartsForStructure(
                     entry.getKey(), entry.getValue(), start -> addShips(start, pos, boxes));
         }
-        if (!boxes.isEmpty()) storage.set(chunk, List.copyOf(boxes));
+        if (!boxes.isEmpty()) {
+            storage.set(chunk, List.copyOf(boxes));
+        }
     }
 
-    private static void addShips(StructureStart start, ChunkPos chunk, List<BoundingBox> boxes) {
+    private static void addShips(
+            final StructureStart start, final ChunkPos chunk, final List<BoundingBox> boxes) {
         for (StructurePiece piece : start.getPieces()) {
-            if (!EndShipMooring.isShip(piece)) continue;
-            BoundingBox box = piece.getBoundingBox();
+            if (!EndShipMooring.isShip(piece)) {
+                continue;
+            }
+            final BoundingBox box = piece.getBoundingBox();
             if (box.intersects(
                             chunk.getMinBlockX(),
                             chunk.getMinBlockZ(),
