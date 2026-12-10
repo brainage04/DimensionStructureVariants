@@ -75,21 +75,18 @@ public final class StructureMobs {
 
     /**
      * The entity tag a template entity at {@code pos} becomes: a monster of the biome, standing
-     * where the template put the original, or empty where the biome has none. An entity that is no
-     * mob stays as it is.
+     * where the template put the original, or the template's own mob where the biome has none. An
+     * entity that is no mob stays as it is.
      */
     public static Optional<CompoundTag> biomeMob(LevelReader level, BlockPos pos, CompoundTag tag) {
         if (!isMob(tag)) return Optional.of(tag);
-        return monsterAt(level, pos)
-                .map(
-                        type -> {
-                            CompoundTag mob = new CompoundTag();
-                            mob.putString(
-                                    "id", BuiltInRegistries.ENTITY_TYPE.getKey(type).toString());
-                            mob.put("Pos", tag.get("Pos"));
-                            mob.putBoolean("PersistenceRequired", true);
-                            return mob;
-                        });
+        Optional<EntityType<?>> monster = monsterAt(level, pos);
+        if (monster.isEmpty()) return Optional.of(tag);
+        CompoundTag mob = new CompoundTag();
+        mob.putString("id", BuiltInRegistries.ENTITY_TYPE.getKey(monster.get()).toString());
+        mob.put("Pos", tag.get("Pos"));
+        mob.putBoolean("PersistenceRequired", true);
+        return Optional.of(mob);
     }
 
     /**
