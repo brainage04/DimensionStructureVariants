@@ -1,13 +1,11 @@
 # Palettes and placement rules
 
-The palette table, [`palettes.json`](../common/src/main/resources/dimensionstructurevariants/palettes.json), is bundled in the mod's jar and cannot be changed by a datapack.
-
 - Plains village: Nether and End.
 - Nether fortress: Overworld and End.
 - Bastion remnant: Overworld and End.
 - End city: Overworld and Nether.
 
-The mod keeps vanilla piece layouts and generation algorithms while targeting biomes in another dimension. Every variant substitutes vanilla blocks during placement, in the materials of the biome it stands in. The table, [`palettes.json`](common/src/main/resources/dimensionstructurevariants/palettes.json), is bundled in the mod's jar and cannot be changed by a datapack: one palette per structure and biome, and a default palette per structure for any other biome, such as a beach at the centre of an ocean bastion or a biome a datapack adds to the Nether.
+The mod keeps vanilla piece layouts and generation algorithms while targeting biomes in another dimension. Every variant substitutes vanilla blocks during placement, in the materials of the biome it stands in. The table, [`palettes.json`](../common/src/main/resources/dimensionstructurevariants/palettes.json), is bundled in the mod's jar and cannot be changed by a datapack: one palette per structure and biome, and a default palette per structure for any other biome, such as a beach at the centre of an ocean bastion or a biome a datapack adds to the Nether.
 
 Every palette also names the loot table of its chests, `dimensionstructurevariants:chests/<palette>` (for example `chests/fortress_ocean`), so an ocean fortress holds prismarine, nautilus shells and the heart of the sea instead of nether wart. The tables are data files in the mod's jar, and every chest a variant places carries its palette's table in place of the one its piece or template names. The mobs the fortress and the bastion place come from the biome they stand in: the throne room's spawner holds a monster from the biome's natural monster list instead of a blaze, and the bastion's piglins, piglin brutes, hoglins and lava basin spawner become monsters from that list too. A biome with no monster, such as the mushroom fields, gets no throne room spawner and no bastion mobs.
 

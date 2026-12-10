@@ -23,18 +23,6 @@ DimensionStructureVariants is a server-side Fabric and NeoForge mod for Minecraf
 - Java 25+
 - [Fabric Loader](https://fabricmc.net/use/) 0.19.5+ with [Fabric API](https://modrinth.com/mod/fabric-api) ([download the latest release](https://modrinth.com/mod/fabric-api/versions)), or [NeoForge](https://neoforged.net/) 26.3.0.99+
 
-## Commands
-
-No commands
-
-## Config
-
-No config
-
-## Compatibility
-
-No known incompatibilities
-
 ## Documentation
 
 - [Building and GameTests](https://github.com/brainage04/MinecraftModConventions/blob/main/docs/GRADLE_RUN_TASKS.md)
