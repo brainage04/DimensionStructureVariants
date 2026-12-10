@@ -385,7 +385,8 @@ public final class LootAndMobGameTests {
 
     /**
      * The bastion's own mobs (piglins, brutes and hoglins) and the magma cube spawner of its lava
-     * basin become monsters of the biome; in a biome with no monster none is placed.
+     * basin become monsters of the biome; in a biome with no monster the mobs stay the piglins,
+     * brutes and hoglins the templates hold and the basin has no spawner.
      */
     public static void bastionMobsAreTheBiomesMonsters(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
@@ -400,6 +401,9 @@ public final class LootAndMobGameTests {
         }
         helper.runAfterDelay(CHUNK_PROMOTION_TICKS, () -> checkBastionMobs(helper, level, cases));
     }
+
+    private static final List<String> VANILLA_BASTION_MOBS =
+            List.of("piglin", "piglin_brute", "hoglin");
 
     private static BlockPos mobOrigin(int row) {
         return new BlockPos(4000 + row * MOB_ROW_SPACING, 70, 4000);
@@ -453,22 +457,21 @@ public final class LootAndMobGameTests {
                                     at, at.offset(template.getSize()).offset(-1, -1, -1));
                     List<Mob> mobs = placedMobs(level, AABB.of(box).inflate(1.0D));
                     for (Mob mob : mobs) {
+                        String placed = BuiltInRegistries.ENTITY_TYPE.getKey(mob.getType()).getPath();
                         helper.assertTrue(
-                                monsters.contains(mob.getType()),
+                                monsters.isEmpty()
+                                        ? VANILLA_BASTION_MOBS.contains(placed)
+                                        : monsters.contains(mob.getType()),
                                 where
                                         + ": "
                                         + name
                                         + " placed "
                                         + mob.getType()
                                         + ", not one of "
-                                        + monsters);
+                                        + (monsters.isEmpty() ? VANILLA_BASTION_MOBS : monsters));
                         mob.discard();
                     }
-                    if (monsters.isEmpty()) {
-                        helper.assertTrue(
-                                mobs.isEmpty(),
-                                where + ": " + name + " placed a mob in a biome with no monster");
-                    } else if (name.startsWith("mobs/")) {
+                    if (name.startsWith("mobs/")) {
                         helper.assertTrue(
                                 mobs.size() == 1,
                                 where + ": " + name + " must place one mob, got " + mobs.size());
