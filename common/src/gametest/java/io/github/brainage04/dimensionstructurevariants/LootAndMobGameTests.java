@@ -457,7 +457,8 @@ public final class LootAndMobGameTests {
                                     at, at.offset(template.getSize()).offset(-1, -1, -1));
                     List<Mob> mobs = placedMobs(level, AABB.of(box).inflate(1.0D));
                     for (Mob mob : mobs) {
-                        String placed = BuiltInRegistries.ENTITY_TYPE.getKey(mob.getType()).getPath();
+                        String placed =
+                                BuiltInRegistries.ENTITY_TYPE.getKey(mob.getType()).getPath();
                         helper.assertTrue(
                                 monsters.isEmpty()
                                         ? VANILLA_BASTION_MOBS.contains(placed)
