@@ -50,24 +50,42 @@ public final class EndShipMooring {
     }
 
     /**
+     * The floor y of the bridge end that is the city's archway at the water: the highest one at or
+     * under {@code waterSurfaceY}, else the lowest one above it. Empty when there is none.
+     */
+    public static OptionalInt archwayFloor(
+            List<? extends StructurePiece> pieces, int waterSurfaceY) {
+        Integer below = null;
+        Integer above = null;
+        for (StructurePiece piece : pieces) {
+            if (!isBridgeEnd(piece)) continue;
+            int floor = piece.getBoundingBox().minY();
+            if (floor <= waterSurfaceY) {
+                if (below == null || floor > below) below = floor;
+            } else if (above == null || floor < above) {
+                above = floor;
+            }
+        }
+        if (below != null) return OptionalInt.of(below);
+        return above == null ? OptionalInt.empty() : OptionalInt.of(above);
+    }
+
+    /**
      * How far the whole city moves in y, ship and gate arm rigidly: the ship's keel goes {@link
      * #SHIP_DRAFT} under the topmost water block, then the city is raised toward the sea until the
-     * floor of its lowest bridge end (the archway at the bottom of the stairs from the water) is
-     * level with the topmost water block, or the keel is only {@link #MIN_KEEL_DEPTH} under it.
-     * Empty when the city has no ship.
+     * floor of its {@linkplain #archwayFloor archway} is level with the topmost water block, or the
+     * keel is only {@link #MIN_KEEL_DEPTH} under it. Empty when the city has no ship.
      */
     public static OptionalInt shift(List<? extends StructurePiece> pieces, int waterSurfaceY) {
         Integer keel = null;
-        Integer archFloor = null;
         for (StructurePiece piece : pieces) {
-            int minY = piece.getBoundingBox().minY();
-            if (isShip(piece)) keel = minY;
-            if (isBridgeEnd(piece) && (archFloor == null || minY < archFloor)) archFloor = minY;
+            if (isShip(piece)) keel = piece.getBoundingBox().minY();
         }
         if (keel == null) return OptionalInt.empty();
         int dy = waterSurfaceY - SHIP_DRAFT - keel;
-        if (archFloor == null) return OptionalInt.of(dy);
-        int toSea = waterSurfaceY - (archFloor + dy);
+        OptionalInt arch = archwayFloor(pieces, waterSurfaceY - dy);
+        if (arch.isEmpty()) return OptionalInt.of(dy);
+        int toSea = waterSurfaceY - (arch.getAsInt() + dy);
         int raise = Math.max(0, Math.min(toSea, SHIP_DRAFT - MIN_KEEL_DEPTH));
         return OptionalInt.of(dy + raise);
     }

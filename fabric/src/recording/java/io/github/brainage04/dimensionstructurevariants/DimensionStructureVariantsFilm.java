@@ -3146,9 +3146,8 @@ public final class DimensionStructureVariantsFilm {
                 build.start.getPieces()) {
             int minY = piece.getBoundingBox().minY();
             if (EndShipMooring.isShip(piece)) keel = minY;
-            if (EndShipMooring.isBridgeEnd(piece) && (arch == null || minY < arch)) arch = minY;
         }
-        if (keel == null || arch == null) return;
+        if (keel == null) return;
         BlockPos centre = build.startBox.getCenter();
         int sea = build.level.getMaxY();
         while (sea > build.level.getMinY()
@@ -3157,6 +3156,9 @@ public final class DimensionStructureVariantsFilm {
                         .is(net.minecraft.tags.FluidTags.WATER)) {
             sea--;
         }
+        java.util.OptionalInt archFloor = EndShipMooring.archwayFloor(build.start.getPieces(), sea);
+        if (archFloor.isEmpty()) return;
+        arch = archFloor.getAsInt();
         int keelDepth = sea - keel;
         int raise = EndShipMooring.SHIP_DRAFT - keelDepth;
         System.out.println(

@@ -467,23 +467,7 @@ public final class EndCityAtSeaGameTests {
         helper.assertTrue(
                 keelDepth >= EndShipMooring.MIN_KEEL_DEPTH && keelDepth <= SHIP_DRAFT,
                 what + " ship keel must be 1 to 3 blocks under the water, got " + keelDepth);
-        OptionalInt arch =
-                got.stream()
-                        .filter(piece -> piece.getBoundingBox().minY() <= sea)
-                        .filter(
-                                piece ->
-                                        piece
-                                                        instanceof
-                                                        io.github.brainage04
-                                                                        .dimensionstructurevariants
-                                                                        .mixin
-                                                                        .TemplateStructurePieceAccess
-                                                                access
-                                                && EndShipMooring.BRIDGE_END_TEMPLATE.equals(
-                                                        access
-                                                                .dimensionstructurevariants$templateLocation()))
-                        .mapToInt(piece -> piece.getBoundingBox().minY())
-                        .min();
+        OptionalInt arch = EndShipMooring.archwayFloor(got, sea);
         if (arch.isEmpty()) return;
         helper.assertTrue(
                 arch.getAsInt() == sea || keelDepth == EndShipMooring.MIN_KEEL_DEPTH,
