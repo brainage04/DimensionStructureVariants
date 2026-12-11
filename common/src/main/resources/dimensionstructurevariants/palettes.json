@@ -434,7 +434,7 @@
         "bricks": "minecraft:cut_sandstone",
         "bricks_cracked": "minecraft:sandstone",
         "chiseled": "minecraft:chiseled_sandstone",
-        "gilded": "minecraft:sea_lantern",
+        "gilded": {"minecraft:gold_block": 1, "minecraft:raw_gold_block": 1},
         "gold": "minecraft:sea_lantern",
         "brick_stairs": "minecraft:sandstone_stairs",
         "polished_stairs": "minecraft:smooth_sandstone_stairs",
@@ -450,7 +450,7 @@
         "smooth_basalt": "minecraft:sandstone",
         "fill": "minecraft:sand",
         "floor": "minecraft:sand",
-        "lamp": "minecraft:sea_lantern",
+        "lamp": "minecraft:glowstone",
         "liquid": "minecraft:water",
         "glass": "minecraft:brain_coral_block"
       }
