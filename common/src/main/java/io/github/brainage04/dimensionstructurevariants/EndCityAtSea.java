@@ -21,6 +21,7 @@ public final class EndCityAtSea extends Structure {
     public static final MapCodec<EndCityAtSea> CODEC = simpleCodec(EndCityAtSea::new);
     public static final StructureType<EndCityAtSea> TYPE = () -> CODEC;
 
+    // Vanilla End city floor gate and 5x5 box offset (EndCityStructure.java:17,34).
     private static final int MINIMUM_GROUND_Y = 60;
 
     private static final int START_OFFSET_IN_CHUNK = 7;

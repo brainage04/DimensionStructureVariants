@@ -21,8 +21,6 @@ import org.spongepowered.asm.mixin.Unique;
 
 @Mixin(StructureTemplate.class)
 abstract class StructureTemplateMixin {
-    // Vanilla placeInWorld calls the 5-arg overload and NeoForge calls the 6-arg overload, so wrap
-    // both.
     @WrapMethod(method = "createEntityIgnoreException")
     private static Optional<Entity> createEntityIgnoreException$biomeMob(
             final ProblemReporter reporter,
@@ -40,6 +38,7 @@ abstract class StructureTemplateMixin {
                 .flatMap(mob -> original.call(reporter, level, mob));
     }
 
+    // Wrap both vanilla 5-arg and NeoForge 6-arg processBlockInfos overloads.
     @WrapMethod(
             method =
                     "processBlockInfos(Lnet/minecraft/world/level/ServerLevelAccessor;"

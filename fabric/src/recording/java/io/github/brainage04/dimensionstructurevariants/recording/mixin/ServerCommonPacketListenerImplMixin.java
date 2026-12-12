@@ -12,8 +12,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-// Keepalive replies arrive late during long server tasks and vanilla drops after 15s
-// (ServerCommonPacketListenerImpl.java:80-87, Connection.java:433).
+// Vanilla drops late keepalives at 15s (ServerCommonPacketListenerImpl.java:80-87,121-123).
 @Mixin(ServerCommonPacketListenerImpl.class)
 abstract class ServerCommonPacketListenerImplMixin {
     @Shadow private boolean keepAlivePending;
@@ -42,6 +41,7 @@ abstract class ServerCommonPacketListenerImplMixin {
     private void dimensionstructurevariants$ignoreLateKeepAlive(
             final ServerCommonPacketListenerImpl listener, final Component reason) {}
 
+    // Drop spear hurt flashes: 26.3 copied connection registry omits the spear damage type.
     @Inject(
             method =
                     "send(Lnet/minecraft/network/protocol/Packet;Lio/netty/channel/ChannelFutureListener;)V",
