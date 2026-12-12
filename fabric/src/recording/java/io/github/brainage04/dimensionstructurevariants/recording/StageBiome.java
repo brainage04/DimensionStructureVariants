@@ -5,12 +5,8 @@ import net.minecraft.core.Holder;
 import net.minecraft.world.level.biome.Biome;
 import org.jetbrains.annotations.Nullable;
 
-/**
- * The biome the camera sees wherever the client has no chunk. The recording loads only the
- * structure's chunks, so the camera orbits over unloaded ground, where the client answers with the
- * plains biome (LevelReader.java:63 and ClientLevel.java:1002) and its fog and sky colours fade
- * into the plains' as the camera moves. A film stage sets its own biome here instead.
- */
+// Unloaded client chunks default to plains (LevelReader.java:63, ClientLevel.java:1002), fading sky
+// and fog colours.
 public final class StageBiome {
     private static final AtomicReference<@Nullable Holder<Biome>> BIOME = new AtomicReference<>();
 

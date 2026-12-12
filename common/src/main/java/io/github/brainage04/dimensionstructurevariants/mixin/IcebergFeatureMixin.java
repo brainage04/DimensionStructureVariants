@@ -14,12 +14,6 @@ import net.minecraft.world.level.levelgen.feature.IcebergFeature;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
-/**
- * An iceberg writes nothing into the box of an End city's ship ({@link ShipIceGuard}). Every block
- * it sets goes through {@code Feature.setBlock}: the body ({@code setIcebergBlock}), the smoothing
- * that turns hanging ice into air and clears the block above it ({@code smooth}), the cut-out
- * ({@code carve}) and the floating snow ({@code removeFloatingSnowLayer}).
- */
 @Mixin(IcebergFeature.class)
 abstract class IcebergFeatureMixin {
     @WrapMethod(method = "place")

@@ -1,4 +1,3 @@
-"""Interact only with the owned :205 display after verifying its audio sink."""
 from pathlib import Path
 import os, subprocess, sys, time
 D = Path(__file__).resolve().parents[1]

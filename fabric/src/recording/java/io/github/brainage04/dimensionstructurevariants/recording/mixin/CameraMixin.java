@@ -8,7 +8,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Puts the recording's camera where {@link ShowcaseCamera} says, every frame. */
 @Mixin(Camera.class)
 abstract class CameraMixin {
     @Shadow
@@ -25,7 +24,6 @@ abstract class CameraMixin {
         }
         this.setRotation(pose.yaw(), pose.pitch());
         this.setPosition(pose.x(), pose.y(), pose.z());
-        // What the game's own camera holds now is what this frame is drawn from.
         final Camera camera = (Camera) (Object) this;
         ShowcaseCamera.applied(
                 camera.position().x,

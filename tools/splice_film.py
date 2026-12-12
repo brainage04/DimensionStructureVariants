@@ -1,14 +1,4 @@
 #!/usr/bin/env python3
-"""Replaces one stage of a cut film with the same stage cut from another recording.
-
-usage: splice_film.py FILM.mp4 SIDECAR.json STAGE_FILM.mp4 STAGE_SIDECAR.json OUT.mp4 OUT_SIDECAR.json
-
-STAGE_FILM and STAGE_SIDECAR are what cut_film.py wrote for a recording of that one stage (DSV_STAGES),
-so the replacement went through the same cut, with the same refusals, as every other stage. The stage
-is found by its id in both sidecars and must have the same number of frames in both. The frames of the
-other stages are decoded and encoded again with the cut's encoder settings, so they are one encode
-generation older than the replacement.
-"""
 import json
 import subprocess
 import sys

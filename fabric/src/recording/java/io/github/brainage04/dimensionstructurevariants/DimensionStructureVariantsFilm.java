@@ -112,45 +112,16 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 
-/**
- * Films every structure variant the mod adds in each group of biomes that looks different, one
- * 4-second shot each, ordered by dimension (Overworld, Nether, End), then structure, then biome
- * group. The client GameTest names the variants; their biomes come from the registry at runtime.
- *
- * <p>Stages are built one at a time while the client looks at the previous one: the structure is
- * placed, the biome is filled around it and the ground matched to it, natural spawning and the
- * structure's spawners then run with the player in creative mode (spectators do not count for
- * spawning), and the server is frozen until the shot. The camera rehearses the shot off screen
- * until a whole pass builds no new section; the filmed pass must then build and lose none.
- *
- * <p>Every shot holds the Overworld clock at noon with Night Vision on the camera player, and
- * circles the structure twice per shot at a fixed distance, descending from looking 60 degrees down
- * at the centre to looking level from the structure's ground level, as one function of the film's
- * frame number ({@link CameraPlan}). The first half shows the vanilla blocks; at frame 60, the
- * 2-second mark, the camera and the game stop off camera while the palette goes in, and the second
- * half carries on from the next frame of the same path. {@code STAGE_START} and {@code STAGE_END}
- * with a wall-clock time mark each half (the second one's id ends in {@code /on}), and the
- * delivered video is cut to them.
- */
 @SuppressWarnings("UnstableApiUsage")
 public final class DimensionStructureVariantsFilm {
-    /** The Nether fog end the test mod's dimension type sets, in blocks (vanilla: 96). */
     private static final double FOG_END_NETHER = 220.0D;
 
-    /** The pop-in check runs every this many ticks of the shot. */
     private static final int CHECK_INTERVAL = 4;
 
-    /**
-     * The most client ticks a shot may take. The harness runs about one game tick per drawn frame
-     * (the recorded film's timing lines read 122 ticks for 121 frames), so the shot's 121 frames
-     * take about 122 ticks; the rest is room for a client that draws a frame in more than one tick.
-     */
     private static final int MAX_SHOT_TICKS = 140;
 
-    /** Client ticks after a half's last frame before the recorder's drop count is read. */
     private static final int CAPTURE_SETTLE_TICKS = 4;
 
-    /** Pieces of fewer blocks than this that touch nothing else are removed. */
     private static final int MIN_PIECE_BLOCKS = 40;
 
     private static final int STAGE_PADDING = 2;
@@ -162,7 +133,6 @@ public final class DimensionStructureVariantsFilm {
 
     private static final int STABLE_TICKS = 20;
 
-    /** Blocks a structure may float above the flat world's ground before it is moved onto it. */
     private static final int FOUNDATION_DEPTH = 8;
 
     private static final int MAX_SHIP_LAYOUTS = 256;
@@ -173,15 +143,10 @@ public final class DimensionStructureVariantsFilm {
     private static final double SEA_CAMERA_CLEARANCE = 0.5D;
     private static final int FLOOD_PADDING = STAGE_PADDING;
 
-    /**
-     * The ticket radius of the padding chunks: level FULL - 1 is block-ticking, the lowest level at
-     * which a chunk is sent to the client. The chunks one ring further out load as FULL for it.
-     */
     private static final int PADDING_TICKET_RADIUS = 1;
 
     private static final int LOAD_TIMEOUT_TICKS = 6000;
 
-    /** How far the camera stays from every block of the structure (and the End's islands). */
     private static final double REQUIRED_CLEARANCE = 10.0D;
 
     private static final double DETAIL_DISTANCE_BLOCKS = 12.0D;
@@ -189,66 +154,45 @@ public final class DimensionStructureVariantsFilm {
     private static final double DETAIL_MIN_DISTANCE_BLOCKS = 2.0D;
     private static final double DETAIL_DISTANCE_STEP_BLOCKS = 2.0D;
 
-    /** Chunks loaded and fed to the GameTest server in one task, so no task blocks for long. */
     private static final int CHUNK_BATCH = 96;
 
     private static final long NOON = 6000L;
     private static final long MIDNIGHT = 18000L;
     private static final long DAY = 24000L;
 
-    /** Ticks of natural spawning in daylight (one creature pass runs every 400 ticks). */
     private static final int DAY_SPAWN_TICKS = 400;
 
-    /** Ticks of natural spawning at night (Overworld only). */
     private static final int NIGHT_SPAWN_TICKS = 200;
 
-    /**
-     * Ticks the player stays beside each spawner: the first spawn comes after 20 ticks and the next
-     * after 200 to 800 more, so this sees one or two of them.
-     */
     private static final int SPAWNER_TICKS = 240;
 
-    /** Radii the camera search tries, 6 blocks apart, from the one that frames the structure. */
     private static final int ORBIT_ROUNDS = 16;
 
-    /**
-     * Bastion piglins and hoglins convert after 300 ticks outside the Nether (vanilla). Spawning
-     * before a bastion shot may take this many of them, so the shot's 80 ends before any convert.
-     */
     private static final int BASTION_SPAWN_BUDGET = 180;
 
-    /** The player watches from this far above the structure's top. */
     private static final int WATCH_HEIGHT = 30;
 
-    /** Distance between the stages of one dimension. */
     private static final int OVERWORLD_SPACING = 4096;
 
     private static final int NETHER_SPACING = 2048;
     private static final int END_SPACING = 1600;
 
-    /** Problems found while filming; reported after the last stage. */
     private static final List<String> PROBLEMS = new ArrayList<>();
 
-    /** Item entities that mobs dropped as they died, removed before each shot. */
     private static final Set<UUID> MOB_DROPS = new HashSet<>();
 
-    /** Entities the vanilla pieces add while {@link #showVanilla} places them, for removal. */
     private static final List<Entity> PLACED_AGAIN = new ArrayList<>();
 
     private static boolean placingVanilla;
 
-    /** Item entities added to a server level in the current server tick. */
     private static final List<ItemEntity> NEW_ITEMS = new ArrayList<>();
 
-    /** The client GameTest profile CI asks for: one stage of each structure. */
     private static final String SMOKE_PROFILE = "smoke";
 
-    /** The panel's line while the shot shows the vanilla blocks, and once the palette is on. */
     private static final String PALETTE_OFF = "Palette off: the structure's vanilla blocks";
 
     private static final String PALETTE_ON = "Palette on: the blocks of this biome";
 
-    /** What a shot's second half, with the palette on, adds to the stage id in its markers. */
     private static final String PALETTE_HALF = "/on";
 
     private static volatile ChunkRange stageWindow;
@@ -288,14 +232,12 @@ public final class DimensionStructureVariantsFilm {
         stageWindow = range;
     }
 
-    /** The flags every block write of the palette switch carries: the client learns each block. */
     private static final int SWITCH_FLAGS =
             Block.UPDATE_CLIENTS
                     | Block.UPDATE_KNOWN_SHAPE
                     | Block.UPDATE_SUPPRESS_DROPS
                     | Block.UPDATE_SKIP_BLOCK_ENTITY_SIDEEFFECTS;
 
-    /** Ticks the changed blocks take to reach the client after the palette switch. */
     private static final int SWITCH_ARRIVAL_TICKS = 4;
 
     private enum EnumDimension {
@@ -315,7 +257,6 @@ public final class DimensionStructureVariantsFilm {
         }
     }
 
-    /** What the flat Overworld's grass top becomes around a stage. */
     private enum EnumGround {
         NATURAL(null, null),
         SAND(Blocks.SAND, null),
@@ -335,10 +276,6 @@ public final class DimensionStructureVariantsFilm {
         }
     }
 
-    /**
-     * Overworld biomes that look the same on the flat ground: same ground block, about the same
-     * grass, water and sky colour. Every Overworld biome must be in exactly one group.
-     */
     private record Group(String id, EnumGround ground, List<String> biomes) {}
 
     private static final List<Group> OVERWORLD_GROUPS =
@@ -412,7 +349,6 @@ public final class DimensionStructureVariantsFilm {
                             EnumGround.ICE,
                             List.of("frozen_ocean", "deep_frozen_ocean")));
 
-    /** The one ocean each Overworld variant is filmed in: the plain ocean for all three. */
     private static final Map<String, String> FILMED_OCEAN =
             Map.of(
                     "bastion_overworld", "ocean",
@@ -421,7 +357,6 @@ public final class DimensionStructureVariantsFilm {
 
     private static final Set<String> OCEAN_GROUPS = Set.of("warm_ocean", "ocean", "frozen_ocean");
 
-    /** Every Nether and End biome is its own group, in this order. */
     private static final List<String> NETHER_BIOMES =
             List.of(
                     "nether_wastes",
@@ -433,10 +368,6 @@ public final class DimensionStructureVariantsFilm {
     private static final List<String> END_BIOMES =
             List.of("the_end", "end_highlands", "end_midlands", "end_barrens", "small_end_islands");
 
-    /**
-     * One shot: a variant in one biome group. {@code biome} is the group's biome the stage is
-     * filled with; {@code members} are the variant's biomes the group stands for.
-     */
     private record Stage(
             String id,
             String variant,
@@ -471,18 +402,13 @@ public final class DimensionStructureVariantsFilm {
 
     private DimensionStructureVariantsFilm() {}
 
-    /** Films every variant in {@code variants}, the registry keys of the mod's structures. */
     public static void run(
             final ClientGameTestContext context, final List<ResourceKey<Structure>> variants) {
         trackMobDrops();
         final Properties serverProperties = ClientGameTestServers.flatServerProperties();
         serverProperties.setProperty("view-distance", Integer.toString(START_DISTANCE));
-        // Software rendering can keep a client tick, and so the server waiting for it, busy for
-        // more than the watchdog's minute.
         serverProperties.setProperty("max-tick-time", "-1");
         serverProperties.setProperty("simulation-distance", Integer.toString(SIMULATION_DISTANCE));
-        // Mobs are tracked from the player, who watches from the structure's centre; the camera
-        // circles up to a few hundred blocks away.
         serverProperties.setProperty("entity-broadcast-range-percentage", "500");
         ClientGameTestServers.withDedicatedServer(
                 context,
@@ -495,32 +421,17 @@ public final class DimensionStructureVariantsFilm {
                                             List.of(
                                                     "gamerule advance_time false",
                                                     "gamerule advance_weather false",
-                                                    // The sprint report and advancements for
-                                                    // entering the Nether and the End would
-                                                    // reach the player's chat on camera.
                                                     "gamerule send_command_feedback false",
                                                     "gamerule show_advancement_messages false",
                                                     "gamerule spectators_generate_chunks false",
                                                     "weather clear",
                                                     "gamerule max_block_modifications 2147483647",
-                                                    // The client GameTest world starts with
-                                                    // spawning off.
                                                     "gamerule spawn_mobs true",
                                                     "gamerule spawn_monsters true",
                                                     "gamerule spawner_blocks_work true",
-                                                    // Natural generation places plants after
-                                                    // structures; a structure placed into a
-                                                    // live world strands chorus plants and
-                                                    // flowers, which break and would litter the
-                                                    // stage. Containers spill whatever this rule
-                                                    // says, so the loot check still holds.
                                                     "gamerule block_drops false")) {
                                         run(minecraftServer, command);
                                     }
-                                    // Each level's monster switch is spawn_mobs and
-                                    // spawn_monsters, but the game recomputes it only when
-                                    // spawn_monsters changes, so turning spawn_mobs on leaves
-                                    // monsters off without this.
                                     minecraftServer.updateMobSpawningFlags();
                                     setDayTime(minecraftServer, NOON);
                                     System.out.println(
@@ -534,12 +445,8 @@ public final class DimensionStructureVariantsFilm {
                     context.runOnClient(
                             client -> {
                                 StageCaptionPanel.register();
-                                // Without occlusion culling every section in range is drawn
-                                // whatever the camera did in the last ticks.
                                 client.smartCull = false;
                                 client.options.chunkSectionFadeInTime().set(0.0D);
-                                // Mobs are drawn out to 64 blocks times their size by default; the
-                                // shot starts much farther out.
                                 client.options.entityDistanceScaling().set(5.0D);
                             });
                     server.runOnServer(
@@ -579,15 +486,6 @@ public final class DimensionStructureVariantsFilm {
         }
     }
 
-    // ------------------------------------------------------------------------------------------
-    // The stages
-    // ------------------------------------------------------------------------------------------
-
-    /**
-     * Records the items a mob drops as it dies: LivingEntity.die adds its loot to the level and
-     * then fires AFTER_DEATH in the same server tick, so the items added in that tick around the
-     * mob are its drops.
-     */
     private static void trackMobDrops() {
         ServerEntityEvents.ENTITY_LOAD.register(
                 (entity, level) -> {
@@ -610,10 +508,6 @@ public final class DimensionStructureVariantsFilm {
         ServerTickEvents.END_SERVER_TICK.register(minecraftServer -> NEW_ITEMS.clear());
     }
 
-    /**
-     * Every stage, or those whose id or variant is named in {@code DSV_STAGES}. Without {@code
-     * DSV_STAGES}, the smoke profile CI runs takes one stage of each structure.
-     */
     private static List<Stage> activeStages(
             final MinecraftServer server, final List<ResourceKey<Structure>> variants) {
         final List<Stage> all = allStages(server, variants);
@@ -629,10 +523,6 @@ public final class DimensionStructureVariantsFilm {
                 .toList();
     }
 
-    /**
-     * One stage of each structure (bastion, end city, fortress, village), first in a dimension no
-     * earlier pick covers, so the smoke run still visits all three dimensions.
-     */
     private static List<Stage> smokeStages(final List<Stage> all) {
         final Set<String> structures = new HashSet<>();
         final Set<EnumDimension> dimensions = EnumSet.noneOf(EnumDimension.class);
@@ -652,7 +542,6 @@ public final class DimensionStructureVariantsFilm {
         return all.stream().filter(picked::contains).toList();
     }
 
-    /** The structure a stage's variant moves, such as end_city for end_city_nether. */
     private static String structureOf(final Stage stage) {
         return stage.variant().substring(0, stage.variant().lastIndexOf('_'));
     }
@@ -687,7 +576,6 @@ public final class DimensionStructureVariantsFilm {
         }
         final List<Stage> stages = new ArrayList<>();
         final Map<EnumDimension, Integer> ordinals = new HashMap<>();
-        // One End stage per variant stands for its biome groups: the End has no other materials.
         final Set<String> filmedEnd = new HashSet<>();
         for (Map.Entry<Key, List<ResourceKey<Biome>>> entry : byGroup.entrySet()) {
             final Key key = entry.getKey();
@@ -752,7 +640,6 @@ public final class DimensionStructureVariantsFilm {
         return index;
     }
 
-    /** Where a biome stands in its group, so the group's first biome is the one filmed. */
     private static int memberIndex(final EnumDimension dimension, final String path) {
         return switch (dimension) {
             case OVERWORLD -> {
@@ -769,10 +656,6 @@ public final class DimensionStructureVariantsFilm {
         };
     }
 
-    /**
-     * Every biome in which the stage's variant wears the palette the shot shows, in the order of
-     * the stages: the biomes the shot stands for.
-     */
     private static List<String> sharingBiomes(final MinecraftServer server, final Stage stage) {
         final Identifier id = DimensionStructureVariants.of(stage.variant());
         final Structure structure =
@@ -823,11 +706,6 @@ public final class DimensionStructureVariantsFilm {
         return name.toString();
     }
 
-    // ------------------------------------------------------------------------------------------
-    // Building a stage
-    // ------------------------------------------------------------------------------------------
-
-    /** What a stage needs once it is built. */
     private record Prepared(
             BoundingBox occupied,
             int groundY,
@@ -841,10 +719,6 @@ public final class DimensionStructureVariantsFilm {
             BlockPos watch,
             Swap swap) {}
 
-    /**
-     * What the shot switches to halfway: the blocks the mod built in {@code box}, x fastest, then
-     * z, then y. The shot opens on the same pieces in their vanilla blocks.
-     */
     private record Swap(
             BoundingBox box,
             BlockState[] palette,
@@ -853,7 +727,6 @@ public final class DimensionStructureVariantsFilm {
             List<BlockPos> endRods,
             List<BlockPos> ladders) {}
 
-    /** The parts of a stage that are found one server task after the other. */
     private static final class Build {
         ServerLevel level;
         Holder.Reference<Structure> structure;
@@ -864,13 +737,10 @@ public final class DimensionStructureVariantsFilm {
         int groundY;
         ChunkRange padded;
 
-        /** The chunks flooded before the structure was placed, or null. */
         ChunkRange flooded;
 
-        /** The sea level of the flooded chunks. */
         int seaY;
 
-        /** Chunks held loaded until the stage is released. */
         final List<ChunkPos> forced = new ArrayList<>();
     }
 
@@ -880,9 +750,6 @@ public final class DimensionStructureVariantsFilm {
             final Stage stage,
             final List<BlockPos> endStages) {
         final long began = System.currentTimeMillis();
-        // The vertical field of view the client draws is its fov option times the camera entity's
-        // modifier (Camera.java:227, AbstractClientPlayer.java:92-96: a flying player's is 1.1), so
-        // the framing is solved for that; 2 degrees are kept clear of its edge.
         final double halfFov =
                 context.computeOnClient(
                                 client ->
@@ -902,8 +769,6 @@ public final class DimensionStructureVariantsFilm {
                                                 / 2.0D)
                         - 2.0D;
         final Build build = new Build();
-        // Nothing moves from the moment the structure exists until the shot, except while natural
-        // spawning and the spawners run.
         server.runOnServer(
                 minecraftServer -> {
                     minecraftServer.tickRateManager().setFrozen(true);
@@ -935,8 +800,6 @@ public final class DimensionStructureVariantsFilm {
                 });
         setStageWindow(chunkRange(build.startBox, STAGE_PADDING));
         loadChunks(context, server, build, chunks(stageWindow));
-        // The palette follows the biome at the structure start, so the stage's biome goes in before
-        // the structure is placed and not only for the camera afterwards.
         server.runOnServer(
                 minecraftServer -> {
                     fillBiome(
@@ -1009,8 +872,6 @@ public final class DimensionStructureVariantsFilm {
                                     .getChunkSource()
                                     .removeTicketWithRadius(TicketType.FORCED, chunk, 0);
                         } else {
-                            // Only a block-ticking chunk is sent to a player
-                            // (ChunkHolder.java:90-92).
                             build.level
                                     .getChunkSource()
                                     .addTicketWithRadius(
@@ -1039,7 +900,6 @@ public final class DimensionStructureVariantsFilm {
                 context.waitTick();
             }
         }
-        // The ground is final here, so the water the camera could end in is in place.
         final ShowcaseCamera.Pose end = prepared.orbit().atFrame(CameraPlan.SHOT_FRAMES);
         server.runOnServer(
                 minecraftServer -> {
@@ -1093,12 +953,6 @@ public final class DimensionStructureVariantsFilm {
                 swap);
     }
 
-    /**
-     * The chunk to start the structure in. Overworld and Nether stages stand in a row far enough
-     * apart that none is ever in sight of another. End stages stand where the End really has the
-     * stage's biome, so the islands under them are the biome's own, and solid-ground variants where
-     * the mod lets them start.
-     */
     private static ChunkPos location(
             final Build build, final Stage stage, final List<BlockPos> endStages) {
         return switch (stage.dimension()) {
@@ -1111,12 +965,6 @@ public final class DimensionStructureVariantsFilm {
         };
     }
 
-    /**
-     * A start the game itself would accept for the stage's biome: the structure's own placement
-     * rules (the mod's solid ground for the End island variants) with the stage's biome at the
-     * start, which is where vanilla checks it. The biome at the middle of the start chunk must be
-     * the stage's biome too, so the structure's surroundings are that biome's terrain.
-     */
     private static ChunkPos endLocation(
             final Build build, final Stage stage, final List<BlockPos> endStages) {
         final ServerLevel level = build.level;
@@ -1126,8 +974,6 @@ public final class DimensionStructureVariantsFilm {
                         .getBiomeSource()
                         .createUncachedResolver(level.getChunkSource().randomState());
         final boolean mainIsland = stage.biome().identifier().getPath().equals("the_end");
-        // The End biome fills the 64 chunks around the origin: the main island and the void
-        // ring around it. A stage there stands in the ring, well away from the pillars.
         final int[] radii = mainIsland ? new int[] {44, 40, 48, 52} : radii(70, 600, 5);
         for (int radius : radii) {
             for (int step = 0; step < 64; step++) {
@@ -1164,15 +1010,8 @@ public final class DimensionStructureVariantsFilm {
         throw new AssertionError("Found no place in the End for " + stage.id());
     }
 
-    /**
-     * Hands an End stage's start to its chunk before the terrain around it generates, as natural
-     * generation does, so the terrain rises under the pieces where the structure's terrain
-     * adaptation says ({@code NoiseBasedChunkGenerator.java:102} builds the terrain's beard from
-     * the starts its chunk knows, {@code Beardifier.java:46-70}). Placed into terrain generated
-     * without it, an End village's farm stood over the slope with its water open below and the
-     * water ran down the island (12 Nov). The test server makes no starts itself: {@code
-     * ClientGameTestServers} turns generate-structures off.
-     */
+    // Register End starts before terrain generation so Beardifier builds terrain under pieces
+    // (NoiseBasedChunkGenerator.java:102, Beardifier.java:46-70).
     private static void giveStartToTerrain(final Build build) {
         final ChunkPos origin = build.start.getChunkPos();
         final ChunkAccess chunk =
@@ -1186,7 +1025,6 @@ public final class DimensionStructureVariantsFilm {
         chunk.setStartForStructure(build.structure.value(), build.start);
     }
 
-    /** The vanilla structure a variant moves, which no palette touches. */
     static Identifier vanillaStructure(final String variant) {
         if (variant.startsWith("fortress")) {
             return Identifier.withDefaultNamespace("fortress");
@@ -1203,14 +1041,6 @@ public final class DimensionStructureVariantsFilm {
         throw new AssertionError("No vanilla structure for " + variant);
     }
 
-    /**
-     * The box the shot swaps in: the structure's own blocks and a margin, from its lowest block up
-     * to 32 above its highest. The box starts at the structure's lowest block, so a piece that
-     * stands on the ground swaps with the rest: an End city's base floor lies at the ground's own
-     * height, and a box starting above it left that floor vanilla purpur in the Nether. The box may
-     * therefore hold the ground's own layer, which the Nether sweep skips; the columns a piece
-     * fills down below it are clearFoundations' work.
-     */
     static BoundingBox swapBox(
             final ServerLevel level,
             final boolean hasGround,
@@ -1230,13 +1060,6 @@ public final class DimensionStructureVariantsFilm {
                 around.maxZ() + 8);
     }
 
-    /**
-     * Rule 1 of the recordings (the feature off, then on): keeps the blocks the mod built for the
-     * stage and puts the same pieces in their place as the vanilla structure, so the shot opens on
-     * vanilla blocks and switches to the mod's palette halfway. The Nether village's ground patch
-     * and fungi belong to the palette, so a Nether stage goes back to its bare roof first; the
-     * structure's own entities, which the vanilla pieces place again, are removed.
-     */
     private static Swap showVanilla(final Build build, final Stage stage) {
         final ServerLevel level = build.level;
         final BoundingBox around =
@@ -1250,8 +1073,6 @@ public final class DimensionStructureVariantsFilm {
                         | Block.UPDATE_SUPPRESS_DROPS
                         | Block.UPDATE_SKIP_BLOCK_ENTITY_SIDEEFFECTS;
         if (stage.dimension() == EnumDimension.NETHER) {
-            // The box may hold the ground's own layer, where a piece stands on it; the ground
-            // itself is the world's, not the structure's, so the sweep starts above it.
             final int from =
                     stage.hasGround() ? Math.max(box.minY(), build.groundY + 1) : box.minY();
             final BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
@@ -1352,18 +1173,6 @@ public final class DimensionStructureVariantsFilm {
                 List.copyOf(ladders));
     }
 
-    /**
-     * Removes the palette's copies of the Nether brick columns fortress pieces fill down to the
-     * ground, and returns what it removed. Placing the vanilla pieces again would keep them: {@code
-     * StructurePiece.fillColumnDown} only fills air, liquid and a few plants ({@code
-     * StructurePiece.java:381-393}). Below each piece, down to the stage's ground (into it where
-     * the ground is water, which the columns fill), a column is the palette's as long as each block
-     * is one the palette puts in place of Nether bricks. Blocks are compared, not states: mushroom
-     * blocks clear the face toward a mushroom block of their own kind ({@code
-     * HugeMushroomBlock.java:53-66}). The block at one position cannot be compared with the
-     * palette's pick there either, because an Overworld stage drops the structure to the ground
-     * after placing it.
-     */
     private static Map<BlockPos, BlockState> clearFoundations(
             final ServerLevel level, final Build build, final Stage stage, final int flags) {
         final Map<BlockPos, BlockState> cleared = new HashMap<>();
@@ -1381,8 +1190,6 @@ public final class DimensionStructureVariantsFilm {
         for (BlockState state : bricks.states()) {
             columns.add(state.getBlock());
         }
-        // A piece the palette gives an accent fills its columns with the accent's block, so those
-        // blocks are the palette's too.
         final StructurePalettes.Accent accent = palette.accent();
         if (accent != null) {
             for (StructurePalettes.Choice choice : accent.states().values()) {
@@ -1412,7 +1219,6 @@ public final class DimensionStructureVariantsFilm {
         return cleared;
     }
 
-    /** Switches the stage to the blocks the mod built for it; returns how many changed. */
     private static int showPalette(final ServerLevel level, final Swap swap) {
         final int flags = SWITCH_FLAGS;
         int changed = writeBack(level, swap.box(), swap.palette());
@@ -1426,15 +1232,8 @@ public final class DimensionStructureVariantsFilm {
         return changed;
     }
 
-    /**
-     * Writes {@code states} (x fastest, then z, then y, as {@link #read} returns them) over {@code
-     * box} and returns how many blocks differed. The fluids the vanilla half left in the box go
-     * first: a lava source set beside a water block that is still there becomes obsidian, or
-     * cobblestone if it is not a source, the moment it is set ({@code
-     * LiquidBlock.shouldSpreadLiquid}, called from {@code LiquidBlock.onPlace}). The vanilla
-     * village's farm channels are water where the Nether village's are lava, so writing them in one
-     * pass turned part of each channel to obsidian and cobblestone.
-     */
+    // Clear vanilla fluids before writing palette states so lava beside water does not form
+    // obsidian (LiquidBlock.shouldSpreadLiquid).
     static int writeBack(
             final ServerLevel level, final BoundingBox box, final BlockState[] states) {
         final int flags = SWITCH_FLAGS;
@@ -1472,7 +1271,6 @@ public final class DimensionStructureVariantsFilm {
         return changed;
     }
 
-    /** The block states in {@code box}, x fastest, then z, then y. */
     private static BlockState[] read(final ServerLevel level, final BoundingBox box) {
         final BlockState[] states =
                 new BlockState[box.getXSpan() * box.getYSpan() * box.getZSpan()];
@@ -1522,12 +1320,6 @@ public final class DimensionStructureVariantsFilm {
                         validBiome);
     }
 
-    /**
-     * The structure's start, as {@code /place structure} makes it. End cities stand on the lowest
-     * surface of their 5 by 5 corner and refuse anything below y 60, which an ocean's surface (y
-     * 63) passes and the flat test world's (y -60) does not; the Overworld End city is built from
-     * the same pieces and the same random at the flat world's surface instead.
-     */
     private static StructureStart start(
             final Build build, final Stage stage, final ChunkPos chunk) {
         if (stage.variant().equals("end_city_overworld")) {
@@ -1592,7 +1384,6 @@ public final class DimensionStructureVariantsFilm {
                             + " layouts: "
                             + stage.id());
         }
-        // Overworld and Nether stages stand on ground the test gives the stage's biome afterwards.
         final StructureStart start =
                 stage.dimension() == EnumDimension.END
                         ? generate(build, chunk, biome -> biome.is(stage.biome()))
@@ -1657,16 +1448,9 @@ public final class DimensionStructureVariantsFilm {
                 biome -> true);
     }
 
-    /**
-     * Places the structure, moves a floating fortress onto the ground, registers the start in its
-     * chunks as natural generation does and measures it. {@code /place structure} builds the blocks
-     * only, so without the registration the game would not know the structure is there.
-     */
     private static void place(final Build build, final Stage stage, final double halfFov) {
         final ServerLevel level = build.level;
         final BoundingBox box = build.startBox;
-        // What the world's own features left on the ground goes before the structure is built, so
-        // the sweep never touches the structure's own ground patch.
         final int features =
                 stage.hasGround()
                         ? clearStrayFeatures(
@@ -1752,7 +1536,6 @@ public final class DimensionStructureVariantsFilm {
                         + villagers(level, AABB.of(build.startBox).inflate(64.0D)));
     }
 
-    /** Where the villagers are, which are inside blocks and which asleep, for the log. */
     private static String villagers(final ServerLevel level, final AABB area) {
         final List<Villager> villagers = level.getEntitiesOfClass(Villager.class, area);
         final StringBuilder text = new StringBuilder().append(villagers.size());
@@ -1773,7 +1556,6 @@ public final class DimensionStructureVariantsFilm {
         return text.toString();
     }
 
-    /** The camera, the region the pop-in check watches and the distances for the stage. */
     private static Prepared plan(
             final Build build,
             final Stage stage,
@@ -1844,12 +1626,6 @@ public final class DimensionStructureVariantsFilm {
                 null);
     }
 
-    /**
-     * Loads the chunks and keeps them loaded until the stage is released, a batch per server task
-     * so no task keeps the server (and the client's connection) waiting for long. A tick between
-     * batches lets the server send its keepalive, because a connection silent for 30 seconds times
-     * out on the client (Connection.java:433).
-     */
     private static void loadChunks(
             final ClientGameTestContext context,
             final TestDedicatedServerContext server,
@@ -1860,7 +1636,6 @@ public final class DimensionStructureVariantsFilm {
                     chunks.subList(from, Math.min(chunks.size(), from + CHUNK_BATCH));
             server.runOnServer(
                     minecraftServer -> {
-                        // Forcing a whole batch first lets the workers generate it in parallel.
                         for (ChunkPos chunk : batch) {
                             build.level
                                     .getChunkSource()
@@ -1892,11 +1667,6 @@ public final class DimensionStructureVariantsFilm {
         return chunks;
     }
 
-    /**
-     * Gives the flat world's grass top the stage's ground: sand in the desert, red sand in the
-     * badlands, snow, mycelium, or a shallow sea (ice in frozen oceans) over sand or gravel. Only
-     * open grass changes; what the structure stands on stays.
-     */
     private static void convertGround(
             final ServerLevel level,
             final Stage stage,
@@ -1924,15 +1694,6 @@ public final class DimensionStructureVariantsFilm {
         }
     }
 
-    /**
-     * Lets the game populate the stage: the player turns creative (spectators count neither for
-     * natural spawning nor for spawners), stays beside each spawner of the structure and then high
-     * above its centre while natural spawning runs, in sprinted game ticks. The Overworld runs a
-     * day pass (animals need light) and then the night (monsters, spawner blazes included, fail
-     * their spawn rules in daylight); the Nether and the End have no day, and their passes run at
-     * the Overworld clock's noon, which villager schedules follow everywhere. Nothing is spawned by
-     * the test.
-     */
     private static void populate(
             final ClientGameTestContext context,
             final TestDedicatedServerContext server,
@@ -2021,7 +1782,6 @@ public final class DimensionStructureVariantsFilm {
         return spawners;
     }
 
-    /** Runs this many game ticks as fast as the server can, then freezes again. */
     private static void sprint(
             final ClientGameTestContext context,
             final TestDedicatedServerContext server,
@@ -2057,21 +1817,12 @@ public final class DimensionStructureVariantsFilm {
                 .getOrThrow(WorldClocks.OVERWORLD);
     }
 
-    /** Sets the Overworld clock to this time of the current day. */
     private static void setDayTime(final MinecraftServer server, final long time) {
         final Holder<WorldClock> clock = overworldClock(server);
         final long total = server.clockManager().getInstance(clock).totalTicks();
         server.clockManager().setTotalTicks(clock, total - Math.floorMod(total, DAY) + time);
     }
 
-    /**
-     * Prints {@code CAPTURE_DROPS <half> <edge> <count>}: the frames the recorder has dropped so
-     * far, which the cut compares between a half's start and end. The recorder counts a drop when
-     * it hands a finished copy on, up to {@link #CAPTURE_SETTLE_TICKS} presents after the frame was
-     * drawn ({@code GameCapture.hand}), so the client runs that many ticks before the count at a
-     * half's end is read. A sleep on the test thread here held the half's last present back by 11
-     * capture slots in a full recording, so the wait is in client ticks.
-     */
     private static void printCaptureDrops(
             final ClientGameTestContext context,
             final String half,
@@ -2099,12 +1850,6 @@ public final class DimensionStructureVariantsFilm {
         server.getCommands().performPrefixedCommand(source, command);
     }
 
-    /**
-     * Moves a structure that floats far above the flat world's ground (the Nether fortress keeps
-     * its height of y 48 to 70, on supports that run down to the ground) down onto that ground and
-     * clears the supports. Block entities move with their data (an unopened chest keeps its loot
-     * table and spills nothing), and so do the structure's entities. Returns how far it moved.
-     */
     private static int dropToGround(
             final ServerLevel level, final Stage stage, final BoundingBox start) {
         final BoundingBox occupied = flatOccupied(level, start);
@@ -2137,8 +1882,6 @@ public final class DimensionStructureVariantsFilm {
         }
         final int flags =
                 Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS;
-        // Removing a container without this flag drops its contents (and rolls an unopened loot
-        // table) at the old place.
         final int removal = flags | Block.UPDATE_SKIP_BLOCK_ENTITY_SIDEEFFECTS;
         for (int y = ground + 1; y < occupied.minY(); y++) {
             for (int bx = start.minX() - 4; bx <= start.maxX() + 4; bx++) {
@@ -2216,10 +1959,6 @@ public final class DimensionStructureVariantsFilm {
         return dy;
     }
 
-    /**
-     * The blocks of a structure in the flat Overworld, without the flat world's own layers and the
-     * sea and gravel the End city stage floods around it.
-     */
     private static BoundingBox flatOccupied(final ServerLevel level, final BoundingBox start) {
         final BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         int minX = Integer.MAX_VALUE;
@@ -2256,12 +1995,6 @@ public final class DimensionStructureVariantsFilm {
         return new BoundingBox(minX, minY, minZ, maxX, maxY, maxZ);
     }
 
-    /**
-     * The blocks the structure really occupies around its pieces' boxes, above the ground (the flat
-     * Overworld's layers, the Nether's bedrock roof). Pieces that follow the terrain are placed on
-     * the real surface, which may lie above their box, so the scan reaches 64 blocks above the
-     * ground at least.
-     */
     private static BoundingBox occupiedBounds(
             final ServerLevel level, final BoundingBox pieces, final int groundY) {
         final BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
@@ -2294,11 +2027,6 @@ public final class DimensionStructureVariantsFilm {
         return new BoundingBox(minX, minY, minZ, maxX, maxY, maxZ);
     }
 
-    /**
-     * Removes the stray pieces of the structure: groups of fewer than {@link #MIN_PIECE_BLOCKS}
-     * blocks that touch nothing else, which hang in the air beside the structure like a lone block
-     * over the horizon.
-     */
     private static int removeStrays(
             final ServerLevel level, final Stage stage, final BoundingBox start) {
         final boolean nether = stage.dimension() == EnumDimension.NETHER;
@@ -2390,7 +2118,6 @@ public final class DimensionStructureVariantsFilm {
         return removed;
     }
 
-    /** Waits until the stage dimension's light engine has been idle for a while. */
     private static void waitForServerLight(
             final ClientGameTestContext context,
             final TestDedicatedServerContext server,
@@ -2413,10 +2140,6 @@ public final class DimensionStructureVariantsFilm {
         throw new AssertionError("The server's light engine did not go idle");
     }
 
-    /**
-     * Fills the air over the flat world's ground in {@code chunks} with {@link #SEA_DEPTH} blocks
-     * of water and makes the ground's top gravel, except in {@code skip}.
-     */
     private static void floodSea(
             final ServerLevel level,
             final List<ChunkPos> chunks,
@@ -2442,7 +2165,6 @@ public final class DimensionStructureVariantsFilm {
         }
     }
 
-    /** The top block of the ground at a corner of the padded region, which holds no structure. */
     private static int groundHeight(final ServerLevel level, final ChunkRange padded) {
         final BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         final int x = SectionPos.sectionToBlockCoord(padded.minX());
@@ -2456,7 +2178,6 @@ public final class DimensionStructureVariantsFilm {
         throw new AssertionError("Expected ground at " + x + ", " + z);
     }
 
-    /** Every column of the structure's chunks and the chunk of padding has ground, never void. */
     private static void assertGround(
             final ServerLevel level,
             final Stage stage,
@@ -2499,10 +2220,6 @@ public final class DimensionStructureVariantsFilm {
                 });
     }
 
-    // ------------------------------------------------------------------------------------------
-    // The camera
-    // ------------------------------------------------------------------------------------------
-
     private static ShowcaseCamera.Orbit planOrbit(
             final ServerLevel level,
             final Stage stage,
@@ -2532,13 +2249,6 @@ public final class DimensionStructureVariantsFilm {
         throw new AssertionError("Could not keep the camera clear of " + stage.id() + " " + box);
     }
 
-    /**
-     * The camera's height at the end of the shot: the middle of the structure's lowest layer, the
-     * level it stands on. Below the ground's surface nothing of the structure shows, so a stage
-     * with ground of its own counts from the layer above it. The Overworld End city stands on the
-     * floor of a {@link #SEA_DEPTH}-block sea: its shot ends half a block over the water, level
-     * with the ship, and does not dive to the dark floor.
-     */
     private static double groundLevel(final Stage stage, final BoundingBox box, final int groundY) {
         if (stage.variant().equals("end_city_overworld")) {
             return groundY + SEA_DEPTH + 1 + SEA_CAMERA_CLEARANCE;
@@ -2568,13 +2278,6 @@ public final class DimensionStructureVariantsFilm {
                 level.getBlockState(eye).getBlock());
     }
 
-    /**
-     * The column nearest to {@code (x, z)}, within {@code reach} blocks of it sideways, whose
-     * highest block is above {@code y}: {@code {x, top, z}}, or null when the sky is open over the
-     * whole disc. It reads the world's own surface heightmap, so it sees the ground, the End's
-     * terrain, a stray feature and the structure itself. A camera with a block over it shows that
-     * block's underside in the frame, which reads as filming from underneath.
-     */
     private static int[] overhead(
             final ServerLevel level,
             final double x,
@@ -2603,10 +2306,6 @@ public final class DimensionStructureVariantsFilm {
         return nearest;
     }
 
-    /**
-     * The first sampled pose of the shot that has a block over it, as a problem line, or null when
-     * the camera has open sky over it at every frame.
-     */
     private static String blockedSky(
             final ServerLevel level, final ShowcaseCamera.Pose[] samples, final String stage) {
         for (int frame = 0; frame < samples.length; frame++) {
@@ -2652,12 +2351,6 @@ public final class DimensionStructureVariantsFilm {
                 CameraPlan.framingRadius(enclosingSphere, Math.toRadians(halfFov)));
     }
 
-    /**
-     * Removes the blocks that stand on the stage's ground before the structure is built: a mushroom
-     * on the bare bedrock, a stray plant, in the foreground of the shot. Only a stage with a ground
-     * of its own is swept; the End's real terrain is left alone, and so is the sea the End city
-     * stage floods before the structure is built.
-     */
     private static int clearStrayFeatures(
             final ServerLevel level,
             final BoundingBox pieces,
@@ -2688,15 +2381,10 @@ public final class DimensionStructureVariantsFilm {
         return removed;
     }
 
-    /**
-     * Whether every point of the path, half a block of circle apart, keeps its distance from blocks
-     * and has open sky over it.
-     */
     private static boolean clear(final ShowcaseCamera.Orbit orbit, final Solids solids) {
         final CameraPlan.Plan plan = orbit.plan();
         final double length = 2.0D * Math.PI * CameraPlan.REVOLUTIONS * orbit.radius();
         final int samples = Math.max(800, (int) Math.ceil(length / 0.5D));
-        // From the end: the low part of the path is where it fails.
         for (int i = samples; i >= 0; i--) {
             final ShowcaseCamera.Pose pose = plan.at(i * (double) CameraPlan.SHOT_FRAMES / samples);
             if (solids.near(pose.x(), pose.y(), pose.z(), REQUIRED_CLEARANCE)) {
@@ -2709,9 +2397,7 @@ public final class DimensionStructureVariantsFilm {
         return true;
     }
 
-    /** Which blocks the camera has to keep away from, read lazily in 4 by 4 by 4 cells. */
     private static final class Solids {
-        /** How close the camera may come to a block outside the framed mass: not through it. */
         private static final double SPARSE_CLEARANCE = 2.5D;
 
         private final ServerLevel level;
@@ -2796,10 +2482,6 @@ public final class DimensionStructureVariantsFilm {
         }
     }
 
-    // ------------------------------------------------------------------------------------------
-    // Filming
-    // ------------------------------------------------------------------------------------------
-
     private static void filmStage(
             final ClientGameTestContext context,
             final TestDedicatedServerContext server,
@@ -2809,8 +2491,6 @@ public final class DimensionStructureVariantsFilm {
         context.runOnClient(
                 client -> {
                     ClientGameTestRecordingHud.clear();
-                    // The overlay would cover the world's bottom-right corner; the recording keeps
-                    // its numbers in the metadata.
                     ClientGameTestRecordingHud.placePerformanceOverlay(
                             PerformanceOverlayPlacement.HIDDEN);
                     StageCaptionPanel.clear();
@@ -2841,8 +2521,6 @@ public final class DimensionStructureVariantsFilm {
                 LOAD_TIMEOUT_TICKS);
         context.runOnClient(
                 client -> {
-                    // ClientPacketListener.java:2431-2435 updates the cap and cache in one client
-                    // task.
                     if (client.options.getEffectiveRenderDistance() != prepared.cacheRadius()) {
                         throw new AssertionError(
                                 "The final chunk cache radius is not ready: " + stage.id());
@@ -2878,15 +2556,12 @@ public final class DimensionStructureVariantsFilm {
                         + ", bounded lease sources "
                         + prepared.forced().size());
 
-        // Rehearsal: the same shot, off camera, until a whole pass builds nothing new.
         BitSet baseline = settle(context, stage, prepared);
         context.runOnClient(client -> assertRenderRadius(client, stage, prepared));
         double framesPerSecond = 0.0D;
         for (int pass = 1; pass <= MAX_REHEARSALS; pass++) {
             final long beganFrames = context.computeOnClient(client -> ShowcaseCamera.frames());
             final long began = System.nanoTime();
-            // One pose per film frame, the poses the film shows, each held for a tick so the
-            // client builds what that frame sees.
             for (int frame = 0; frame <= CameraPlan.SHOT_FRAMES; frame++) {
                 final int shown = frame;
                 context.runOnClient(
@@ -2942,11 +2617,6 @@ public final class DimensionStructureVariantsFilm {
                 PROBLEMS.add("No ground under " + stage.id() + " on the client at " + hole);
             }
         }
-        // A chest removed with its loot spills (A-0203): no item may lie where the camera can see,
-        // above the ground. What mobs dropped as they died while the stage was populated is removed
-        // first, so no item lies in the shot, and logged. Items a mob threw (villagers share food)
-        // are the game's own and only logged; plants stranded by the placement drop nothing, as
-        // block_drops is off.
         final String[] items =
                 server.computeOnServer(
                         minecraftServer -> {
@@ -3023,11 +2693,7 @@ public final class DimensionStructureVariantsFilm {
                                 },
                                 sharing,
                                 PALETTE_OFF));
-        // The caption and the still camera are on screen before the shot starts, so the cut never
-        // falls on a frame without the caption.
         context.waitTicks(6);
-        // The cut's still detection reads the world left of the caption panel, so it needs the
-        // panel's own left edge: the panel's width follows the longest line it draws.
         System.out.println(
                 "[DSV] caption panel left edge "
                         + context.computeOnClient(client -> StageCaptionPanel.screenLeft())
@@ -3036,11 +2702,6 @@ public final class DimensionStructureVariantsFilm {
             assertNetherFog(context);
         }
 
-        // The Overworld clock stands at noon for the whole shot, so the sky is the same in every
-        // frame: advance_time has been false since the world's set-up commands and nothing here
-        // turns it on. The harness ticks about once per drawn frame (take 14's log: 122 ticks for
-        // 121 frames), which is 30 ticks a film second against the game's 20, so a clock that ran
-        // would pass 1.5 times the day the film's seconds show.
         server.runOnServer(
                 minecraftServer -> {
                     setDayTime(minecraftServer, NOON);
@@ -3063,9 +2724,6 @@ public final class DimensionStructureVariantsFilm {
         int poppedTicks = 0;
         final StringBuilder problems = new StringBuilder();
         boolean switched = false;
-        // The shot ends when the camera has drawn its last frame, and the camera itself waits at
-        // the palette frame, so neither follows a tick: a slow client draws the shot's 121 frames
-        // in more ticks, a fast one in fewer, and the picture is the same.
         boolean finished = false;
         for (int tick = 1; tick <= MAX_SHOT_TICKS; tick++) {
             timing.beforeWait();
@@ -3129,8 +2787,6 @@ public final class DimensionStructureVariantsFilm {
                             + " ticks");
         }
         final long endMs = System.currentTimeMillis();
-        // The shot ends on this frame: the clock stops here, so the held pose the next stage's
-        // setup needs is not counted as the picture standing still.
         context.runOnClient(client -> ShowcaseCamera.pause());
         System.out.println("STAGE_END " + endMs + " " + stage.id() + PALETTE_HALF);
         printCaptureDrops(context, stage.id() + PALETTE_HALF, "end", true);
@@ -3148,8 +2804,6 @@ public final class DimensionStructureVariantsFilm {
                                     + " at day time "
                                     + Math.floorMod(total, DAY);
                         });
-        // The camera stays where the shot ended for a moment, so the cut never falls on the next
-        // stage's setup.
         context.waitTicks(6);
         if (System.getenv("DSV_GALLERY") != null) {
             context.runOnClient(
@@ -3315,7 +2969,6 @@ public final class DimensionStructureVariantsFilm {
                         + " fixtures");
     }
 
-    /** Where the box holds the block now, with the palette on. */
     private static List<BlockPos> positionsOf(
             final ServerLevel level, final BoundingBox box, final Block block) {
         final List<BlockPos> positions = new ArrayList<>();
@@ -3404,10 +3057,6 @@ public final class DimensionStructureVariantsFilm {
         }
     }
 
-    /**
-     * Compares the camera every frame of the shot was drawn from with the plan, and prints the
-     * frames so the cut can be measured against them. A deviation fails the run.
-     */
     private static void checkPath(
             final ClientGameTestContext context, final Stage stage, final CameraPlan.Plan plan) {
         final List<PathCheck.Frame> frames =
@@ -3436,14 +3085,6 @@ public final class DimensionStructureVariantsFilm {
         }
     }
 
-    /**
-     * Switches the shot to the palette between its halves, off camera: the camera has stopped on
-     * frame 59's pose, where it waits for the palette frame, and the game freezes, the server swaps
-     * the blocks, the client builds all of them, the caption changes, and the shot carries on from
-     * the same pose. The cut joins the halves, so the film shows neither the swap's server time,
-     * during which the client cannot draw a frame, nor a structure the client has only partly
-     * rebuilt. Returns the sections built afterwards.
-     */
     private static BitSet switchPalette(
             final ClientGameTestContext context,
             final TestDedicatedServerContext server,
@@ -3452,13 +3093,9 @@ public final class DimensionStructureVariantsFilm {
             final ShotTiming timing) {
         final int[] held = new int[1];
         server.runOnServer(minecraftServer -> minecraftServer.tickRateManager().setFrozen(true));
-        // The server tells the client it froze one tick later, which would let the client's day,
-        // mobs and particles run one tick past the server's.
         context.runOnClient(
                 client -> {
                     held[0] = ShowcaseCamera.lastFrame();
-                    // The camera starts its numbers again when the shot carries on, so the half the
-                    // swap interrupts is added here.
                     timing.half(ShowcaseCamera.takeStill());
                     client.level.tickRateManager().setFrozen(true);
                 });
@@ -3476,13 +3113,10 @@ public final class DimensionStructureVariantsFilm {
         waitForServerLight(context, server, stage);
         final BitSet built = settle(context, stage, prepared);
         context.runOnClient(client -> StageCaptionPanel.switchOn(PALETTE_ON));
-        // The palette half's status line can be longer than the off one, which would move the panel
-        // left; the cut tool takes the smallest edge it is given.
         System.out.println(
                 "[DSV] caption panel left edge "
                         + context.computeOnClient(client -> StageCaptionPanel.screenLeft())
                         + " px");
-        // Frames of the held pose with the palette and its caption, for the cut to join on.
         context.waitTicks(6);
         System.out.println(
                 "[DSV] "
@@ -3509,31 +3143,11 @@ public final class DimensionStructureVariantsFilm {
         return built;
     }
 
-    /**
-     * What a shot's film looks like: how many frames the client drew, how many of them were new
-     * pictures, and how long one picture ever stood still. Also how long each tick took by the
-     * clock the film runs on and where the time went: the server's tick and the test's own work
-     * between ticks, which the client waits for before its next tick (Fabric's gametest {@code
-     * ThreadingImpl}), and garbage collection, which stops the client, the server and the test
-     * alike (one JVM).
-     *
-     * <p>The film is judged by the camera's own motion against the frames the client actually drew,
-     * not against its cap or its frame times: a client that draws the same pose twice fills the
-     * film with a repeated picture however quickly it draws it, and a client that draws nothing for
-     * a while leaves the capture to repeat its last picture. Both show up as one long still; the
-     * first also shows up as pictures short of frames.
-     */
     private static final class ShotTiming {
-        /** Frames a second a film is captured at when the client names no cap of its own. */
         private static final int DEFAULT_FRAME_RATE = 30;
 
-        /**
-         * Stills of one picture allowed, in the frames the client drew: two frames of the same
-         * picture are one repeat the eye reads as smooth, three are a stutter.
-         */
         private static final double STILL_FRAMES = 2.5D;
 
-        /** Of the frames the client drew, this share must show a new picture. */
         private static final double PICTURE_SHARE = 0.8D;
 
         private static final int MAX_LINES = 20;
@@ -3557,10 +3171,6 @@ public final class DimensionStructureVariantsFilm {
         private int longestGapTick;
         private long gcMillis = gcMillis();
 
-        /**
-         * @param frameCap the client's own frame cap ({@code maxFps}); the recorder sets it to the
-         *     capture rate, so this is how fast the film's pictures may come
-         */
         ShotTiming(final String id, final int frameCap) {
             this.id = id;
             this.slotMs = 1000.0D / ShowcaseCamera.SHOT_TICK_RATE;
@@ -3577,13 +3187,6 @@ public final class DimensionStructureVariantsFilm {
             }
         }
 
-        /**
-         * Records the tick that just ended and returns the camera's frame, read in the same client
-         * task as the frame counters: the test thread blocks until the client has run the task
-         * (Fabric's {@code ThreadingImpl.runTaskOnOtherThread} waits on {@code TEST_SEMAPHORE}), so
-         * the shot takes one client task a tick instead of two, and three on the ticks that also
-         * check the sections.
-         */
         Shown afterWait(
                 final ClientGameTestContext context,
                 final TestDedicatedServerContext server,
@@ -3647,7 +3250,6 @@ public final class DimensionStructureVariantsFilm {
             return new Shown((int) client[2], client[3] != 0.0D);
         }
 
-        /** The JVM's time in collector pauses; G1's concurrent cycles run beside the threads. */
         private static long gcMillis() {
             long total = 0L;
             for (GarbageCollectorMXBean collector :
@@ -3660,14 +3262,10 @@ public final class DimensionStructureVariantsFilm {
             return total;
         }
 
-        /** Adds the half of the shot that the palette swap interrupted, off camera. */
         void half(final ShowcaseCamera.Still still) {
             this.firstHalf = plus(this.firstHalf, still);
         }
 
-        /**
-         * The two halves of a shot's film as one: the worst still, the repeats and the pictures.
-         */
         private static ShowcaseCamera.Still plus(
                 final ShowcaseCamera.Still a, final ShowcaseCamera.Still b) {
             return new ShowcaseCamera.Still(
@@ -3677,20 +3275,12 @@ public final class DimensionStructureVariantsFilm {
                     a.pictures() + b.pictures());
         }
 
-        /** Starts the clock again after a pause the film does not show. */
         void resume() {
             this.returned = 0L;
             this.frames = -1L;
             this.gcMillis = gcMillis();
         }
 
-        /**
-         * Prints what the shot's film came to and fails the run when the picture repeats or stands
-         * still.
-         *
-         * @param still {@link ShowcaseCamera#takeStill()}: the longest one picture ever stood
-         *     still, the frames that repeated it and the pictures the shot showed
-         */
         void report(final ShowcaseCamera.Still secondHalf) {
             final ShowcaseCamera.Still still = plus(this.firstHalf, secondHalf);
             final double stillMs = still.nanos() / 1.0E6D;
@@ -3736,10 +3326,6 @@ public final class DimensionStructureVariantsFilm {
             for (String line : this.slow) {
                 System.out.println("[DSV] " + this.id + " slow " + line);
             }
-            // A long still is a client that drew nothing for a while. The camera follows the frame
-            // counter, so the film shows no repeated picture for it: the capture's repeated slots
-            // are dropped by the cut, which fails a stage that is short of frames. The still is
-            // reported, not failed, so a busy host does not stop a take that cuts clean.
             if (this.drawnTotal > 2L && stillMs > stillLimitMs) {
                 System.out.println(
                         String.format(
@@ -3766,11 +3352,9 @@ public final class DimensionStructureVariantsFilm {
             }
         }
 
-        /** What the camera showed at a tick's end: the frame it last drew and whether it waits. */
         record Shown(int frame, boolean holding) {}
     }
 
-    /** The structure and the ground around it, full height. */
     private static AABB stageArea(final ServerLevel level, final Prepared prepared) {
         final ChunkRange padded = prepared.padded();
         return new AABB(
@@ -3782,7 +3366,6 @@ public final class DimensionStructureVariantsFilm {
                 SectionPos.sectionToBlockCoord(padded.maxZ() + 1));
     }
 
-    /** The living mobs at the stage by type, with bastion mobs that are converting. */
     private static String mobs(final ServerLevel level, final Prepared prepared) {
         final Map<String, Integer> counts = new TreeMap<>();
         int converting = 0;
@@ -3818,8 +3401,6 @@ public final class DimensionStructureVariantsFilm {
         return text.toString();
     }
 
-    /** The Nether fog the camera sees must be the test mod's, not vanilla's 96 blocks. */
-    /** Sets the biome of every chunk column in {@code range} to {@code biome}. */
     private static void fillBiome(
             final ServerLevel level,
             final ChunkRange range,
@@ -3839,7 +3420,6 @@ public final class DimensionStructureVariantsFilm {
                                 level.getMaxY(),
                                 SectionPos.sectionToBlockCoord(range.maxZ() + 1) - 1),
                         holder);
-        // The flat Overworld is plains already; nothing to change is fine.
         result.ifRight(
                 error -> {
                     if (error.getType() == FillBiomeCommand.ERROR_NO_BIOMES_SET) {
@@ -3866,7 +3446,6 @@ public final class DimensionStructureVariantsFilm {
         }
     }
 
-    /** The section a bit of a section set stands for, for the log. */
     private static String describe(final Region region, final int index) {
         final int sections = region.highestSection() - region.lowestSection() + 1;
         final int depth = region.chunks().depth();
@@ -3876,11 +3455,6 @@ public final class DimensionStructureVariantsFilm {
         return "section " + chunkX + ", " + section + ", " + chunkZ;
     }
 
-    // ------------------------------------------------------------------------------------------
-    // What the client has
-    // ------------------------------------------------------------------------------------------
-
-    /** Waits until the player is in the stage's dimension with every chunk of the region. */
     private static void waitForRegionLoaded(
             final ClientGameTestContext context, final Stage stage, final Prepared prepared) {
         context.waitFor(
@@ -3946,13 +3520,8 @@ public final class DimensionStructureVariantsFilm {
         throw new AssertionError("Unbounded stage loading at " + stage.id() + ": " + failure);
     }
 
-    /**
-     * Does what an unfrozen tick does for the tickets that time out. A frozen server never purges
-     * them ({@code ServerChunkCache.tick}, lines 311-313 of the 26.3 class: the purge runs only
-     * when the game runs normally), so a chunk that the stage's block updates or a chunk's
-     * post-processing touched beyond the window (the {@code unknown} ticket of {@code
-     * Level.getBlockState}) would stay FULL for as long as the game is frozen.
-     */
+    // Frozen servers skip ticket expiry (ServerChunkCache.java:317-319), so purge timed-out tickets
+    // explicitly.
     private static void expireTimedTickets(final MinecraftServer server) {
         for (ServerLevel level : server.getAllLevels()) {
             level.getDataStorage()
@@ -4065,7 +3634,6 @@ public final class DimensionStructureVariantsFilm {
         return null;
     }
 
-    /** The tickets whose level, plus their distance to the chunk, makes it FULL. */
     private static String ticketsReaching(final TicketStorage tickets, final ChunkPos chunk) {
         final List<String> reaching = new ArrayList<>();
         ((IStageTickets) (Object) tickets)
@@ -4083,13 +3651,11 @@ public final class DimensionStructureVariantsFilm {
         return String.join(", ", reaching);
     }
 
-    /** Whether the client holds the chunk's data. */
     private static boolean chunkLoaded(final Minecraft client, final int chunkX, final int chunkZ) {
         return client.level.getChunkSource().getChunk(chunkX, chunkZ, ChunkStatus.FULL, false)
                 != null;
     }
 
-    /** The first column of the padding whose ground block is missing on the client, or null. */
     private static String missingGround(final Minecraft client, final Prepared prepared) {
         final BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         final ChunkRange padded = prepared.padded();
@@ -4111,10 +3677,6 @@ public final class DimensionStructureVariantsFilm {
         return null;
     }
 
-    /**
-     * Waits until the renderer has nothing queued and the set of built sections has stayed the same
-     * for a while, so the next frame is a finished one. Returns that set.
-     */
     private static BitSet settle(
             final ClientGameTestContext context, final Stage stage, final Prepared prepared) {
         BitSet last = null;
@@ -4160,11 +3722,6 @@ public final class DimensionStructureVariantsFilm {
         return true;
     }
 
-    /**
-     * The sections of the region the client has built, and those within {@code range} blocks of the
-     * camera (the ones a frame can show), one bit each; null while a chunk of the region is not on
-     * the client.
-     */
     private static Snapshot snapshot(
             final Minecraft client,
             final Region region,
@@ -4193,7 +3750,6 @@ public final class DimensionStructureVariantsFilm {
                     final double dx = cursor.getX() + 8 - camera.x();
                     final double dy = cursor.getY() + 8 - camera.y();
                     final double dz = cursor.getZ() + 8 - camera.z();
-                    // A section's centre is at most 14 blocks from its farthest corner.
                     if (range == Double.MAX_VALUE
                             || Math.sqrt(dx * dx + dy * dy + dz * dz) <= range + 14.0D) {
                         visible.set(index);
@@ -4205,10 +3761,6 @@ public final class DimensionStructureVariantsFilm {
         return new Snapshot(compiled, visible);
     }
 
-    /**
-     * The render distance, in chunks, at which every pose sees every chunk of the range inside the
-     * loaded circle.
-     */
     private static int requiredDistance(final ChunkRange range, final ShowcaseCamera.Pose[] path) {
         double farthest = 0.0D;
         for (ShowcaseCamera.Pose pose : path) {
@@ -4231,7 +3783,6 @@ public final class DimensionStructureVariantsFilm {
                 SectionPos.blockToSectionCoord(box.maxZ()) + padding);
     }
 
-    /** Inclusive chunk coordinates. */
     private record ChunkRange(int minX, int maxX, int minZ, int maxZ) {
         int width() {
             return this.maxX - this.minX + 1;
@@ -4253,9 +3804,7 @@ public final class DimensionStructureVariantsFilm {
         }
     }
 
-    /** The chunks of a structure plus its padding, and the sections that hold it and its ground. */
     private record Region(ChunkRange chunks, int lowestSection, int highestSection) {}
 
-    /** Built sections and the sections a frame from the camera can show. */
     private record Snapshot(BitSet compiled, BitSet visible) {}
 }

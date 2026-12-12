@@ -10,7 +10,6 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 
-/** Covers templates, jigsaw pieces, procedural fortresses and downward foundations. */
 @Mixin({WorldGenRegion.class, Level.class})
 abstract class StructureBlockMixin {
     @ModifyVariable(

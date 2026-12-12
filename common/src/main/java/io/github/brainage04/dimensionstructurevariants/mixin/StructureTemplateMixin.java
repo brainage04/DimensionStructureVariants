@@ -19,14 +19,10 @@ import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 
-/**
- * The mobs a template places. A bastion's piglins, brutes and hoglins are template entities ({@code
- * StructureTemplate.java:473-513}) and its lava basin's magma cube spawner is a template block
- * entity, both of which a variant that takes its mobs from the biome swaps for a monster of that
- * biome.
- */
 @Mixin(StructureTemplate.class)
 abstract class StructureTemplateMixin {
+    // Vanilla placeInWorld calls the 5-arg overload and NeoForge calls the 6-arg overload, so wrap
+    // both.
     @WrapMethod(method = "createEntityIgnoreException")
     private static Optional<Entity> createEntityIgnoreException$biomeMob(
             final ProblemReporter reporter,
@@ -44,12 +40,6 @@ abstract class StructureTemplateMixin {
                 .flatMap(mob -> original.call(reporter, level, mob));
     }
 
-    /**
-     * The template's block entities after the processors ran. {@code placeInWorld} calls this
-     * overload in vanilla, and NeoForge's patched {@code placeInWorld} calls the one below, which
-     * the vanilla overload also reaches there, so wrapping both swaps a spawner once on each loader
-     * ({@code biomeSpawner} gives the same answer for a spawner it already swapped).
-     */
     @WrapMethod(
             method =
                     "processBlockInfos(Lnet/minecraft/world/level/ServerLevelAccessor;"

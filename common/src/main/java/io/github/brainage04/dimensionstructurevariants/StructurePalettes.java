@@ -54,17 +54,6 @@ import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemp
 import net.minecraft.world.level.storage.loot.LootTable;
 import org.jetbrains.annotations.Nullable;
 
-/**
- * Block substitution for the variants, one palette per structure and biome.
- *
- * <p>The tables live in {@code dimensionstructurevariants/palettes.json}, bundled in the mod's jar:
- * a role set maps the blocks a vanilla structure places to roles, a palette gives each role the
- * block of the biome it stands in, and a structure names the palette each of its biomes uses and a
- * default palette for every other biome. A role may name several blocks with weights; the block at
- * a position is then picked from the position alone, so a structure looks the same every time the
- * world generates it. Every target is a vanilla block, so a client needs neither this mod nor a
- * resource pack.
- */
 public final class StructurePalettes {
     private static final String DATA = "/" + DimensionStructureVariants.MOD_ID + "/palettes.json";
     private static final ThreadLocal<SurfaceWrites> SURFACE_WRITES = new ThreadLocal<>();
@@ -74,10 +63,6 @@ public final class StructurePalettes {
 
     private static final ThreadLocal<Palette> ACTIVE = new ThreadLocal<>();
 
-    /**
-     * The piece being placed, so a palette can give one role a different block in the pieces it
-     * names. Set around a piece's own placement, and null outside one.
-     */
     private static final ThreadLocal<Identifier> PIECE = new ThreadLocal<>();
 
     private static final Map<String, Palette> COMPILED = new ConcurrentHashMap<>();
@@ -85,10 +70,6 @@ public final class StructurePalettes {
 
     private StructurePalettes() {}
 
-    /**
-     * The palette of a structure start at {@code pos}, or null when the structure keeps its vanilla
-     * blocks. The position picks the biome; the start's own centre is the natural choice.
-     */
     public static @Nullable Palette palette(
             final WorldGenLevel level, final Structure structure, final BlockPos pos) {
         final Identifier id =
@@ -99,16 +80,8 @@ public final class StructurePalettes {
         return palette(id, biome(level, pos));
     }
 
-    /**
-     * The biome at {@code pos}. During natural generation the level is a {@code WorldGenRegion},
-     * which throws for a chunk more than one chunk from the one it decorates ({@code
-     * WorldGenRegion.java:131-158}), so there the biome comes from the generator's biome source:
-     * the noise biome a newly generated chunk stores ({@code ChunkGenerator.java:134-150}), except
-     * where the chunk is blended with chunks from before 1.18 ({@code
-     * NoiseBasedChunkGenerator.java:94-97}). Placed through a server level ({@code /place}, the
-     * GameTests, the film), the chunk's stored biome counts, so a biome filled before placement
-     * picks the palette.
-     */
+    // WorldGenRegion throws beyond one chunk from its centre (WorldGenRegion.java:131-158), so
+    // natural generation queries the biome source.
     private static Holder<Biome> biome(final WorldGenLevel level, final BlockPos pos) {
         final int x = QuartPos.fromBlock(pos.getX());
         final int y = QuartPos.fromBlock(pos.getY());
@@ -118,9 +91,6 @@ public final class StructurePalettes {
                 : level.getUncachedNoiseBiome(x, y, z);
     }
 
-    /**
-     * The palette of variant {@code id} in {@code biome}, or null when {@code id} is no variant.
-     */
     public static @Nullable Palette palette(final Identifier id, final Holder<Biome> biome) {
         if (!id.getNamespace().equals(DimensionStructureVariants.MOD_ID)) {
             return null;
@@ -135,10 +105,6 @@ public final class StructurePalettes {
                 key -> compile(rules.roles(), palette, rules.biomeMonsters()));
     }
 
-    /**
-     * Whether a rule of variant {@code id} names {@code biome}, so that it does not fall back to
-     * the variant's default palette there.
-     */
     public static boolean hasRule(final Identifier id, final Holder<Biome> biome) {
         if (!id.getNamespace().equals(DimensionStructureVariants.MOD_ID)) {
             return false;
@@ -147,7 +113,6 @@ public final class StructurePalettes {
         return rules != null && rules.ruleFor(biome) != null;
     }
 
-    /** Makes {@code palette} the active one and returns the palette the caller must restore. */
     public static @Nullable Palette push(@Nullable final Palette palette) {
         final Palette previous = ACTIVE.get();
         restore(palette);
@@ -162,16 +127,10 @@ public final class StructurePalettes {
         }
     }
 
-    /** The palette of the variant being placed, or null outside a variant's placement. */
     public static @Nullable Palette active() {
         return ACTIVE.get();
     }
 
-    /**
-     * The loot table a chest written during a variant's placement carries in place of {@code
-     * table}: the active palette's own, or {@code table} where the palette names none or the chest
-     * has no table.
-     */
     public static @Nullable ResourceKey<LootTable> lootTable(
             @Nullable final ResourceKey<LootTable> table) {
         final Palette palette = ACTIVE.get();
@@ -180,10 +139,6 @@ public final class StructurePalettes {
                 : palette.lootTable;
     }
 
-    /**
-     * Makes {@code piece} the piece being placed and returns the one the caller must restore, so a
-     * palette can give one role a different block in the pieces it names.
-     */
     public static @Nullable Identifier pushPiece(@Nullable final Identifier piece) {
         final Identifier previous = PIECE.get();
         if (piece == null) {
@@ -202,7 +157,6 @@ public final class StructurePalettes {
         }
     }
 
-    /** The block the active palette puts at {@code pos} in place of {@code state}. */
     public static BlockState remap(final BlockState state, final BlockPos pos) {
         final Palette palette = ACTIVE.get();
         if (palette == null) {
@@ -224,11 +178,6 @@ public final class StructurePalettes {
         return result;
     }
 
-    /**
-     * Starts collecting the surface writes of one {@code placeInChunk} of a variant and returns the
-     * collection the caller must give back to {@link #restoreSurfaceWrites}. A thread reuses one
-     * cleared collection and allocates another only when a placement nests inside another.
-     */
     public static @Nullable SurfaceWrites pushSurfaceWrites(
             @Nullable final Palette palette, final ChunkPos chunk) {
         final SurfaceWrites previous = SURFACE_WRITES.get();
@@ -255,10 +204,6 @@ public final class StructurePalettes {
         }
     }
 
-    /**
-     * The blocks a variant's placement in one chunk wrote: the walk surfaces it placed, the ones
-     * that can support a floor, and the geometry of every block its pieces plan.
-     */
     public static final class SurfaceWrites {
         private final LongSet placed = new LongLinkedOpenHashSet();
         private final LongSet supports = new LongLinkedOpenHashSet();
@@ -375,12 +320,8 @@ public final class StructurePalettes {
         }
     }
 
-    /**
-     * Sets {@code out} to {@code StructureTemplate.calculateRelativePosition(settings,
-     * templatePos).offset(origin)} without allocating ({@code StructureTemplate.transform}, {@code
-     * StructureTemplate.java:456-484} in the 1.16.1 sources, the same arithmetic as 26.3's
-     * bytecode).
-     */
+    // Allocation-free equivalent of StructureTemplate.calculateRelativePosition(settings,
+    // templatePos).offset(origin).
     static void placedPosition(
             final StructurePlaceSettings settings,
             final BlockPos templatePos,
@@ -419,10 +360,6 @@ public final class StructurePalettes {
                 rotatedZ + origin.getZ());
     }
 
-    /**
-     * A compiled palette: what it puts in place of each vanilla state, its ground, and the accent
-     * it gives one role in the pieces it names.
-     */
     public static final class Palette {
         private final Map<BlockState, Choice> states;
         private final Map<BlockState, BlockState> walkSurfaces;
@@ -553,11 +490,6 @@ public final class StructurePalettes {
                     .isEmpty();
         }
 
-        /**
-         * The block the structure's own geometry puts at {@code pos}. A position outside the chunk
-         * being placed that no piece planned counts as air: the world there holds whatever the
-         * neighbouring chunk has generated by now, which varies with generation order.
-         */
         private static BlockState geometryState(
                 final WorldGenLevel level, final SurfaceWrites writes, final BlockPos pos) {
             final BlockState planned = writes.geometry().get(pos.asLong());
@@ -567,11 +499,6 @@ public final class StructurePalettes {
             return writes.inChunk(pos) ? level.getBlockState(pos) : Blocks.AIR.defaultBlockState();
         }
 
-        /**
-         * The choice this palette makes for {@code state} in the piece being placed, or null when
-         * it keeps it. A piece the palette names as an accent piece takes the accent's block for
-         * the accent's role; every other piece takes the palette's own.
-         */
         public @Nullable Choice choiceFor(final BlockState state) {
             if (this.accent != null && this.accent.appliesTo(PIECE.get())) {
                 final Choice choice = this.accent.states().get(state);
@@ -582,7 +509,6 @@ public final class StructurePalettes {
             return this.states.get(state);
         }
 
-        /** Every block state the palette can place in place of a vanilla one. */
         public Set<BlockState> targets() {
             final Set<BlockState> targets = new LinkedHashSet<>();
             for (Choice choice : this.states.values()) {
@@ -597,55 +523,41 @@ public final class StructurePalettes {
             return targets;
         }
 
-        /** The accent this palette gives the pieces it names, or null where it gives none. */
         public @Nullable Accent accent() {
             return this.accent;
         }
 
-        /** The ground the structure lays around its pieces, or null where it lays none. */
         public @Nullable Choice ground() {
             return this.ground;
         }
 
-        /** The feature that now and then grows on that ground, or null. */
         public @Nullable ResourceKey<Feature> groundFeature() {
             return this.groundFeature;
         }
 
-        /** The chance that a column of ground clear of the pieces grows the feature. */
         public float groundFeatureChance() {
             return this.groundFeatureChance;
         }
 
-        /** The loot table this variant's chests carry, or null where they keep their own. */
         public @Nullable ResourceKey<LootTable> lootTable() {
             return this.lootTable;
         }
 
-        /** The chance that a wall block of the structure grows a vine, or 0 for none. */
         public float vines() {
             return this.vines;
         }
 
-        /**
-         * Whether the mobs the structure's pieces place come from the monster list of the biome
-         * they stand in, instead of the list the structure was written for.
-         */
         public boolean biomeMonsters() {
             return this.biomeMonsters;
         }
     }
 
-    /**
-     * One role's block in the pieces a palette names, so a part of the structure reads as its own.
-     */
     public record Accent(Set<Identifier> pieces, Map<BlockState, Choice> states) {
         boolean appliesTo(@Nullable final Identifier piece) {
             return piece != null && this.pieces.contains(piece);
         }
     }
 
-    /** One block, or several picked by weight from the position alone. */
     public static final class Choice {
         private final BlockState[] states;
         private final WeightedPick pick;
@@ -662,7 +574,6 @@ public final class StructurePalettes {
             return this.pick(BlockPos.asLong(x, y, z));
         }
 
-        /** The state a roll of {@code seed} lands on, each state as often as its weight says. */
         public BlockState pick(final long seed) {
             return this.states[this.pick.index(seed)];
         }
@@ -671,7 +582,6 @@ public final class StructurePalettes {
             return List.of(this.states);
         }
 
-        /** The state with the largest weight. */
         public BlockState main() {
             int best = 0;
             for (int i = 1; i < this.states.length; i++) {
@@ -686,10 +596,6 @@ public final class StructurePalettes {
             return this.pick.weight(index);
         }
     }
-
-    // ------------------------------------------------------------------------------------------
-    // The table
-    // ------------------------------------------------------------------------------------------
 
     private static final class Matcher {
         private final ResourceKey<Biome> biome;
@@ -707,7 +613,6 @@ public final class StructurePalettes {
 
     private record Rule(List<Matcher> match, String palette) {}
 
-    /** The palette of the first rule that matches a biome, else the structure's default. */
     private record Rules(String roles, List<Rule> biomes, String fallback, boolean biomeMonsters) {
         String paletteFor(final Holder<Biome> biome) {
             final String palette = this.ruleFor(biome);
@@ -727,11 +632,6 @@ public final class StructurePalettes {
         }
     }
 
-    /**
-     * One palette as written: role to weighted blocks, where null keeps the source block as it is,
-     * the ground it lays with the feature that grows on it, and the accent it gives one role in the
-     * pieces it names.
-     */
     private record RawPalette(
             Map<String, Map<String, Integer>> blocks,
             Map<String, String> walkSurfaces,
@@ -742,7 +642,6 @@ public final class StructurePalettes {
             @Nullable String lootTable,
             float vines) {}
 
-    /** The roles' blocks in the named pieces, so a part of the structure reads as its own. */
     private record PieceAccent(Set<Identifier> pieces, Map<String, Map<String, Integer>> blocks) {}
 
     record Data(
@@ -963,10 +862,6 @@ public final class StructurePalettes {
                 vines);
     }
 
-    /**
-     * A target as written: one block id, an object of block ids to weights, or null for "keep the
-     * vanilla block" (returned as null).
-     */
     private static Map<String, Integer> weights(final String palette, final JsonElement target) {
         if (target.isJsonNull()) {
             return null;
@@ -1006,11 +901,6 @@ public final class StructurePalettes {
         return new Matcher(ResourceKey.create(Registries.BIOME, Identifier.parse(value)), null);
     }
 
-    /**
-     * Every role a structure's role set names must be answered by each palette the structure uses,
-     * with a block or an explicit null for "keep the vanilla block", so a role name no palette
-     * knows fails here instead of quietly leaving blocks vanilla.
-     */
     private static void checkCoverage(
             final String structure,
             final Map<String, String> roles,
@@ -1070,7 +960,6 @@ public final class StructurePalettes {
             addMappings(states, block(entry.getKey()), target);
         }
         if (lava) {
-            // Lava cannot fill a block, so nothing beside it may hold water.
             states.replaceAll((source, choice) -> withoutWater(choice));
         }
         Choice ground = null;
@@ -1163,11 +1052,8 @@ public final class StructurePalettes {
         }
     }
 
-    /**
-     * Copies the source's properties onto the target block. A number the target cannot hold, such
-     * as a wheat age of 7 on nether wart's 0 to 3 ({@code NetherWartBlock.java:20-21}), is cut down
-     * to the target's largest first, so a grown crop becomes grown wart instead of a sprout.
-     */
+    // Clamp integer properties to the target block range (e.g. wheat age 7 to nether wart 0..3,
+    // NetherWartBlock.java:20-21).
     private static BlockState convert(final BlockState state, final Block target) {
         final BlockState capped = capToTarget(state, target);
         BlockState replacement = target.withPropertiesOf(capped);
@@ -1181,7 +1067,6 @@ public final class StructurePalettes {
         return replacement;
     }
 
-    /** {@code state} with each number above what {@code target} allows cut down to its largest. */
     private static BlockState capToTarget(final BlockState state, final Block target) {
         BlockState capped = state;
         for (Property<?> property : state.getProperties()) {
@@ -1200,7 +1085,6 @@ public final class StructurePalettes {
         return capped;
     }
 
-    /** Retains facing values and converts fence connections into low wall sides. */
     private static <T extends Comparable<T>, U extends Comparable<U>>
             BlockState copyCompatibleValue(
                     final BlockState source,

@@ -11,21 +11,8 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/**
- * Restarts a biome ambient loop the sound engine dropped, for the recording only (A-0375).
- *
- * <p>A biome's loop voice is streamed ({@code assets/minecraft/sounds.json} gives {@code
- * ambient.<biome>.loop} {@code "stream": true}), so the engine queues four one-second buffers
- * ({@code Channel.java:123-149}) and refills them only from {@code ChannelAccess.scheduleTick()}
- * ({@code ChannelAccess.java:47-60}), which {@code SoundEngine.tick} reaches once per frame ({@code
- * SoundEngine.java:227}). Placing the next stage's village blocks the client for 8 to 10 seconds
- * ({@code Can't keep up! ... 9791ms} in the audit of 2026-11-12), long enough for those buffers to
- * run dry: the source reaches AL_STOPPED, the engine releases the channel and forgets the instance,
- * and this handler keeps its {@code loopSounds} entry, so vanilla never replays the loop while the
- * loop event stays the same ({@code BiomeAmbientSoundsHandler.java:48-61}). Two stages of one biome
- * in a row then give a whole silent shot. Forget the dropped instance and the handler's own logic
- * recreates and fades it in on its next tick.
- */
+// Streamed ambient loops starve during stage loads and stay silent unless dropped from loopSounds
+// (Channel.java:123-149, BiomeAmbientSoundsHandler.java:48-61).
 @Mixin(BiomeAmbientSoundsHandler.class)
 abstract class AmbientLoopKeeperMixin {
     private static final int DEAD_TICKS_BEFORE_RESTART = 5;

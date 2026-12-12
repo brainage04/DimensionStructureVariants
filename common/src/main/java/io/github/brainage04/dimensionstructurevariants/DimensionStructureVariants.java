@@ -4,7 +4,6 @@ import net.minecraft.resources.Identifier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/** Shared identity and lifecycle for the data-driven structure variants. */
 public final class DimensionStructureVariants {
     public static final String MOD_ID = "dimensionstructurevariants";
     public static final String MOD_NAME = "DimensionStructureVariants";

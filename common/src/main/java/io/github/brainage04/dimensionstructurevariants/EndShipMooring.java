@@ -19,19 +19,14 @@ import net.minecraft.world.level.levelgen.structure.StructurePiece;
 public final class EndShipMooring {
     static final Identifier SHIP_TEMPLATE = Identifier.withDefaultNamespace("end_city/ship");
 
-    /** How far under the topmost water block the ship's lowest layer lies (FloodedEnd's value). */
     static final int SHIP_DRAFT = 3;
 
-    /** Blocks of water between the seabed and the ship's keel. */
     private static final int MOORING_CLEARANCE = 2;
 
     private EndShipMooring() {}
 
-    /**
-     * Whether {@code piece} is built from the ship template. The template's id identifies it: a
-     * piece a start kept holds the template object it was made with, which a resource reload
-     * replaces ({@code StructureTemplateManager.java:116-118}).
-     */
+    // Match by template id because resource reloads replace template instances
+    // (StructureTemplateManager.java:116-118).
     public static boolean isShip(final StructurePiece piece) {
         return piece instanceof ITemplateStructurePieceAccess template
                 && SHIP_TEMPLATE.equals(template.dimensionstructurevariants$templateLocation());
@@ -85,12 +80,7 @@ public final class EndShipMooring {
         return OptionalInt.of(dy);
     }
 
-    /**
-     * Where a moved ship may end up. A chunk only places the pieces of a structure start within
-     * {@link ChunkStatus#MAX_STRUCTURE_DISTANCE} chunks of it ({@code ChunkPyramid.java:23-28}), so
-     * a ship pushed further than that would be placed only as far as the radius reaches and stand
-     * in the world half built.
-     */
+    // Chunks only place starts within ChunkStatus.MAX_STRUCTURE_DISTANCE (ChunkPyramid.java:23-28).
     private static BoundingBox placeableArea(final Structure.GenerationContext context) {
         final ChunkPos chunk = context.chunkPos();
         final int distance = SectionPos.sectionToBlockCoord(ChunkStatus.MAX_STRUCTURE_DISTANCE);

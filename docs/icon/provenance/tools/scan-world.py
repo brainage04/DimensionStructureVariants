@@ -1,4 +1,3 @@
-"""Read-only scan of natural structure starts, including exact bounding boxes."""
 from pathlib import Path
 import json, zlib, io, nbtlib
 D = Path(__file__).resolve().parents[1]

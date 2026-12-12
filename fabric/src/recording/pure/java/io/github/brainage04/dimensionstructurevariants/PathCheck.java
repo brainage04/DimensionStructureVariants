@@ -5,28 +5,18 @@ import java.util.List;
 import java.util.Locale;
 
 public final class PathCheck {
-    /** How far a frame's position may be from the plan, in blocks. */
     public static final double POSITION_TOLERANCE = 0.001D;
 
-    /** How far a frame's yaw or pitch may be from the plan, in degrees. */
     public static final double ANGLE_TOLERANCE = 0.01D;
 
-    /** How far the turns the camera made may be from {@link CameraPlan#REVOLUTIONS}. */
     public static final double REVOLUTION_TOLERANCE = 0.001D;
 
-    /** A frame-by-frame problem is listed for this many frames; the rest would repeat it. */
     private static final int MAX_FRAME_PROBLEMS = 12;
 
     private PathCheck() {}
 
-    /** The camera one frame was drawn from, and whether the palette was on in it. */
     public record Frame(double x, double y, double z, float yaw, float pitch, boolean paletteOn) {}
 
-    /**
-     * What {@link #verify} measured: the problems found, and the numbers the report quotes.
-     *
-     * @param orbits full turns around the centre, summed over the frames
-     */
     public record Report(
             List<String> problems,
             int frames,
@@ -152,8 +142,6 @@ public final class PathCheck {
                             + CameraPlan.PALETTE_FRAME);
         }
         if (switchFrame >= 1 && switchFrame < count) {
-            // The step into the first palette frame against the steps beside it: a stop or a
-            // reversal at the switch shows here even where every frame is within tolerance.
             final int across = switchFrame - 1;
             problems.addAll(acrossSwitch("angle", angleSteps, across, ANGLE_TOLERANCE));
             problems.addAll(acrossSwitch("height", heightSteps, across, POSITION_TOLERANCE));

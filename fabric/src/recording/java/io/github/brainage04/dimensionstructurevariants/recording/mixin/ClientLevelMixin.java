@@ -9,7 +9,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** Answers a film stage's own biome where the client has no chunk, see {@link StageBiome}. */
 @Mixin(ClientLevel.class)
 abstract class ClientLevelMixin {
     @Inject(method = "getUncachedNoiseBiome", at = @At("HEAD"), cancellable = true)

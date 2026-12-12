@@ -1,16 +1,12 @@
 package io.github.brainage04.dimensionstructurevariants;
 
 public final class CameraPlan {
-    /** The rate the film plays at, and the frame counter's unit. */
     public static final int FRAMES_PER_SECOND = 30;
 
-    /** What a shot lasts from its first frame to its last. */
     public static final int SHOT_SECONDS = 4;
 
-    /** The last frame's number: frame 0 is the start pose and this one the end pose. */
     public static final int SHOT_FRAMES = SHOT_SECONDS * FRAMES_PER_SECOND;
 
-    /** The first frame with the palette on: the shot's 2-second mark. */
     public static final int PALETTE_FRAME = SHOT_FRAMES / 2;
 
     public static final double REVOLUTIONS = 0.5D;
@@ -40,7 +36,6 @@ public final class CameraPlan {
             double startY,
             double endY,
             double startAngle) {
-        /** {@code endY} supplies the minimum safe height, not a descent destination. */
         public static Plan of(
                 final double centreX,
                 final double centreY,
@@ -66,7 +61,6 @@ public final class CameraPlan {
             return new Plan(centreX, centreY, centreZ, radius, height, height, startAngle);
         }
 
-        /** The camera at {@code frame}, a film frame number or a point between two of them. */
         public ShowcaseCamera.Pose at(final double frame) {
             final double u = frame / SHOT_FRAMES;
             final double angle = this.startAngle + 2.0D * Math.PI * REVOLUTIONS * u;

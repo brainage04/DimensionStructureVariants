@@ -9,7 +9,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** Rejects void starts before jigsaw assembly; covers natural generation and {@code /locate}. */
 @Mixin(JigsawStructure.class)
 abstract class JigsawStructureMixin {
     @Inject(method = "findGenerationPoint", at = @At("HEAD"), cancellable = true)

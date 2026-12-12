@@ -45,7 +45,6 @@ abstract class StructureStartMixin {
             final BoundingBox bounds,
             final ChunkPos chunk,
             final Operation<Void> original) {
-        // The start's own centre picks the biome, so every chunk of one structure gets one palette.
         final BlockPos centre = this.getBoundingBox().getCenter();
         final StructurePalettes.Palette palette =
                 StructurePalettes.palette(level, this.getStructure(), centre);
@@ -69,11 +68,6 @@ abstract class StructureStartMixin {
         }
     }
 
-    /**
-     * Names the piece being placed, so a palette can give one role a different block in the pieces
-     * it names. {@code placeInChunk} calls each piece's {@code postProcess} in turn ({@code
-     * StructureStart.java:93-97}), which is where a piece writes its blocks.
-     */
     @WrapOperation(
             method = "placeInChunk",
             at =

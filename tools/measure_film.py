@@ -1,11 +1,4 @@
 #!/usr/bin/env python3
-"""Measures a cut film the way the review does: stills at every cut and join, pitch per stage.
-
-usage: measure_film.py FILM.mp4 SIDECAR.json [--json OUT.json]
-
-Streams the film through ffmpeg for the per-frame difference in the world region, so nothing holds
-a film's frames in memory. The film has no sound.
-"""
 import json
 import re
 import statistics
@@ -22,8 +15,6 @@ if "--json" in sys.argv:
 sidecar = json.loads(sidecar_path.read_text())
 shots = sidecar["shots"]
 RATE = 30.0
-# The review's world region: the picture left of the caption panel, at full height. A film smaller
-# than that region is measured whole, so the same script runs on a test capture.
 probe = subprocess.run(
     ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height",
      "-of", "csv=p=0", str(film)], check=True, capture_output=True, text=True).stdout.strip()
@@ -50,8 +41,7 @@ def differences():
 
 
 steps = differences()
-# tblend writes one difference per frame after the first, so the film has one more frame than
-# there are differences.
+# tblend outputs one difference per adjacent pair, so frame count is len(steps) + 1.
 frames = len(steps) + 1
 medians = []
 for shot in shots:
@@ -63,8 +53,6 @@ for shot in shots:
 cuts = []
 for i in range(len(shots) - 1):
     cut = int(round(shots[i]["video_end_s"] * RATE))
-    # The review measures the still run on each side of the cut, against that side's own stage
-    # median, and adds them: a cut that lands on a moving frame still counts the stills either side.
     left = 0.05 * medians[i]
     right = 0.05 * medians[i + 1]
     before = 0
@@ -80,7 +68,6 @@ for i in range(len(shots) - 1):
         "frames": [cut - before, cut + after],
     })
 
-# The film's own ends: a still there is a still the viewer sees.
 def run_at(frame, limit):
     lo = frame
     while lo - 1 in steps and steps[lo - 1] < limit:
@@ -94,10 +81,6 @@ def run_at(frame, limit):
 start_still = run_at(0, 0.05 * medians[0])
 end_still = run_at(frames - 1, 0.05 * medians[-1])
 
-# A repeated picture: inside each half of a stage, a pair of frames whose step is under FRACTION of the
-# median of the steps next to it (step_check.py). Frame hashes cannot do this, because the encoder
-# never gives two copies of a picture the same bytes. The pair across the palette join is left out:
-# the blocks change there, so its step is not the camera's.
 repeats = []
 for shot in shots:
     first = int(round(shot["video_start_s"] * RATE))
@@ -108,11 +91,6 @@ for shot in shots:
         for i in repeated([steps[k] for k in pairs]):
             repeats.append(pairs[i] + 1)
 
-# The largest flat region of each frame: a block or a roof that fills the frame is one big area of
-# nearly one colour. The world region is scaled to FLAT_WIDTH x FLAT_HEIGHT and a pixel is flat when
-# it differs from the pixel right of it and below it by FLAT_TOLERANCE grey levels or less; the share
-# is the largest 4-connected flat area over the whole region. The sky and the Nether's fog are flat
-# too, so a frame over the limit is looked at, not failed by the number alone.
 FLAT_WIDTH, FLAT_HEIGHT = 128, 72
 FLAT_TOLERANCE = 3
 FLAT_LIMIT = 0.25
@@ -172,8 +150,6 @@ for shot in shots:
         "frames_over_limit": over,
     })
 
-# The longest run of frames the world region does not move in, by the review's rule, anywhere in
-# the film: a still the viewer sees. The film's first and last frames count, as in run_at.
 longest_still = 0
 run = 0
 for f in range(len(steps)):
@@ -188,9 +164,6 @@ for f in range(len(steps)):
     else:
         run = 0
 
-# The palette join: the camera stops on one pose while the palette goes in, and the cut joins the
-# halves on that pose. A join that shows the pose for more than a frame is a halt the viewer sees,
-# which is what the review measures at each join.
 join_stills = []
 for i, shot in enumerate(shots):
     at = int(round(shot["palette_at_s"] * RATE))

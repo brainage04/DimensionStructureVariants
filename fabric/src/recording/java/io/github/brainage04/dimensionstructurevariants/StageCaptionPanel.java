@@ -8,14 +8,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
-/**
- * A second panel under the recording caption, in its style: every biome the shot's palette covers
- * and whether the palette is on. The caption panel (MinecraftModConventions' {@code
- * ClientGameTestRecordingHud}) draws one line per field and cuts a line at 360 pixels, which a list
- * of 28 biome names overruns, so the list wraps here instead.
- */
 final class StageCaptionPanel {
-    /** The caption panel's own layout, which this panel continues below it. */
     private static final int SCREEN_MARGIN = 5;
 
     private static final int PADDING = 4;
@@ -46,7 +39,6 @@ final class StageCaptionPanel {
         registered = true;
     }
 
-    /** Shows the panel for a shot: its biomes (none when it stands for one) and the off status. */
     static void show(
             final String biomeHeading, final List<String> biomeNames, final String offStatus) {
         heading = biomeHeading;
@@ -60,12 +52,6 @@ final class StageCaptionPanel {
         on = true;
     }
 
-    /**
-     * The panel's left edge in screen pixels, for the cut tool's still detection: the panel and the
-     * performance overlay sit right of it, so the world region ends there. The panel is drawn at
-     * {@code guiScaledWidth - panelWidth - SCREEN_MARGIN} GUI pixels, and the window's GUI scale
-     * turns that into screen pixels.
-     */
     static int screenLeft() {
         final Minecraft client = Minecraft.getInstance();
         final Font font = client.font;
@@ -78,7 +64,6 @@ final class StageCaptionPanel {
         return guiLeft * client.getWindow().getGuiScale();
     }
 
-    /** The panel's lines, in the order it draws them. */
     private static List<String> rows(final Font font) {
         final List<String> rows = new ArrayList<>();
         if (heading != null) {
@@ -135,7 +120,6 @@ final class StageCaptionPanel {
         }
     }
 
-    /** Breaks the list after a comma so no row is wider than the caption panel's widest line. */
     private static List<String> wrap(final Font font, final String text) {
         final List<String> rows = new ArrayList<>();
         StringBuilder row = new StringBuilder();

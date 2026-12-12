@@ -13,10 +13,6 @@ import net.minecraft.world.level.levelgen.feature.BlueIceFeature;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
-/**
- * Blue ice writes nothing into the box of an End city's ship ({@link ShipIceGuard}). It spreads
- * into air next to blue ice ({@code BlueIceFeature.java:45-64}), which the box is full of.
- */
 @Mixin(BlueIceFeature.class)
 abstract class BlueIceFeatureMixin {
     @WrapMethod(method = "place")

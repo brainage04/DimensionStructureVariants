@@ -14,13 +14,8 @@ import net.minecraft.world.level.levelgen.structure.StructurePiece;
 import net.minecraft.world.level.levelgen.structure.structures.EndCityPieces;
 import org.spongepowered.asm.mixin.Mixin;
 
-/**
- * A data marker of an End city piece is a structure block, which the placement skips, so the cell
- * keeps what the terrain held there ({@code EndCityPieces.java:385-386,406-427}). In the ship, that
- * is ice where the surface rule of a frozen ocean built an iceberg through its box. Ice in a marker
- * cell of a ship becomes air before the marker acts, so a shulker or an item frame stands in air.
- * Every other piece keeps vanilla's behaviour.
- */
+// Placement skips structure-block markers (EndCityPieces.java:385-386,406-427), leaving
+// frozen-ocean ice in ship marker cells.
 @Mixin(EndCityPieces.EndCityPiece.class)
 abstract class EndCityPieceMixin {
     @WrapMethod(method = "handleDataMarker")

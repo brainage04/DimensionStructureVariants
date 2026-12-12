@@ -23,14 +23,6 @@ import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructureStart;
 import net.minecraft.world.level.levelgen.structure.pieces.PiecesContainer;
 
-/**
- * Reproduces A-1402: an End city in the Nether kept vanilla purpur on its base floor, because the
- * film's swap box started one block above the ground and the base floor stands at the ground's own
- * height. The test places the city, checks it holds no purpur, runs the film's swap, and checks
- * that the floor the vanilla re-place wrote into is the palette's again.
- *
- * <p>Runs in the client GameTest lane beside the film, so CI and {@code verify-done} run it.
- */
 @SuppressWarnings("UnstableApiUsage")
 public final class DimensionStructureVariantsSwapCheck implements FabricClientGameTest {
     private static final ResourceKey<Structure> END_CITY_NETHER =
@@ -43,9 +35,6 @@ public final class DimensionStructureVariantsSwapCheck implements FabricClientGa
 
     @Override
     public void runTest(final ClientGameTestContext context) {
-        // withDedicatedServer starts a recording session, and the film's is the one a recording run
-        // has: a second start throws (ClientGameTestRecordingSession.start). The check runs in the
-        // plain client lane, where no session is enabled.
         if (ClientGameTestRecordingSession.isEnabled()) {
             System.out.println(
                     "[DSV] swap check skipped: the film owns this run's recording session");
@@ -70,14 +59,6 @@ public final class DimensionStructureVariantsSwapCheck implements FabricClientGa
                                 }));
     }
 
-    /**
-     * Reproduces A-2316: the farms of a Nether village held obsidian where the palette has lava.
-     * The village's own placement holds none (this check counts it). The film's swap puts the
-     * vanilla village over it, whose farms hold water, and then writes the palette back block by
-     * block: a lava cell set beside a water block that is not yet replaced becomes obsidian, or
-     * cobblestone if it is not a source ({@code LiquidBlock.shouldSpreadLiquid}, called from {@code
-     * LiquidBlock.onPlace}).
-     */
     private static void checkVillage(final ServerLevel level) {
         final Holder<Structure> village =
                 level.registryAccess()
@@ -221,7 +202,6 @@ public final class DimensionStructureVariantsSwapCheck implements FabricClientGa
             place(level, start, chunk);
         }
         final int groundY = box.minY();
-        // The film's swap: the vanilla structure over the same pieces, then the palette back.
         final Structure vanilla =
                 level.registryAccess()
                         .lookupOrThrow(Registries.STRUCTURE)
@@ -231,22 +211,14 @@ public final class DimensionStructureVariantsSwapCheck implements FabricClientGa
                 new StructureStart(
                         vanilla, start.getChunkPos(), 0, new PiecesContainer(start.getPieces()));
         final BoundingBox swap = DimensionStructureVariantsFilm.swapBox(level, true, box, groundY);
-        // The film's swap over the box: snapshot it, put the vanilla pieces in, then put the
-        // snapshot back. Anything the vanilla re-place wrote outside the box stays vanilla, which
-        // is the bug. The film's Nether sweep and foundation clearing are left out: they only
-        // remove blocks, so they cannot hide a block the swap failed to restore.
         final BlockState[] before = read(level, box);
-        // The owner's ask: no purpur may remain in a Nether End city. The swap below only compares
-        // the world with itself, so a placement path that skipped the remap would pass it; this
-        // reads the placed city instead.
         final List<String> purpur = new ArrayList<>();
         final BlockPos.MutableBlockPos purpurCursor = new BlockPos.MutableBlockPos();
         int purpurIndex = 0;
         for (int y = box.minY(); y <= box.maxY(); y++) {
             for (int z = box.minZ(); z <= box.maxZ(); z++) {
                 for (int x = box.minX(); x <= box.maxX(); x++) {
-                    // The four purpur blocks vanilla registers (Blocks.java:3625-3643); there is no
-                    // purpur block tag to ask instead.
+                    // Vanilla has no purpur block tag (Blocks.java:3625-3643).
                     if (before[purpurIndex].is(Blocks.PURPUR_BLOCK)
                             || before[purpurIndex].is(Blocks.PURPUR_PILLAR)
                             || before[purpurIndex].is(Blocks.PURPUR_STAIRS)

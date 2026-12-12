@@ -14,11 +14,6 @@ import net.minecraft.world.level.levelgen.structure.structures.NetherFortressPie
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
-/**
- * The fortress throne room's spawner holds a blaze ({@code NetherFortressPieces.java:1106-1107});
- * in a variant that takes its mobs from the biome it holds a monster of that biome, and where the
- * biome has none the room has no spawner.
- */
 @Mixin(NetherFortressPieces.MonsterThrone.class)
 abstract class MonsterThroneMixin {
     @WrapOperation(

@@ -10,29 +10,13 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 
-/**
- * Keeps vanilla's ice features out of the box of an End city's ship ({@link EndCityAtSea}). The
- * ship template overwrites everything in its box, air included, when its chunk's FEATURES step
- * places it, which clears the ice the surface rule built before ({@code
- * EndCityPieces.java:385-386}, {@code ChunkStatus.java:25-26}). The iceberg feature and the blue
- * ice feature of a frozen ocean can run after that, in a chunk beside the ship's whose FEATURES
- * step comes later, and fill the box's air with ice. While one of them places blocks, {@link
- * #blocks} tells whether a position lies in the box of such a ship.
- *
- * <p>The ships' boxes are read from the chunks around the feature's origin, which hold the boxes of
- * the ships that touch them ({@link ShipBoxes}).
- */
 public final class ShipIceGuard {
-    /** The chunks a feature may write into around its origin's chunk (vanilla's region radius). */
     static final int FEATURE_REGION_RADIUS = 1;
 
     private static final ThreadLocal<Placement> CURRENT = new ThreadLocal<>();
 
     private ShipIceGuard() {}
 
-    /**
-     * One feature run: the ships' boxes are read from the level the first time a block is asked.
-     */
     public static final class Placement {
         private final WorldGenLevel level;
         private final BlockPos origin;
@@ -51,11 +35,6 @@ public final class ShipIceGuard {
         }
     }
 
-    /**
-     * Starts guarding a feature run on {@code level} at {@code origin}.
-     *
-     * @return the run it interrupts, to give to {@link #restore}; null when there was none
-     */
     public static Placement push(final WorldGenLevel level, final BlockPos origin) {
         final Placement previous = CURRENT.get();
         CURRENT.set(new Placement(level, origin));
@@ -70,7 +49,6 @@ public final class ShipIceGuard {
         }
     }
 
-    /** The blocks vanilla's frozen ocean builds its ice and snow from. */
     public static boolean isVanillaIce(final BlockState state) {
         return state.is(Blocks.PACKED_ICE)
                 || state.is(Blocks.BLUE_ICE)
@@ -78,7 +56,6 @@ public final class ShipIceGuard {
                 || state.is(Blocks.ICE);
     }
 
-    /** Whether {@code pos} lies in the box of an End city ship of the running feature's region. */
     public static boolean blocks(final BlockPos pos) {
         final Placement placement = CURRENT.get();
         if (placement == null) {
@@ -93,11 +70,6 @@ public final class ShipIceGuard {
         return false;
     }
 
-    /**
-     * The boxes of the ships the chunks around {@code origin} hold ({@link ShipBoxes}), once each.
-     * A feature writes only into those chunks ({@code ChunkPyramid.java:23-28}), and each chunk
-     * holds the box of every ship that touches it, so no start is read.
-     */
     private static BoundingBox[] shipBoxes(final WorldGenLevel level, final BlockPos origin) {
         final List<BoundingBox> boxes = new ArrayList<>();
         ChunkPos.rangeClosed(ChunkPos.containing(origin), FEATURE_REGION_RADIUS)

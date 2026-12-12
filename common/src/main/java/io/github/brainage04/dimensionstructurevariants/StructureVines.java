@@ -14,15 +14,7 @@ import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.StructurePiece;
 
-/**
- * The vines a palette's {@code vines} chance grows on a structure's walls, after its pieces are
- * placed. A wall block grows one on a face it shares with air, as a ruined portal does ({@code
- * RuinedPortalPiece.java:195-206}), and the vine hangs a few blocks down. Every choice follows from
- * the position alone, and a vine only grows where both the wall and the air stand in the chunk
- * being placed, so a structure looks the same whichever of its chunks generates first.
- */
 public final class StructureVines {
-    /** A vine hangs at most this many blocks, its first included. */
     private static final int MAX_HANG = 3;
 
     private static final long SALT = 0x71E5B1A5L;
@@ -97,7 +89,6 @@ public final class StructureVines {
         }
     }
 
-    /** A vine on {@code face} at {@code top} and as many more below it as there is air for. */
     private static void hang(
             final WorldGenLevel level,
             final BlockPos top,

@@ -14,38 +14,22 @@ import net.minecraft.world.level.levelgen.structure.StructurePiece;
 import net.minecraft.world.level.levelgen.structure.StructureStart;
 import net.minecraft.world.level.levelgen.structure.TerrainAdjustment;
 
-/**
- * Keeps floating-island variants off the void. Jigsaw structures project their start onto the
- * surface heightmap, which over the End's void is the dimension floor, so a start there would build
- * at the bottom of the world. Structures in {@link #REQUIRED_BY} only start where terrain exists
- * under the core of their footprint.
- */
 public final class SolidGround {
     public static final TagKey<Structure> REQUIRED_BY =
             TagKey.create(
                     Registries.STRUCTURE, DimensionStructureVariants.of("requires_solid_ground"));
 
-    /** Structures refused unless the island under a generated start holds their footprint. */
     public static final TagKey<Structure> REQUIRES_ISLAND_UNDER_FOOTPRINT =
             TagKey.create(
                     Registries.STRUCTURE,
                     DimensionStructureVariants.of("requires_island_under_footprint"));
 
-    /**
-     * Half-width of the sampled square around the jigsaw start (the start chunk's minimum corner).
-     */
     private static final int FOOTPRINT_RADIUS = 32;
 
     private static final int SAMPLE_STEP = 16;
 
-    /** One column in this many blocks is sampled across each piece's footprint. */
     private static final int PIECE_SAMPLE_STEP = 8;
 
-    /**
-     * The share of a structure's footprint that may lie over the void when terrain adaptation does
-     * not fill it. Measured on 8 End fortresses (28 Nov 2026): 4 had 29 to 37 percent of their
-     * footprint over the void, the other 4 had 44 to 71 percent.
-     */
     static final double MAX_OVERHANG_WITHOUT_ADAPTATION = 0.4D;
 
     private SolidGround() {}
@@ -83,13 +67,6 @@ public final class SolidGround {
         return true;
     }
 
-    /**
-     * Whether the island under a generated start holds its footprint. Terrain adaptation grows
-     * terrain within 12 blocks of every piece ({@code Structure.java:80-82}), which stretches an
-     * island that ends under the structure, so a start whose adaptation would reach into the void
-     * is refused. A structure without adaptation may overhang by {@link
-     * #MAX_OVERHANG_WITHOUT_ADAPTATION} of its footprint.
-     */
     public static boolean isLevelUnder(
             final StructureStart start,
             final ChunkGenerator generator,

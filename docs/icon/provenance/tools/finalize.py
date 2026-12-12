@@ -1,4 +1,3 @@
-"""Lossless rectangular crops centred on visually annotated complete city extents."""
 from pathlib import Path
 from PIL import Image, ImageDraw
 import hashlib, json

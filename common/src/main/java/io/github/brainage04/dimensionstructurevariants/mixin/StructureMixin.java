@@ -20,10 +20,6 @@ import net.minecraft.world.level.levelgen.structure.StructureStart;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
 import org.spongepowered.asm.mixin.Mixin;
 
-/**
- * Rejects a start whose island does not reach up to it, after the pieces are assembled, because
- * only then is the footprint known ({@code Structure.java:96-121}).
- */
 @Mixin(Structure.class)
 abstract class StructureMixin {
     @WrapMethod(method = "generate")

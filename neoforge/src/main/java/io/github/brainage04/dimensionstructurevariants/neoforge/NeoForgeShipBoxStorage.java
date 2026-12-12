@@ -7,7 +7,6 @@ import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.neoforged.neoforge.attachment.AttachmentType;
 
-/** Keeps the ship boxes of a chunk in a serialized NeoForge data attachment. */
 final class NeoForgeShipBoxStorage implements ShipBoxes.IStorage {
     private final Supplier<AttachmentType<List<BoundingBox>>> boxes;
 
