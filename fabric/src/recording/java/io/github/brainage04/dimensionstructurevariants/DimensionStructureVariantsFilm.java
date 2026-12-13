@@ -447,17 +447,12 @@ public final class DimensionStructureVariantsFilm {
                             "Keep the structure's inhabitants visible in wide shots");
                     ClientGameTestStages.allowSettingForTake(
                             context,
-                            "chunkSectionFadeInTime",
-                            "Show fully prepared terrain without chunk fade-in");
-                    ClientGameTestStages.allowSettingForTake(
-                            context,
                             "fov",
                             "Frame complete fortresses within the client's supported render distance");
                     context.runOnClient(
                             client -> {
                                 StageCaptionPanel.register();
                                 client.smartCull = false;
-                                client.options.chunkSectionFadeInTime().set(0.0D);
                                 client.options.entityDistanceScaling().set(5.0D);
                                 client.options.fov().set(SHOWCASE_FOV);
                             });

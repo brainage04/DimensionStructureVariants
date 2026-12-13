@@ -12,9 +12,9 @@ The GameTests cover the registry, biome targeting, natural structure sets, End s
 
 ## Showcase recording
 
-The film lives in the `recording` source set (`fabric/src/recording`): `DimensionStructureVariantsFilm` with its camera (`ShowcaseCamera`), its biome panel (`StageCaptionPanel`), the film-only mixins and the Nether dimension type with the longer fog. `fabric/src/gametest` holds only tests. Its client GameTest, `DimensionStructureVariantsClientGameTest`, runs the film over the variants of `StructureVariantCatalog`.
+The film lives in the `recording` source set (`fabric/src/recording`): `DimensionStructureVariantsFilm` with its camera (`ShowcaseCamera`), its biome panel (`StageCaptionPanel`) and the film-only mixins. MinecraftModConventions removes atmospheric and render-distance fog during recording. `fabric/src/gametest` holds only tests. Its client GameTest, `DimensionStructureVariantsClientGameTest`, runs the film over the variants of `StructureVariantCatalog`.
 
-`DimensionStructureVariantsFilm` films the variants by dimension, structure and biome group. Each shot contains 121 frames across 4 seconds at 30 frames a second. The camera targets the centre of the complete occupied bounding box and makes half a turn at a fixed height. Its radius fits the box's enclosing sphere inside the client's effective field of view, including a two-degree margin. The camera uses a 20-degree elevation where the world's ceiling and its minimum safe height permit. Frame 60 is the palette switch. The camera holds while the server swaps the blocks and the client rebuilds them, then continues on the same path. The clock stays at noon and the camera player has Night Vision. Before the shot, natural spawning and the structure's spawners run with the player in creative mode. The recording logs every applied camera frame and checks it against the plan. `STAGE_START` and `STAGE_END` markers delimit each half for the cutter.
+`DimensionStructureVariantsFilm` films the variants by dimension, structure and biome group. Each shot follows 121 camera poses. The camera targets the centre of the complete occupied bounding box and makes half a turn at a fixed height. Its radius fits the box's enclosing sphere inside the client's effective field of view, including a two-degree margin. The camera uses a 20-degree elevation where the world's ceiling and its minimum safe height permit. Frame 60 is the palette switch. The camera holds while the server swaps the blocks and the client rebuilds them, then continues on the same path. The clock stays at noon and the camera player has Night Vision. Before the shot, natural spawning and the structure's spawners run with the player in creative mode. The recording logs every applied camera frame and checks it against the plan. `STAGE_START` and `STAGE_END` markers delimit each half for the cutter.
 
 Each shot opens on the structure's pieces in their vanilla blocks and switches to the mod's palette halfway through the shot. The test keeps the blocks the mod built, places the same pieces again as the vanilla structure (`minecraft:fortress`, `minecraft:bastion_remnant`, `minecraft:end_city` or `minecraft:village_plains`) and writes the kept blocks back at frame 60. `DimensionStructureVariantsFilm.writeBack` restores fluids first so lava does not meet vanilla water that has yet to be replaced. A Nether stage goes back to its bare roof first because the village's ground patch and fungi belong to the palette. The test removes entities placed by the duplicate vanilla structure. The pop-in check takes a fresh set of built sections after the client rebuilds the switched blocks. The caption panel lists the palette's biomes and marks the palette as on after that rebuild completes.
 
@@ -32,13 +32,13 @@ The server sends the structure's occupied chunks plus two chunks of padding. The
 
 Set `DSV_GALLERY=1` to include every ocean palette group and save one structure picture per palette under the client run directory's `build/dsv-gallery/`. This mode also saves fortress window materials, close views of End rods and ocean ladders, and rejected shallow-sea alignment previews. The window materials affect only these disposable recording scenes and are restored after capture.
 
-`tools/cut_film.py` cuts the recording to its shots from the `STAGE_START`/`STAGE_END` markers and the
-test's `FRAME` log lines, one clip per stage. Each half keeps exactly the frames the camera drew, in
-order (frame 0 first, frame 59 last of the vanilla half, frame 60 first of the palette half), and
-refuses a half in which the recorder dropped a frame (`CAPTURE_DROPS` lines) or whose capture holds
-fewer changing slots than the camera drew frames. The two halves are joined with no halt, so the blocks and the caption
-change on one frame and the camera carries on. The film has no sound: it shows 30 ticks of game time
-a second, against the game's 20, so the recording's sound cannot line up with it.
+Cut the film with MinecraftModConventions' [`scripts/trim_stages.py`](https://github.com/brainage04/MinecraftModConventions/blob/main/scripts/trim_stages.py):
+
+```shell
+python3 ../MinecraftModConventions/scripts/trim_stages.py LOG VIDEO.mp4 OUT.mp4 META.json
+```
+
+The cutter uses the markers and caption record to keep each filmed half with its audio, including a short tail after its end marker. It removes preparation and palette rebuilding between halves. The film writes marker times on MMC's presentation clock. `tools/cut_film.py` expects wall-clock camera timestamps and cannot cut these recordings.
 
 `DSV_STAGES` (comma separated stage ids such as `fortress_overworld/desert`, or variant ids) films only those stages.
 
