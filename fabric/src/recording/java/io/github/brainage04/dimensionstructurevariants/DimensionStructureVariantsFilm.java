@@ -396,18 +396,6 @@ public final class DimensionStructureVariantsFilm {
 
     public static void run(
             final ClientGameTestContext context, final List<ResourceKey<Structure>> variants) {
-        ClientGameTestStages.allowSettingForTake(
-                context,
-                "renderDistance",
-                "Load and retain each structure's complete chunk window");
-        ClientGameTestStages.allowSettingForTake(
-                context,
-                "entityDistanceScaling",
-                "Keep the structure's inhabitants visible in wide shots");
-        ClientGameTestStages.allowSettingForTake(
-                context,
-                "chunkSectionFadeInTime",
-                "Show fully prepared terrain without chunk fade-in");
         trackMobDrops();
         final Properties serverProperties = ClientGameTestServers.flatServerProperties();
         serverProperties.setProperty("view-distance", Integer.toString(START_DISTANCE));
@@ -446,6 +434,18 @@ public final class DimensionStructureVariantsFilm {
                                 }),
                 server -> {
                     ClientGameTestServers.assertClientWorldAndPlayerAvailable(context);
+                    ClientGameTestStages.allowSettingForTake(
+                            context,
+                            "renderDistance",
+                            "Load and retain each structure's complete chunk window");
+                    ClientGameTestStages.allowSettingForTake(
+                            context,
+                            "entityDistanceScaling",
+                            "Keep the structure's inhabitants visible in wide shots");
+                    ClientGameTestStages.allowSettingForTake(
+                            context,
+                            "chunkSectionFadeInTime",
+                            "Show fully prepared terrain without chunk fade-in");
                     context.runOnClient(
                             client -> {
                                 StageCaptionPanel.register();
