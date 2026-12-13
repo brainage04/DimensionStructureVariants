@@ -152,7 +152,7 @@ public final class DimensionStructureVariantsFilm {
     private static final double DETAIL_MIN_DISTANCE_BLOCKS = 2.0D;
     private static final double DETAIL_DISTANCE_STEP_BLOCKS = 2.0D;
 
-    private static final int CHUNK_BATCH = 96;
+    private static final int CHUNK_BATCH = 8;
 
     private static final long NOON = 6000L;
     private static final long MIDNIGHT = 18000L;
