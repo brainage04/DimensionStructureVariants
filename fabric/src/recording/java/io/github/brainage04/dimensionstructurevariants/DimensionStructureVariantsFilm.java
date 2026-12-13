@@ -397,11 +397,17 @@ public final class DimensionStructureVariantsFilm {
     public static void run(
             final ClientGameTestContext context, final List<ResourceKey<Structure>> variants) {
         ClientGameTestStages.allowSettingForTake(
-                context, "renderDistance", "Load and retain each structure's complete chunk window");
+                context,
+                "renderDistance",
+                "Load and retain each structure's complete chunk window");
         ClientGameTestStages.allowSettingForTake(
-                context, "entityDistanceScaling", "Keep the structure's inhabitants visible in wide shots");
+                context,
+                "entityDistanceScaling",
+                "Keep the structure's inhabitants visible in wide shots");
         ClientGameTestStages.allowSettingForTake(
-                context, "chunkSectionFadeInTime", "Show fully prepared terrain without chunk fade-in");
+                context,
+                "chunkSectionFadeInTime",
+                "Show fully prepared terrain without chunk fade-in");
         trackMobDrops();
         final Properties serverProperties = ClientGameTestServers.flatServerProperties();
         serverProperties.setProperty("view-distance", Integer.toString(START_DISTANCE));
@@ -2739,9 +2745,7 @@ public final class DimensionStructureVariantsFilm {
             final ShowcaseCamera.Pose pose = orbit.atFrame(Math.max(0, shown.frame()));
             final Snapshot now =
                     context.computeOnClient(
-                            client ->
-                                    snapshot(
-                                            client, prepared.region(), pose, Double.MAX_VALUE));
+                            client -> snapshot(client, prepared.region(), pose, Double.MAX_VALUE));
             if (now == null) {
                 throw new AssertionError(
                         "A chunk of " + stage.id() + " left the client during the shot");
