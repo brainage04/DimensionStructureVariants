@@ -434,6 +434,7 @@ public final class DimensionStructureVariantsFilm {
                                 }),
                 server -> {
                     ClientGameTestServers.assertClientWorldAndPlayerAvailable(context);
+                    ClientGameTestRecorder.startRecording(context);
                     ClientGameTestStages.allowSettingForTake(
                             context,
                             "renderDistance",
@@ -477,7 +478,6 @@ public final class DimensionStructureVariantsFilm {
                     for (Stage stage : stages) {
                         System.out.println("[DSV]   " + stage.id() + " " + stage.members());
                     }
-                    ClientGameTestRecorder.startRecording(context);
                     final List<BlockPos> endStages = new ArrayList<>();
                     for (Stage stage : stages) {
                         final Prepared prepared = prepareStage(context, server, stage, endStages);
