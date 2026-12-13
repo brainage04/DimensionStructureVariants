@@ -154,6 +154,8 @@ public final class DimensionStructureVariantsFilm {
 
     private static final int CHUNK_BATCH = 8;
 
+    private static final int SHOWCASE_FOV = 90;
+
     private static final long NOON = 6000L;
     private static final long MIDNIGHT = 18000L;
     private static final long DAY = 24000L;
@@ -447,12 +449,17 @@ public final class DimensionStructureVariantsFilm {
                             context,
                             "chunkSectionFadeInTime",
                             "Show fully prepared terrain without chunk fade-in");
+                    ClientGameTestStages.allowSettingForTake(
+                            context,
+                            "fov",
+                            "Frame complete fortresses within the client's supported render distance");
                     context.runOnClient(
                             client -> {
                                 StageCaptionPanel.register();
                                 client.smartCull = false;
                                 client.options.chunkSectionFadeInTime().set(0.0D);
                                 client.options.entityDistanceScaling().set(5.0D);
+                                client.options.fov().set(SHOWCASE_FOV);
                             });
                     server.runOnServer(
                             minecraftServer -> {
@@ -2679,6 +2686,7 @@ public final class DimensionStructureVariantsFilm {
                         minecraftServer ->
                                 mobs(minecraftServer.getLevel(stage.dimension().level), prepared));
 
+        context.runOnClient(client -> ClientGameTestStages.markStage(stage.id()));
         ClientGameTestRecorder.showStep(
                 context,
                 "dimensionstructurevariants." + stage.id(),
@@ -2715,7 +2723,6 @@ public final class DimensionStructureVariantsFilm {
                     ShowcaseCamera.takeLongestFrameGap();
                 });
         final long startMs = System.currentTimeMillis();
-        System.out.println("STAGE_START " + startMs + " " + stage.id());
         printCaptureDrops(context, stage.id(), "start", false);
         final ShotTiming timing =
                 new ShotTiming(
@@ -2787,7 +2794,12 @@ public final class DimensionStructureVariantsFilm {
         }
         final long endMs = System.currentTimeMillis();
         context.runOnClient(client -> ShowcaseCamera.pause());
-        System.out.println("STAGE_END " + endMs + " " + stage.id() + PALETTE_HALF);
+        context.runOnClient(
+                client -> {
+                    ClientGameTestStages.endStage(stage.id() + PALETTE_HALF);
+                    ClientGameTestRecordingHud.clear();
+                    StageCaptionPanel.clear();
+                });
         printCaptureDrops(context, stage.id() + PALETTE_HALF, "end", true);
         checkPath(context, stage, orbit.plan());
         final ShowcaseCamera.Still still =
@@ -3098,7 +3110,7 @@ public final class DimensionStructureVariantsFilm {
                     timing.half(ShowcaseCamera.takeStill());
                     client.level.tickRateManager().setFrozen(true);
                 });
-        System.out.println("STAGE_END " + System.currentTimeMillis() + " " + stage.id());
+        context.runOnClient(client -> ClientGameTestStages.endStage(stage.id()));
         printCaptureDrops(context, stage.id(), "end", true);
         final long began = System.nanoTime();
         final int changed =
@@ -3128,8 +3140,8 @@ public final class DimensionStructureVariantsFilm {
                                 changed,
                                 swapMs,
                                 built.cardinality()));
-        System.out.println(
-                "STAGE_START " + System.currentTimeMillis() + " " + stage.id() + PALETTE_HALF);
+        context.runOnClient(
+                client -> ClientGameTestStages.markStage(stage.id() + PALETTE_HALF));
         printCaptureDrops(context, stage.id() + PALETTE_HALF, "start", false);
         context.runOnClient(
                 client -> {
