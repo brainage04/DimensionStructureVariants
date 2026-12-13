@@ -2501,7 +2501,6 @@ public final class DimensionStructureVariantsFilm {
         final ShowcaseCamera.Orbit orbit = prepared.orbit();
         context.runOnClient(
                 client -> {
-                    ClientGameTestRecordingHud.clear();
                     ClientGameTestRecordingHud.placePerformanceOverlay(
                             PerformanceOverlayPlacement.HIDDEN);
                     StageCaptionPanel.clear();
