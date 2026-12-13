@@ -2794,12 +2794,7 @@ public final class DimensionStructureVariantsFilm {
         }
         final long endMs = System.currentTimeMillis();
         context.runOnClient(client -> ShowcaseCamera.pause());
-        context.runOnClient(
-                client -> {
-                    ClientGameTestStages.endStage(stage.id() + PALETTE_HALF);
-                    ClientGameTestRecordingHud.clear();
-                    StageCaptionPanel.clear();
-                });
+        context.runOnClient(client -> ClientGameTestStages.endStage(stage.id() + PALETTE_HALF));
         printCaptureDrops(context, stage.id() + PALETTE_HALF, "end", true);
         checkPath(context, stage, orbit.plan());
         final ShowcaseCamera.Still still =
