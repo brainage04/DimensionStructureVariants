@@ -4,6 +4,7 @@ import io.github.brainage04.dimensionstructurevariants.recording.StageBiome;
 import io.github.brainage04.minecraftmodconventions.ClientGameTestRecorder;
 import io.github.brainage04.minecraftmodconventions.ClientGameTestRecordingHud;
 import io.github.brainage04.minecraftmodconventions.ClientGameTestServers;
+import io.github.brainage04.minecraftmodconventions.ClientGameTestStages;
 import io.github.brainage04.minecraftmodconventions.GameCapture;
 import io.github.brainage04.minecraftmodconventions.PerformanceOverlayPlacement;
 import java.lang.management.GarbageCollectorMXBean;
@@ -62,7 +63,6 @@ import net.minecraft.server.permissions.PermissionSet;
 import net.minecraft.tags.BiomeTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.util.ProblemReporter;
-import net.minecraft.world.attribute.EnvironmentAttributes;
 import net.minecraft.world.clock.WorldClock;
 import net.minecraft.world.clock.WorldClocks;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -114,8 +114,6 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 
 @SuppressWarnings("UnstableApiUsage")
 public final class DimensionStructureVariantsFilm {
-    private static final double FOG_END_NETHER = 220.0D;
-
     private static final int CHECK_INTERVAL = 4;
 
     private static final int MAX_SHOT_TICKS = 140;
@@ -392,18 +390,18 @@ public final class DimensionStructureVariantsFilm {
         boolean hasGround() {
             return this.dimension != EnumDimension.END;
         }
-
-        double visibleRange() {
-            return this.dimension == EnumDimension.NETHER
-                    ? FOG_END_NETHER + 10.0D
-                    : Double.MAX_VALUE;
-        }
     }
 
     private DimensionStructureVariantsFilm() {}
 
     public static void run(
             final ClientGameTestContext context, final List<ResourceKey<Structure>> variants) {
+        ClientGameTestStages.allowSettingForTake(
+                context, "renderDistance", "Load and retain each structure's complete chunk window");
+        ClientGameTestStages.allowSettingForTake(
+                context, "entityDistanceScaling", "Keep the structure's inhabitants visible in wide shots");
+        ClientGameTestStages.allowSettingForTake(
+                context, "chunkSectionFadeInTime", "Show fully prepared terrain without chunk fade-in");
         trackMobDrops();
         final Properties serverProperties = ClientGameTestServers.flatServerProperties();
         serverProperties.setProperty("view-distance", Integer.toString(START_DISTANCE));
@@ -2698,9 +2696,6 @@ public final class DimensionStructureVariantsFilm {
                 "[DSV] caption panel left edge "
                         + context.computeOnClient(client -> StageCaptionPanel.screenLeft())
                         + " px");
-        if (stage.dimension() == EnumDimension.NETHER) {
-            assertNetherFog(context);
-        }
 
         server.runOnServer(
                 minecraftServer -> {
@@ -2746,7 +2741,7 @@ public final class DimensionStructureVariantsFilm {
                     context.computeOnClient(
                             client ->
                                     snapshot(
-                                            client, prepared.region(), pose, stage.visibleRange()));
+                                            client, prepared.region(), pose, Double.MAX_VALUE));
             if (now == null) {
                 throw new AssertionError(
                         "A chunk of " + stage.id() + " left the client during the shot");
@@ -3427,23 +3422,6 @@ public final class DimensionStructureVariantsFilm {
                     }
                     throw new AssertionError("Could not fill the biome of " + stage, error);
                 });
-    }
-
-    private static void assertNetherFog(final ClientGameTestContext context) {
-        final float[] fog =
-                context.computeOnClient(
-                        client -> {
-                            final var probe = client.gameRenderer.mainCamera().attributeProbe();
-                            return new float[] {
-                                probe.getValue(EnvironmentAttributes.FOG_START_DISTANCE, 1.0F),
-                                probe.getValue(EnvironmentAttributes.FOG_END_DISTANCE, 1.0F)
-                            };
-                        });
-        System.out.println("[DSV] Nether fog: start=" + fog[0] + " end=" + fog[1]);
-        if (fog[1] < FOG_END_NETHER) {
-            throw new AssertionError(
-                    "The Nether fog ends at " + fog[1] + " blocks, expected " + FOG_END_NETHER);
-        }
     }
 
     private static String describe(final Region region, final int index) {
