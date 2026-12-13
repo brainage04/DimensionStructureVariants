@@ -3129,8 +3129,7 @@ public final class DimensionStructureVariantsFilm {
                                 changed,
                                 swapMs,
                                 built.cardinality()));
-        context.runOnClient(
-                client -> ClientGameTestStages.markStage(stage.id() + PALETTE_HALF));
+        context.runOnClient(client -> ClientGameTestStages.markStage(stage.id() + PALETTE_HALF));
         printCaptureDrops(context, stage.id() + PALETTE_HALF, "start", false);
         context.runOnClient(
                 client -> {
