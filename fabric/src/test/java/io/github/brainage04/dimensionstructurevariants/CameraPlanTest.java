@@ -14,7 +14,7 @@ class CameraPlanTest {
     private static final double MINIMUM_Y = 65.5D;
     private static final double CEILING = 318.0D;
     private static final double HEIGHT = 86.37866054D;
-    private static final double YAW_STEP = 1.5D;
+    private static final double YAW_STEP = 0.75D;
     private static final double EPSILON = 1.0E-6D;
 
     private static ShowcaseCamera.Orbit orbit() {
@@ -46,11 +46,11 @@ class CameraPlanTest {
     void theOrbitMakesHalfATurnAtConstantElevationInFourSeconds() {
         final ShowcaseCamera.Orbit orbit = orbit();
         assertEquals(4, CameraPlan.SHOT_SECONDS);
-        assertEquals(120, CameraPlan.SHOT_FRAMES);
-        assertEquals(60, CameraPlan.PALETTE_FRAME);
+        assertEquals(240, CameraPlan.SHOT_FRAMES);
+        assertEquals(120, CameraPlan.PALETTE_FRAME);
         assertPose(orbit.atFrame(0), CENTRE_X + RADIUS, CENTRE_Z, 90.0D);
-        assertPose(orbit.atFrame(60), CENTRE_X, CENTRE_Z + RADIUS, -180.0D);
-        assertPose(orbit.atFrame(120), CENTRE_X - RADIUS, CENTRE_Z, -90.0D);
+        assertPose(orbit.atFrame(120), CENTRE_X, CENTRE_Z + RADIUS, -180.0D);
+        assertPose(orbit.atFrame(240), CENTRE_X - RADIUS, CENTRE_Z, -90.0D);
         assertEquals(-20.0D, orbit.finalUpAngle(), EPSILON);
     }
 

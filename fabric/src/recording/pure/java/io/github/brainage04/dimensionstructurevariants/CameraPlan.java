@@ -1,7 +1,7 @@
 package io.github.brainage04.dimensionstructurevariants;
 
 public final class CameraPlan {
-    public static final int FRAMES_PER_SECOND = 30;
+    public static final int FRAMES_PER_SECOND = 60;
 
     public static final int SHOT_SECONDS = 4;
 

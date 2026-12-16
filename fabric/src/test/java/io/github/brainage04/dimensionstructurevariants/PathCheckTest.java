@@ -85,12 +85,16 @@ class PathCheckTest {
     void aPaletteSwitchOneFrameLateIsCaught() {
         final List<String> problems =
                 problems(frames(CameraPlan.SHOT_FRAMES + 1, n -> n, CameraPlan.PALETTE_FRAME + 1));
-        assertTrue(mentions(problems, "palette came on at frame 61"), problems.toString());
+        assertTrue(
+                mentions(
+                        problems,
+                        "palette came on at frame " + (CameraPlan.PALETTE_FRAME + 1)),
+                problems.toString());
     }
 
     @Example
     void aCameraThatStandsStillAtTheSwitchIsCaught() {
-        // The camera shows the pose of frame 59 twice, then carries on one frame behind.
+        // The camera shows the pose before the palette frame twice, then carries on one frame behind.
         final List<String> problems =
                 problems(
                         frames(
@@ -105,7 +109,14 @@ class PathCheckTest {
     void aShotOfTheWrongLengthIsCaught() {
         final List<String> problems =
                 problems(frames(CameraPlan.SHOT_FRAMES, n -> n, CameraPlan.PALETTE_FRAME));
-        assertTrue(mentions(problems, "drew 120 frames, not the 121"), problems.toString());
+        assertTrue(
+                mentions(
+                        problems,
+                        "drew "
+                                + CameraPlan.SHOT_FRAMES
+                                + " frames, not the "
+                                + (CameraPlan.SHOT_FRAMES + 1)),
+                problems.toString());
     }
 
     @Example
