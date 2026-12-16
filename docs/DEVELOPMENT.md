@@ -26,7 +26,7 @@ GTR_RECORDING_DISPLAY=:1 ./gradlew --no-daemon :fabric:recordClientGameTest
 DSV_STAGES=fortress_overworld/desert,village_nether ./gradlew --no-daemon :fabric:recordClientGameTest
 ```
 
-`GTR_RECORDING_DISPLAY=:1` records an X display that already has the machine's graphics card behind its GLX (an `Xorg` on the card, or `:0` on a machine whose desktop runs on it) instead of the recorder's own `Xvfb`. The recording's metadata then names the graphics device, the presented frame rate and the reason when the software path was kept.
+The first command records at 60 frames a second offscreen on the graphics card on Linux. `GTR_RECORDING_DISPLAY=:1` records an X display that already has the machine's graphics card behind its GLX (an `Xorg` on the card, or `:0` on a machine whose desktop runs on it) instead of the offscreen display or the recorder's own `Xvfb`. The recording's metadata then names the graphics device, the presented frame rate and the reason when the software path was kept.
 
 The server sends the structure's occupied chunks plus two chunks of padding. The client receives that entire rectangle and rehearses the complete camera path before filming. The recording fails if the renderer still builds new sections after its rehearsal limit. Ocean stages use one water height throughout the rectangle. The End city stage uses a 96-block-deep diagnostic sea so a complete city can retain its ship-to-gate alignment while its ship floats.
 
