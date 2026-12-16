@@ -408,35 +408,32 @@ public final class DimensionStructureVariantsFilm {
                 context,
                 serverProperties,
                 "DimensionStructureVariants visual GameTest",
-                server ->
-                        server.runOnServer(
-                                minecraftServer -> {
-                                    for (String command :
-                                            List.of(
-                                                    "gamerule advance_time false",
-                                                    "gamerule advance_weather false",
-                                                    "gamerule send_command_feedback false",
-                                                    "gamerule show_advancement_messages false",
-                                                    "gamerule spectators_generate_chunks false",
-                                                    "weather clear",
-                                                    "gamerule max_block_modifications 2147483647",
-                                                    "gamerule spawn_mobs true",
-                                                    "gamerule spawn_monsters true",
-                                                    "gamerule spawner_blocks_work true",
-                                                    "gamerule block_drops false")) {
-                                        run(minecraftServer, command);
-                                    }
-                                    minecraftServer.updateMobSpawningFlags();
-                                    setDayTime(minecraftServer, NOON);
-                                    System.out.println(
-                                            "[DSV] difficulty="
-                                                    + minecraftServer.getWorldData().getDifficulty()
-                                                    + " seed="
-                                                    + minecraftServer.overworld().getSeed());
-                                }),
                 server -> {
-                    ClientGameTestServers.assertClientWorldAndPlayerAvailable(context);
-                    ClientGameTestRecorder.startRecording(context);
+                    server.runOnServer(
+                            minecraftServer -> {
+                                for (String command :
+                                        List.of(
+                                                "gamerule advance_time false",
+                                                "gamerule advance_weather false",
+                                                "gamerule send_command_feedback false",
+                                                "gamerule show_advancement_messages false",
+                                                "gamerule spectators_generate_chunks false",
+                                                "weather clear",
+                                                "gamerule max_block_modifications 2147483647",
+                                                "gamerule spawn_mobs true",
+                                                "gamerule spawn_monsters true",
+                                                "gamerule spawner_blocks_work true",
+                                                "gamerule block_drops false")) {
+                                    run(minecraftServer, command);
+                                }
+                                minecraftServer.updateMobSpawningFlags();
+                                setDayTime(minecraftServer, NOON);
+                                System.out.println(
+                                        "[DSV] difficulty="
+                                                + minecraftServer.getWorldData().getDifficulty()
+                                                + " seed="
+                                                + minecraftServer.overworld().getSeed());
+                            });
                     ClientGameTestStages.allowSettingForTake(
                             context,
                             "renderDistance",
@@ -456,6 +453,9 @@ public final class DimensionStructureVariantsFilm {
                                 client.options.entityDistanceScaling().set(5.0D);
                                 client.options.fov().set(SHOWCASE_FOV);
                             });
+                },
+                server -> {
+                    ClientGameTestServers.assertClientWorldAndPlayerAvailable(context);
                     server.runOnServer(
                             minecraftServer -> {
                                 final ServerPlayer player = player(minecraftServer);

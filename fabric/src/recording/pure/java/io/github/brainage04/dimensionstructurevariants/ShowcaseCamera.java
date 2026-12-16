@@ -3,15 +3,9 @@ package io.github.brainage04.dimensionstructurevariants;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.locks.LockSupport;
 
 public final class ShowcaseCamera {
     public static final int SHOT_TICK_RATE = 20;
-
-    // Space presents by 50 ms (> 33.3 ms capture slot) because the game frame cap spaces frame
-    // starts, not presents.
-    public static final long PRESENT_GAP_MILLIS = 50L;
 
     private static final int LOG_FRAMES = 1024;
 
@@ -125,17 +119,6 @@ public final class ShowcaseCamera {
         poses = null;
         heldPose = null;
         running = false;
-    }
-
-    public static void spaceFrames() {
-        if (!running) {
-            return;
-        }
-        final long until = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(PRESENT_GAP_MILLIS);
-        long left;
-        while ((left = until - System.nanoTime()) > 0L) {
-            LockSupport.parkNanos(left);
-        }
     }
 
     public static Pose framePose() {
