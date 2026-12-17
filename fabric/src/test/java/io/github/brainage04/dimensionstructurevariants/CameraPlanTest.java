@@ -1,6 +1,7 @@
 package io.github.brainage04.dimensionstructurevariants;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -164,7 +165,9 @@ class CameraPlanTest {
     @Example
     void everyCornerOfTallAndWideBoxesFitsEveryFrameAtClampedHeights() {
         final double[][] halfExtents = {{4, 80, 7}, {90, 5, 12}, {20, 30, 40}};
-        final double[] halfFovs = {Math.toRadians(43.0D), Math.toRadians(35.0D)};
+        final double[] halfFovs = {
+            Math.toRadians(18.0D), Math.toRadians(43.0D), Math.toRadians(35.0D)
+        };
         final double[][] heightLimits = {{-100.0D, 300.0D}, {-100.0D, 60.0D}, {160.0D, 300.0D}};
         final double[] elevations = {CameraPlan.ELEVATION_DEGREES, 35.0D};
         final double aspect = 16.0D / 9.0D;
@@ -208,6 +211,23 @@ class CameraPlanTest {
                                 }
                             }
                         }
+                        if (limits[0] == -100.0D
+                                && limits[1] == 300.0D
+                                && elevation == CameraPlan.ELEVATION_DEGREES) {
+                            final CameraPlan.Plan small =
+                                    CameraPlan.Plan.of(
+                                            CENTRE_X,
+                                            CENTRE_Y,
+                                            CENTRE_Z,
+                                            radius * 0.5D,
+                                            limits[0],
+                                            limits[1],
+                                            0.7D,
+                                            elevation);
+                            assertFalse(
+                                    allCornersInside(small, box, halfFov, halfHorizontal, 1.0D),
+                                    "half the fitted radius should not contain the subject");
+                        }
                     }
                 }
             }
@@ -216,6 +236,47 @@ class CameraPlanTest {
 
     private static void assertInside(
             final String context,
+            final ShowcaseCamera.Pose pose,
+            final double x,
+            final double y,
+            final double z,
+            final double halfFovVertical,
+            final double halfFovHorizontal,
+            final double margin) {
+        assertTrue(
+                projectsInside(pose, x, y, z, halfFovVertical, halfFovHorizontal, margin),
+                context + ": corner projects outside the framing margin");
+    }
+
+    private static boolean allCornersInside(
+            final CameraPlan.Plan plan,
+            final double[] box,
+            final double halfFovVertical,
+            final double halfFovHorizontal,
+            final double margin) {
+        for (int frame = 0; frame < CameraPlan.SHOT_FRAMES; frame++) {
+            final ShowcaseCamera.Pose pose = plan.at(frame);
+            for (int sx = -1; sx <= 1; sx += 2) {
+                for (int sy = -1; sy <= 1; sy += 2) {
+                    for (int sz = -1; sz <= 1; sz += 2) {
+                        if (!projectsInside(
+                                pose,
+                                CENTRE_X + sx * box[0],
+                                CENTRE_Y + sy * box[1],
+                                CENTRE_Z + sz * box[2],
+                                halfFovVertical,
+                                halfFovHorizontal,
+                                margin)) {
+                            return false;
+                        }
+                    }
+                }
+            }
+        }
+        return true;
+    }
+
+    private static boolean projectsInside(
             final ShowcaseCamera.Pose pose,
             final double x,
             final double y,
@@ -233,15 +294,13 @@ class CameraPlanTest {
         final double dy = y - pose.y();
         final double dz = z - pose.z();
         final double depth = dx * (-sx * cy) + dy * (-sy) + dz * (cx * cy);
+        if (depth <= 0.0D) {
+            return false;
+        }
         final double horizontal = dx * cx + dz * sx;
         final double vertical = dx * (-sx * sy) + dy * cy + dz * (cx * sy);
-        assertTrue(depth > 0.0D, context + ": corner is behind the camera");
-        assertTrue(
-                Math.abs(horizontal / depth) <= Math.tan(halfFovHorizontal) * margin + 1.0E-6D,
-                context + ": horizontal projection exceeds the framing margin");
-        assertTrue(
-                Math.abs(vertical / depth) <= Math.tan(halfFovVertical) * margin + 1.0E-6D,
-                context + ": vertical projection exceeds the framing margin");
+        return Math.abs(horizontal / depth) <= Math.tan(halfFovHorizontal) * margin + 1.0E-6D
+                && Math.abs(vertical / depth) <= Math.tan(halfFovVertical) * margin + 1.0E-6D;
     }
 
     @Example

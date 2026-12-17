@@ -1809,13 +1809,15 @@ public final class DimensionStructureVariantsFilm {
             final BlockState[] states = swap.palette();
             final int xSpan = arrayBox.getXSpan();
             final int zSpan = arrayBox.getZSpan();
-            for (int x = box.minX(); x <= box.maxX(); x++) {
-                for (int z = box.minZ(); z <= box.maxZ(); z++) {
-                    for (int y = box.minY(); y <= box.maxY(); y++) {
+            for (int x = arrayBox.minX(); x <= arrayBox.maxX(); x++) {
+                for (int z = arrayBox.minZ(); z <= arrayBox.maxZ(); z++) {
+                    for (int y = arrayBox.minY(); y <= arrayBox.maxY(); y++) {
                         final int index =
                                 ((y - arrayBox.minY()) * zSpan + (z - arrayBox.minZ())) * xSpan
                                         + (x - arrayBox.minX());
-                        if (isFramingBlock(states[index])) {
+                        final BlockState paletteState = states[index];
+                        if (isFramingBlock(paletteState)
+                                && paletteState != level.getBlockState(cursor.set(x, y, z))) {
                             addFramingCell(cells, x, y, z, cell);
                         }
                     }
