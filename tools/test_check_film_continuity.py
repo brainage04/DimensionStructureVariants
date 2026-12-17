@@ -9,6 +9,7 @@ from check_film_continuity import (
     STATE_FRAMES,
     structure_of,
     validate,
+    validate_times,
 )
 
 
@@ -153,6 +154,54 @@ class CheckFilmContinuityTest(unittest.TestCase):
         stage_map[0]["endFrameExclusive"] -= 1
         problems = self.problems(stage_map=stage_map, raw=None)
         self.assertTrue(any("holds 59 frames" in problem for problem in problems), problems)
+
+    def test_source_start_mapping_is_required_and_checked(self):
+        stage_map = copy.deepcopy(self.stage_map)
+        del stage_map[0]["sourceStartMillis"]
+        problems = self.problems(stage_map=stage_map, raw=None)
+        self.assertTrue(
+            any("no numeric sourceStartMillis" in problem for problem in problems), problems
+        )
+        stage_map = copy.deepcopy(self.stage_map)
+        stage_map[0]["sourceStartMillis"] += 34
+        problems = self.problems(stage_map=stage_map, raw=None)
+        self.assertTrue(any("ms from its start marker" in problem for problem in problems), problems)
+
+    def _assert_repeat_beside_cut_caught(self, boundary):
+        size = 59 * 37
+        for offset, label in ((0, "before"), (1, "after")):
+            data = bytearray(self.raw)
+            if offset == 0:
+                data[(boundary - 1) * size:boundary * size] = data[
+                    (boundary - 2) * size:(boundary - 1) * size
+                ]
+            else:
+                data[(boundary + 1) * size:(boundary + 2) * size] = data[
+                    boundary * size:(boundary + 1) * size
+                ]
+            problems = self.problems(raw=bytes(data))
+            self.assertTrue(
+                any("differ by only" in problem for problem in problems),
+                (boundary, label, problems),
+            )
+
+    def test_holds_immediately_before_and_after_a_palette_cut_are_caught(self):
+        self._assert_repeat_beside_cut_caught(60)
+
+    def test_holds_immediately_before_and_after_a_biome_cut_are_caught(self):
+        self._assert_repeat_beside_cut_caught(120)
+
+    def test_the_video_timestamp_grid_is_checked(self):
+        good = [i / FPS for i in range(180)]
+        self.assertEqual(validate_times(good, 180), [])
+        uneven = good[:]
+        uneven[90] += 0.01
+        self.assertTrue(
+            any("even 60 fps grid" in problem for problem in validate_times(uneven, 180))
+        )
+        wrong_rate = [i / 30.0 for i in range(180)]
+        self.assertTrue(any("expected 0.016667" in problem for problem in validate_times(wrong_rate, 180)))
+        self.assertTrue(validate_times(good, 179))
 
 
 if __name__ == "__main__":

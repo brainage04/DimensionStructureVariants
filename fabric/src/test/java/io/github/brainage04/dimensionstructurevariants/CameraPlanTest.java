@@ -1,7 +1,6 @@
 package io.github.brainage04.dimensionstructurevariants;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -163,52 +162,86 @@ class CameraPlanTest {
     }
 
     @Example
-    void everyCornerOfTallAndWideBoxesFitsEveryFrame() {
+    void everyCornerOfTallAndWideBoxesFitsEveryFrameAtClampedHeights() {
         final double[][] halfExtents = {{4, 80, 7}, {90, 5, 12}, {20, 30, 40}};
-        final double[] halfFovs = {Math.toRadians(18), Math.toRadians(35)};
+        final double[] halfFovs = {Math.toRadians(43.0D), Math.toRadians(35.0D)};
+        final double[][] heightLimits = {{-100.0D, 300.0D}, {-100.0D, 60.0D}, {160.0D, 300.0D}};
+        final double[] elevations = {CameraPlan.ELEVATION_DEGREES, 35.0D};
         final double aspect = 16.0D / 9.0D;
         for (double[] box : halfExtents) {
             for (double halfFov : halfFovs) {
                 final CameraPlan.Framing framing =
                         CameraPlan.Framing.of(halfFov, aspect, CameraPlan.FRAMING_MARGIN);
-                final double radius =
-                        CameraPlan.fitRadius(
-                                CENTRE_X,
-                                CENTRE_Y,
-                                CENTRE_Z,
-                                box[0],
-                                box[1],
-                                box[2],
-                                CENTRE_Y - 100.0D,
-                                CENTRE_Y + 250.0D,
-                                0.7D,
-                                framing);
-                final CameraPlan.Plan plan =
-                        CameraPlan.Plan.of(
-                                CENTRE_X,
-                                CENTRE_Y,
-                                CENTRE_Z,
-                                radius,
-                                CENTRE_Y - 100.0D,
-                                CENTRE_Y + 250.0D,
-                                0.7D);
-                assertTrue(CameraPlan.fits(plan, box[0], box[1], box[2], framing));
-                assertFalse(
-                        CameraPlan.fits(
+                final double halfHorizontal = Math.atan(Math.tan(halfFov) * aspect);
+                for (double[] limits : heightLimits) {
+                    for (double elevation : elevations) {
+                        final double radius =
+                                CameraPlan.fitRadius(
+                                        CENTRE_X, CENTRE_Y, CENTRE_Z, box[0], box[1], box[2],
+                                        limits[0], limits[1], 0.7D, framing, elevation);
+                        final CameraPlan.Plan plan =
                                 CameraPlan.Plan.of(
-                                        CENTRE_X,
-                                        CENTRE_Y,
-                                        CENTRE_Z,
-                                        radius * 0.5D,
-                                        CENTRE_Y - 100.0D,
-                                        CENTRE_Y + 250.0D,
-                                        0.7D),
-                                box[0],
-                                box[1],
-                                box[2],
-                                framing));
+                                        CENTRE_X, CENTRE_Y, CENTRE_Z, radius, limits[0], limits[1],
+                                        0.7D, elevation);
+                        for (int frame = 0; frame < CameraPlan.SHOT_FRAMES; frame++) {
+                            final ShowcaseCamera.Pose pose = plan.at(frame);
+                            for (int sx = -1; sx <= 1; sx += 2) {
+                                for (int sy = -1; sy <= 1; sy += 2) {
+                                    for (int sz = -1; sz <= 1; sz += 2) {
+                                        assertInside(
+                                                "frame "
+                                                        + frame
+                                                        + " elevation "
+                                                        + elevation
+                                                        + " limits "
+                                                        + limits[0]
+                                                        + ".."
+                                                        + limits[1],
+                                                pose,
+                                                CENTRE_X + sx * box[0],
+                                                CENTRE_Y + sy * box[1],
+                                                CENTRE_Z + sz * box[2],
+                                                halfFov,
+                                                halfHorizontal,
+                                                CameraPlan.FRAMING_MARGIN);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
+    }
+
+    private static void assertInside(
+            final String context,
+            final ShowcaseCamera.Pose pose,
+            final double x,
+            final double y,
+            final double z,
+            final double halfFovVertical,
+            final double halfFovHorizontal,
+            final double margin) {
+        final double yaw = Math.toRadians(pose.yaw());
+        final double pitch = Math.toRadians(pose.pitch());
+        final double sx = Math.sin(yaw);
+        final double cx = Math.cos(yaw);
+        final double sy = Math.sin(pitch);
+        final double cy = Math.cos(pitch);
+        final double dx = x - pose.x();
+        final double dy = y - pose.y();
+        final double dz = z - pose.z();
+        final double depth = dx * (-sx * cy) + dy * (-sy) + dz * (cx * cy);
+        final double horizontal = dx * cx + dz * sx;
+        final double vertical = dx * (-sx * sy) + dy * cy + dz * (cx * sy);
+        assertTrue(depth > 0.0D, context + ": corner is behind the camera");
+        assertTrue(
+                Math.abs(horizontal / depth) <= Math.tan(halfFovHorizontal) * margin + 1.0E-6D,
+                context + ": horizontal projection exceeds the framing margin");
+        assertTrue(
+                Math.abs(vertical / depth) <= Math.tan(halfFovVertical) * margin + 1.0E-6D,
+                context + ": vertical projection exceeds the framing margin");
     }
 
     @Example

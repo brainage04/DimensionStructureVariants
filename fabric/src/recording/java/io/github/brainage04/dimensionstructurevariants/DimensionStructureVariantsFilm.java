@@ -1718,12 +1718,16 @@ public final class DimensionStructureVariantsFilm {
             final CameraPlan.Framing framing,
             final int maxRenderDistance) {
         final ServerLevel level = build.level;
-        final double[] points = framingPoints(level, prepared.occupied());
+        final double[] points = framingPoints(level, prepared.occupied(), prepared.swap());
         final ShowcaseCamera.Orbit orbit =
                 planOrbit(level, stage, prepared.occupied(), prepared.groundY(), framing, points);
         final ShowcaseCamera.Pose[] samples = new ShowcaseCamera.Pose[CameraPlan.SHOT_FRAMES];
         for (int i = 0; i < samples.length; i++) {
             samples[i] = orbit.atFrame(i);
+        }
+        if (!CameraPlan.fits(orbit.plan(), points, framing)) {
+            throw new AssertionError(
+                    stage.id() + ": fitted orbit leaves staged blocks outside frame");
         }
         final String blocked = blockedSky(level, samples, stage.id());
         if (blocked != null) {
@@ -1785,7 +1789,8 @@ public final class DimensionStructureVariantsFilm {
                 prepared.swap());
     }
 
-    private static double[] framingPoints(final ServerLevel level, final BoundingBox box) {
+    private static double[] framingPoints(
+            final ServerLevel level, final BoundingBox box, final Swap swap) {
         final int cell = 8;
         final Map<Long, int[]> cells = new HashMap<>();
         final BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
@@ -1793,26 +1798,26 @@ public final class DimensionStructureVariantsFilm {
             for (int z = box.minZ(); z <= box.maxZ(); z++) {
                 for (int y = box.minY(); y <= box.maxY(); y++) {
                     final BlockState state = level.getBlockState(cursor.set(x, y, z));
-                    if (state.isAir()
-                            || state.is(Blocks.LIGHT)
-                            || state.is(Blocks.STRUCTURE_VOID)
-                            || !state.getFluidState().isEmpty()) {
-                        continue;
+                    if (isFramingBlock(state)) {
+                        addFramingCell(cells, x, y, z, cell);
                     }
-                    final int cellX = Math.floorDiv(x, cell);
-                    final int cellY = Math.floorDiv(y, cell);
-                    final int cellZ = Math.floorDiv(z, cell);
-                    final long key = BlockPos.asLong(cellX, cellY, cellZ);
-                    final int[] bounds = cells.get(key);
-                    if (bounds == null) {
-                        cells.put(key, new int[] {x, y, z, x, y, z});
-                    } else {
-                        bounds[0] = Math.min(bounds[0], x);
-                        bounds[1] = Math.min(bounds[1], y);
-                        bounds[2] = Math.min(bounds[2], z);
-                        bounds[3] = Math.max(bounds[3], x);
-                        bounds[4] = Math.max(bounds[4], y);
-                        bounds[5] = Math.max(bounds[5], z);
+                }
+            }
+        }
+        if (swap != null) {
+            final BoundingBox arrayBox = swap.box();
+            final BlockState[] states = swap.palette();
+            final int xSpan = arrayBox.getXSpan();
+            final int zSpan = arrayBox.getZSpan();
+            for (int x = box.minX(); x <= box.maxX(); x++) {
+                for (int z = box.minZ(); z <= box.maxZ(); z++) {
+                    for (int y = box.minY(); y <= box.maxY(); y++) {
+                        final int index =
+                                ((y - arrayBox.minY()) * zSpan + (z - arrayBox.minZ())) * xSpan
+                                        + (x - arrayBox.minX());
+                        if (isFramingBlock(states[index])) {
+                            addFramingCell(cells, x, y, z, cell);
+                        }
                     }
                 }
             }
@@ -1831,6 +1836,32 @@ public final class DimensionStructureVariantsFilm {
             }
         }
         return index == points.length ? points : java.util.Arrays.copyOf(points, index);
+    }
+
+    private static boolean isFramingBlock(final BlockState state) {
+        return !state.isAir()
+                && !state.is(Blocks.LIGHT)
+                && !state.is(Blocks.STRUCTURE_VOID)
+                && !state.is(Blocks.WATER)
+                && !state.is(Blocks.LAVA);
+    }
+
+    private static void addFramingCell(
+            final Map<Long, int[]> cells, final int x, final int y, final int z, final int cell) {
+        final long key =
+                BlockPos.asLong(
+                        Math.floorDiv(x, cell), Math.floorDiv(y, cell), Math.floorDiv(z, cell));
+        final int[] bounds = cells.get(key);
+        if (bounds == null) {
+            cells.put(key, new int[] {x, y, z, x, y, z});
+        } else {
+            bounds[0] = Math.min(bounds[0], x);
+            bounds[1] = Math.min(bounds[1], y);
+            bounds[2] = Math.min(bounds[2], z);
+            bounds[3] = Math.max(bounds[3], x);
+            bounds[4] = Math.max(bounds[4], y);
+            bounds[5] = Math.max(bounds[5], z);
+        }
     }
 
     private static void loadChunks(

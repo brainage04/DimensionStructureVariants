@@ -186,7 +186,9 @@ def validate(stage_map: list, log: str, raw_frames: bytes = None) -> list:
                 f" expected {STATE_END_MARKER_FRAME}"
             )
         source_start = clip.get("sourceStartMillis")
-        if source_start is not None and abs(source_start - start_ms) > 1.5:
+        if not isinstance(source_start, (int, float)):
+            problems.append(f"clip {stage} has no numeric sourceStartMillis")
+        elif abs(source_start - start_ms) > 1.5:
             problems.append(
                 f"clip {stage} starts {source_start - start_ms:.1f} ms from its start marker"
             )
@@ -241,6 +243,16 @@ def validate(stage_map: list, log: str, raw_frames: bytes = None) -> list:
                     f"the video has {frames_held} decoded frames,"
                     f" expected {len(entries) * STATE_FRAMES}"
                 )
+            for entry in entries:
+                start = entry.get("startFrame", 0)
+                end = min(entry.get("endFrameExclusive", 0), frames_held)
+                for frame in range(start + 1, end):
+                    difference = boundary_diff(raw_frames, frame)
+                    if difference < MIN_BOUNDARY_DIFF:
+                        problems.append(
+                            f"frames {frame - 1}/{frame} inside clip {entry['stage']} differ by"
+                            f" only {difference:.4f}; the camera is holding inside the clip"
+                        )
             for entry in entries[1:]:
                 boundary = entry["startFrame"]
                 if not 1 <= boundary < frames_held:
@@ -254,6 +266,24 @@ def validate(stage_map: list, log: str, raw_frames: bytes = None) -> list:
                         f"frames around cut {entry['stage']} at frame {boundary} differ by"
                         f" only {difference:.4f}; the camera is holding across the cut"
                     )
+    return problems
+
+
+def validate_times(times: list, expected_frames: int) -> list:
+    problems = []
+    if len(times) != expected_frames:
+        problems.append(f"ffprobe found {len(times)} video frames, expected {expected_frames}")
+    elif times:
+        gaps = [b - a for a, b in zip(times, times[1:])]
+        interval = 1.0 / FPS
+        if gaps:
+            median = statistics.median(gaps)
+            if abs(median - interval) > 1.0E-4:
+                problems.append(
+                    f"video frame interval is {median:.6f} s, expected {interval:.6f}"
+                )
+            if any(abs(gap - interval) > 1.0E-4 for gap in gaps):
+                problems.append("video frame timestamps are not an even 60 fps grid")
     return problems
 
 
@@ -294,16 +324,7 @@ def main(argv) -> int:
     video = Path(video_path)
     times = frame_times(video)
     expected = len(stage_map) * STATE_FRAMES
-    problems = []
-    if len(times) != expected:
-        problems.append(f"ffprobe found {len(times)} video frames, expected {expected}")
-    elif times:
-        gaps = [b - a for a, b in zip(times, times[1:])]
-        median = statistics.median(gaps) if gaps else 1.0 / FPS
-        if abs(median - 1.0 / FPS) > 1.0E-4:
-            problems.append(f"video frame interval is {median:.6f} s, expected {1.0 / FPS:.6f}")
-        if gaps and (max(gaps) > 1.0 / FPS + 1.0E-4 or min(gaps) < 1.0 / FPS - 1.0E-4):
-            problems.append("video frame timestamps are not an even 60 fps grid")
+    problems = validate_times(times, expected)
     raw = decode_lowres(video)
     problems += validate(stage_map, log, raw)
     for problem in problems:
