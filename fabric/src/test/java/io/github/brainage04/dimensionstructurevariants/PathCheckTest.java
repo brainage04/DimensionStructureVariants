@@ -44,8 +44,8 @@ class PathCheckTest {
         final List<String> problems =
                 problems(
                         frames(
-                                CameraPlan.SHOT_FRAMES + 1,
-                                n -> Math.min(n + 1, CameraPlan.SHOT_FRAMES),
+                                CameraPlan.SHOT_FRAMES,
+                                n -> Math.min(n + 1, CameraPlan.SHOT_FRAMES - 1),
                                 CameraPlan.PALETTE_FRAME));
         assertTrue(mentions(problems, "frame 0 is"), problems.toString());
     }
@@ -53,7 +53,7 @@ class PathCheckTest {
     @Example
     void anUnexpectedHeightChangeIsCaught() {
         final List<PathCheck.Frame> frames =
-                frames(CameraPlan.SHOT_FRAMES + 1, n -> n, CameraPlan.PALETTE_FRAME);
+                frames(CameraPlan.SHOT_FRAMES, n -> n, CameraPlan.PALETTE_FRAME);
         final PathCheck.Frame was = frames.get(80);
         frames.set(
                 80,
@@ -63,9 +63,9 @@ class PathCheckTest {
     }
 
     @Example
-    void aQuarterTurnInsteadOfHalfATurnIsCaught() {
+    void aHalfSpeedTurnIsCaught() {
         final List<PathCheck.Frame> slow = new ArrayList<>();
-        for (int n = 0; n <= CameraPlan.SHOT_FRAMES; n++) {
+        for (int n = 0; n < CameraPlan.SHOT_FRAMES; n++) {
             final ShowcaseCamera.Pose pose = PLAN.at(n);
             final ShowcaseCamera.Pose half = PLAN.at(n / 2.0D);
             slow.add(
@@ -98,8 +98,11 @@ class PathCheckTest {
         final List<String> problems =
                 problems(
                         frames(
-                                CameraPlan.SHOT_FRAMES + 1,
-                                n -> n < CameraPlan.PALETTE_FRAME ? n : n - 1,
+                                CameraPlan.SHOT_FRAMES,
+                                n ->
+                                        n < CameraPlan.PALETTE_FRAME
+                                                ? n
+                                                : Math.min(n - 1, CameraPlan.SHOT_FRAMES - 1),
                                 CameraPlan.PALETTE_FRAME));
         assertTrue(
                 mentions(problems, "angle step into the first palette frame"), problems.toString());
@@ -113,9 +116,9 @@ class PathCheckTest {
                 mentions(
                         problems,
                         "drew "
-                                + CameraPlan.SHOT_FRAMES
+                                + (CameraPlan.SHOT_FRAMES - 1)
                                 + " frames, not the "
-                                + (CameraPlan.SHOT_FRAMES + 1)),
+                                + CameraPlan.SHOT_FRAMES),
                 problems.toString());
     }
 

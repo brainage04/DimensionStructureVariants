@@ -3,6 +3,7 @@ package io.github.brainage04.dimensionstructurevariants;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.function.IntConsumer;
 
 public final class ShowcaseCamera {
     public static final int SHOT_TICK_RATE = 20;
@@ -33,6 +34,8 @@ public final class ShowcaseCamera {
     private static boolean holding;
     private static boolean passedPalette;
     private static boolean paletteOn;
+    private static boolean finished;
+    private static IntConsumer frameHook;
     private static int logged;
     private static boolean pendingLog;
     private static long lastFrameNanos;
@@ -52,11 +55,15 @@ public final class ShowcaseCamera {
             return;
         }
         orbit = next;
-        poses = new Pose[CameraPlan.SHOT_FRAMES + 1];
+        poses = new Pose[CameraPlan.SHOT_FRAMES];
         final CameraPlan.Plan plan = next.plan();
         for (int n = 0; n < poses.length; n++) {
             poses[n] = plan.at(n);
         }
+    }
+
+    public static void setFrameHook(final IntConsumer hook) {
+        frameHook = hook;
     }
 
     public static void hold(final Orbit orbit, final int frame) {
@@ -78,6 +85,7 @@ public final class ShowcaseCamera {
         holding = false;
         passedPalette = false;
         paletteOn = false;
+        finished = false;
         logged = 0;
         pendingLog = false;
         resetStills();
@@ -102,6 +110,7 @@ public final class ShowcaseCamera {
         holding = false;
         passedPalette = true;
         paletteOn = true;
+        finished = false;
         running = true;
         resetStills();
     }
@@ -119,6 +128,12 @@ public final class ShowcaseCamera {
         poses = null;
         heldPose = null;
         running = false;
+        finished = false;
+        frameHook = null;
+    }
+
+    public static boolean isFinished() {
+        return finished;
     }
 
     public static Pose framePose() {
@@ -140,10 +155,17 @@ public final class ShowcaseCamera {
             if (holding || (!passedPalette && nextFrame == CameraPlan.PALETTE_FRAME)) {
                 holding = true;
                 frame = lastFrame;
+            } else if (nextFrame >= CameraPlan.SHOT_FRAMES) {
+                finished = true;
+                holding = true;
+                frame = lastFrame;
             } else {
-                frame = Math.min(nextFrame, CameraPlan.SHOT_FRAMES);
-                pendingLog = nextFrame <= CameraPlan.SHOT_FRAMES;
-                nextFrame = Math.min(nextFrame + 1, CameraPlan.SHOT_FRAMES + 1);
+                frame = nextFrame;
+                pendingLog = true;
+                nextFrame++;
+                if (frameHook != null) {
+                    frameHook.accept(frame);
+                }
             }
             if (stillStartNanos == 0L) {
                 stillStartNanos = now;

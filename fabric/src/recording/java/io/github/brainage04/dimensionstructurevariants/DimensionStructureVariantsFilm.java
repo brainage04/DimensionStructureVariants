@@ -16,6 +16,7 @@ import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -89,6 +90,8 @@ import net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity;
 import net.minecraft.world.level.block.entity.SpawnerBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.levelgen.LegacyRandomSource;
@@ -376,7 +379,8 @@ public final class DimensionStructureVariantsFilm {
             ResourceKey<Biome> biome,
             List<ResourceKey<Biome>> members,
             EnumGround ground,
-            int ordinal) {
+            int ordinal,
+            int turn) {
         String title() {
             return structureName(this.variant) + " in the " + this.dimension.label;
         }
@@ -518,15 +522,48 @@ public final class DimensionStructureVariantsFilm {
             final MinecraftServer server, final List<ResourceKey<Structure>> variants) {
         final List<Stage> all = allStages(server, variants);
         final String only = System.getenv("DSV_STAGES");
+        final List<Stage> selected;
         if (only == null || only.isBlank()) {
-            return SMOKE_PROFILE.equals(System.getenv("CLIENT_GAMETEST_PROFILE"))
-                    ? smokeStages(all)
-                    : all;
+            selected =
+                    SMOKE_PROFILE.equals(System.getenv("CLIENT_GAMETEST_PROFILE"))
+                            ? smokeStages(all)
+                            : all;
+        } else {
+            final Set<String> wanted = Set.of(only.split(","));
+            selected =
+                    all.stream()
+                            .filter(
+                                    stage ->
+                                            wanted.contains(stage.id())
+                                                    || wanted.contains(stage.variant()))
+                            .toList();
         }
-        final Set<String> wanted = Set.of(only.split(","));
-        return all.stream()
-                .filter(stage -> wanted.contains(stage.id()) || wanted.contains(stage.variant()))
-                .toList();
+        return grouped(selected);
+    }
+
+    private static List<Stage> grouped(final List<Stage> stages) {
+        final Map<String, List<Stage>> byStructure = new LinkedHashMap<>();
+        for (Stage stage : stages) {
+            byStructure.computeIfAbsent(structureOf(stage), key -> new ArrayList<>()).add(stage);
+        }
+        final List<Stage> ordered = new ArrayList<>();
+        int turn = 0;
+        for (List<Stage> group : byStructure.values()) {
+            for (Stage stage : group) {
+                ordered.add(
+                        new Stage(
+                                stage.id(),
+                                stage.variant(),
+                                stage.dimension(),
+                                stage.group(),
+                                stage.biome(),
+                                stage.members(),
+                                stage.ground(),
+                                stage.ordinal(),
+                                turn++));
+            }
+        }
+        return List.copyOf(ordered);
     }
 
     private static List<Stage> smokeStages(final List<Stage> all) {
@@ -617,7 +654,8 @@ public final class DimensionStructureVariantsFilm {
                             members.getFirst(),
                             List.copyOf(members),
                             ground,
-                            ordinal));
+                            ordinal,
+                            0));
         }
         return stages;
     }
@@ -815,24 +853,7 @@ public final class DimensionStructureVariantsFilm {
                         build.seaY = groundHeight(build.level, chunkRange(build.startBox, 1));
                     }
                 });
-        if (build.flooded != null) {
-            final List<ChunkPos> sea = chunks(build.flooded);
-            for (int from = 0; from < sea.size(); from += CHUNK_BATCH) {
-                final List<ChunkPos> batch =
-                        sea.subList(from, Math.min(sea.size(), from + CHUNK_BATCH));
-                server.runOnServer(
-                        minecraftServer -> floodSea(build.level, batch, null, build.seaY));
-                context.waitTick();
-            }
-            System.out.println(
-                    "[DSV] flooded "
-                            + build.flooded
-                            + " over ground "
-                            + build.seaY
-                            + " around "
-                            + build.startBox);
-        }
-        server.runOnServer(minecraftServer -> place(build, stage, halfFov));
+        server.runOnServer(minecraftServer -> place(build, stage, halfFov[0]));
 
         final Prepared[] plan = new Prepared[1];
         final int maxRenderDistance =
@@ -841,8 +862,7 @@ public final class DimensionStructureVariantsFilm {
                                 ((OptionInstance.IntRangeBase)
                                                 client.options.renderDistance().values())
                                         .maxInclusive());
-        server.runOnServer(
-                minecraftServer -> plan[0] = plan(build, stage, halfFov, maxRenderDistance));
+        server.runOnServer(minecraftServer -> plan[0] = basePlan(build, stage));
         Prepared prepared = plan[0];
 
         final ChunkRange filled = chunkRange(build.occupied, STAGE_PADDING);
@@ -899,21 +919,13 @@ public final class DimensionStructureVariantsFilm {
                 server.runOnServer(
                         minecraftServer -> {
                             if (build.flooded != null) {
-                                floodSea(build.level, batch, build.flooded, build.groundY);
+                                floodSea(build.level, batch, null, build.groundY);
                             }
                             convertGround(build.level, stage, build.groundY, batch);
                         });
                 context.waitTick();
             }
         }
-        final ShowcaseCamera.Pose end = prepared.orbit().atFrame(CameraPlan.SHOT_FRAMES);
-        server.runOnServer(
-                minecraftServer -> {
-                    final String submerged = submergedEnd(build.level, end, stage.id());
-                    if (submerged != null) {
-                        PROBLEMS.add(submerged);
-                    }
-                });
         waitForServerLight(context, server, stage);
         final Prepared populated = prepared;
         populate(context, server, stage, build, populated);
@@ -1206,6 +1218,8 @@ public final class DimensionStructureVariantsFilm {
         }
         final int ground = stage.ground().top == Blocks.WATER ? build.groundY - 1 : build.groundY;
         final int bottom = Math.max(ground, level.getMinY() + 1);
+        final int waterTop = build.seaY + SEA_DEPTH;
+        final boolean flooded = build.flooded != null;
         final BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         for (StructurePiece piece : build.start.getPieces()) {
             final BoundingBox box = piece.getBoundingBox();
@@ -1217,7 +1231,11 @@ public final class DimensionStructureVariantsFilm {
                             break;
                         }
                         cleared.put(cursor.immutable(), state);
-                        level.setBlock(cursor, Blocks.AIR.defaultBlockState(), flags);
+                        final BlockState replacement =
+                                flooded && y <= waterTop
+                                        ? Blocks.WATER.defaultBlockState()
+                                        : Blocks.AIR.defaultBlockState();
+                        level.setBlock(cursor, replacement, flags);
                     }
                 }
             }
@@ -1565,9 +1583,11 @@ public final class DimensionStructureVariantsFilm {
     private static Prepared plan(
             final Build build,
             final Stage stage,
-            final double halfFov,
+            final Prepared prepared,
+            final CameraPlan.Framing framing,
             final int maxRenderDistance) {
         final ServerLevel level = build.level;
+        final double[] points = framingPoints(level, prepared.occupied());
         final ShowcaseCamera.Orbit orbit =
                 planOrbit(level, stage, build.occupied, build.groundY, halfFov);
         final ShowcaseCamera.Pose[] samples = new ShowcaseCamera.Pose[CameraPlan.SHOT_FRAMES + 1];
@@ -1578,18 +1598,15 @@ public final class DimensionStructureVariantsFilm {
         if (blocked != null) {
             PROBLEMS.add(blocked);
         }
-        final ChunkRange padded = build.padded;
-        final int lowestSection =
-                SectionPos.blockToSectionCoord(
-                        stage.hasGround() ? build.groundY : build.occupied.minY());
-        final int highestSection = SectionPos.blockToSectionCoord(build.occupied.maxY());
-        final Region region = new Region(padded, lowestSection, highestSection);
+        final ChunkRange padded = prepared.padded();
         final int renderDistance = Math.max(MIN_RENDER_DISTANCE, requiredDistance(padded, samples));
-        final int watchY =
-                (int) Math.min(level.getMaxY() - 4, build.occupied.maxY() + WATCH_HEIGHT);
-        final BlockPos watch = BlockPos.containing(orbit.centreX(), watchY, orbit.centreZ());
         final ShowcaseCamera.Pose watchPose =
-                new ShowcaseCamera.Pose(watch.getX(), watchY, watch.getZ(), 0, 0);
+                new ShowcaseCamera.Pose(
+                        prepared.watch().getX(),
+                        prepared.watch().getY(),
+                        prepared.watch().getZ(),
+                        0,
+                        0);
         final int cacheRadius =
                 Math.max(
                         renderDistance,
@@ -1619,17 +1636,65 @@ public final class DimensionStructureVariantsFilm {
                         renderDistance,
                         cacheRadius));
         return new Prepared(
-                build.occupied,
-                build.groundY,
+                prepared.occupied(),
+                prepared.groundY(),
                 padded,
-                region,
-                List.of(),
+                prepared.region(),
+                prepared.forced(),
                 orbit,
                 samples,
                 renderDistance,
                 cacheRadius,
-                watch,
-                null);
+                prepared.watch(),
+                prepared.swap());
+    }
+
+    private static double[] framingPoints(final ServerLevel level, final BoundingBox box) {
+        final int cell = 8;
+        final Map<Long, int[]> cells = new HashMap<>();
+        final BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+        for (int x = box.minX(); x <= box.maxX(); x++) {
+            for (int z = box.minZ(); z <= box.maxZ(); z++) {
+                for (int y = box.minY(); y <= box.maxY(); y++) {
+                    final BlockState state = level.getBlockState(cursor.set(x, y, z));
+                    if (state.isAir()
+                            || state.is(Blocks.LIGHT)
+                            || state.is(Blocks.STRUCTURE_VOID)
+                            || !state.getFluidState().isEmpty()) {
+                        continue;
+                    }
+                    final int cellX = Math.floorDiv(x, cell);
+                    final int cellY = Math.floorDiv(y, cell);
+                    final int cellZ = Math.floorDiv(z, cell);
+                    final long key = BlockPos.asLong(cellX, cellY, cellZ);
+                    final int[] bounds = cells.get(key);
+                    if (bounds == null) {
+                        cells.put(key, new int[] {x, y, z, x, y, z});
+                    } else {
+                        bounds[0] = Math.min(bounds[0], x);
+                        bounds[1] = Math.min(bounds[1], y);
+                        bounds[2] = Math.min(bounds[2], z);
+                        bounds[3] = Math.max(bounds[3], x);
+                        bounds[4] = Math.max(bounds[4], y);
+                        bounds[5] = Math.max(bounds[5], z);
+                    }
+                }
+            }
+        }
+        final double[] points = new double[cells.size() * 24];
+        int index = 0;
+        for (int[] bounds : cells.values()) {
+            for (int x : new int[] {bounds[0], bounds[3] + 1}) {
+                for (int y : new int[] {bounds[1], bounds[4] + 1}) {
+                    for (int z : new int[] {bounds[2], bounds[5] + 1}) {
+                        points[index++] = x;
+                        points[index++] = y;
+                        points[index++] = z;
+                    }
+                }
+            }
+        }
+        return index == points.length ? points : java.util.Arrays.copyOf(points, index);
     }
 
     private static void loadChunks(
@@ -2160,7 +2225,10 @@ public final class DimensionStructureVariantsFilm {
             }
             for (int x = chunk.getMinBlockX(); x <= chunk.getMaxBlockX(); x++) {
                 for (int z = chunk.getMinBlockZ(); z <= chunk.getMaxBlockZ(); z++) {
-                    level.setBlock(cursor.set(x, groundY, z), gravel, Block.UPDATE_CLIENTS);
+                    final BlockState floor = level.getBlockState(cursor.set(x, groundY, z));
+                    if (floor.is(Blocks.GRASS_BLOCK) || floor.isAir()) {
+                        level.setBlock(cursor, gravel, Block.UPDATE_CLIENTS);
+                    }
                     for (int y = groundY + 1; y <= groundY + SEA_DEPTH; y++) {
                         if (level.getBlockState(cursor.set(x, y, z)).isAir()) {
                             level.setBlock(cursor, water, Block.UPDATE_CLIENTS);
@@ -2231,7 +2299,8 @@ public final class DimensionStructureVariantsFilm {
             final Stage stage,
             final BoundingBox box,
             final int groundY,
-            final double halfFov) {
+            final CameraPlan.Framing framing,
+            final double[] points) {
         final double centreX = (box.minX() + box.maxX() + 1) / 2.0D;
         final double centreZ = (box.minZ() + box.maxZ() + 1) / 2.0D;
         final double centreY = (box.minY() + box.maxY() + 1) / 2.0D;
@@ -2239,15 +2308,39 @@ public final class DimensionStructureVariantsFilm {
         final double halfX = box.getXSpan() / 2.0D;
         final double halfZ = box.getZSpan() / 2.0D;
         final double up = box.getYSpan() / 2.0D;
-        final double base = startRadius(halfX, halfZ, up, halfFov);
+        final double ground = groundLevel(stage, box, groundY);
+        final double end = Math.max(ground, centreY);
+        final double startAngle = CameraPlan.stageStartAngle(stage.turn());
+        final double fitted =
+                points.length >= 9
+                        ? CameraPlan.fitRadius(
+                                centreX,
+                                centreY,
+                                centreZ,
+                                points,
+                                end,
+                                ceiling,
+                                startAngle,
+                                framing)
+                        : CameraPlan.fitRadius(
+                                centreX,
+                                centreY,
+                                centreZ,
+                                halfX,
+                                up,
+                                halfZ,
+                                end,
+                                ceiling,
+                                startAngle,
+                                framing);
+        final double base = Math.max(fitted, Math.max(halfX, halfZ) + REQUIRED_CLEARANCE);
         final Solids solids =
                 new Solids(level, stage.hasGround() ? groundY : Integer.MIN_VALUE, box);
-        final double ground = groundLevel(stage, box, groundY);
         for (int round = 0; round < ORBIT_ROUNDS; round++) {
             final double radius = base + round * 6.0D;
-            final double end = Math.max(ground, centreY);
             final ShowcaseCamera.Orbit orbit =
-                    new ShowcaseCamera.Orbit(centreX, centreY, centreZ, radius, end, ceiling, 0.0D);
+                    new ShowcaseCamera.Orbit(
+                            centreX, centreY, centreZ, radius, end, ceiling, startAngle);
             if (clear(orbit, solids)) {
                 return orbit;
             }
@@ -2349,12 +2442,16 @@ public final class DimensionStructureVariantsFilm {
                 net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE, x, z);
     }
 
-    private static double startRadius(
-            final double halfX, final double halfZ, final double up, final double halfFov) {
-        final double enclosingSphere = Math.sqrt(halfX * halfX + halfZ * halfZ + up * up);
-        return Math.max(
-                Math.max(halfX, halfZ) + REQUIRED_CLEARANCE,
-                CameraPlan.framingRadius(enclosingSphere, Math.toRadians(halfFov)));
+    private static int verticalFloor(
+            final ServerLevel level,
+            final Stage stage,
+            final BoundingBox occupied,
+            final int groundY) {
+        return switch (stage.dimension()) {
+            case OVERWORLD -> RecordingFloor.overworld(level.getMinY());
+            case NETHER -> RecordingFloor.nether(groundY);
+            case END -> RecordingFloor.end(occupied.minY(), level.getMinY());
+        };
     }
 
     private static int clearStrayFeatures(
@@ -2567,7 +2664,7 @@ public final class DimensionStructureVariantsFilm {
         for (int pass = 1; pass <= MAX_REHEARSALS; pass++) {
             final long beganFrames = context.computeOnClient(client -> ShowcaseCamera.frames());
             final long began = System.nanoTime();
-            for (int frame = 0; frame <= CameraPlan.SHOT_FRAMES; frame++) {
+            for (int frame = 0; frame < CameraPlan.SHOT_FRAMES; frame++) {
                 final int shown = frame;
                 context.runOnClient(
                         client -> {
@@ -2680,44 +2777,27 @@ public final class DimensionStructureVariantsFilm {
                         minecraftServer ->
                                 mobs(minecraftServer.getLevel(stage.dimension().level), prepared));
 
-        context.runOnClient(client -> ClientGameTestStages.markStage(stage.id()));
-        ClientGameTestRecorder.showStep(
-                context,
-                "dimensionstructurevariants." + stage.id(),
-                stage.title(),
-                stage.subtitle());
         final List<String> sharing =
                 server.computeOnServer(minecraftServer -> sharingBiomes(minecraftServer, stage));
-        context.runOnClient(
-                client ->
-                        StageCaptionPanel.show(
-                                switch (sharing.size()) {
-                                    case 1 -> null;
-                                    case 2 -> "Both biomes with these blocks:";
-                                    default ->
-                                            "All " + sharing.size() + " biomes with these blocks:";
-                                },
-                                sharing,
-                                PALETTE_OFF));
-        context.waitTicks(6);
-        System.out.println(
-                "[DSV] caption panel left edge "
-                        + context.computeOnClient(client -> StageCaptionPanel.screenLeft())
-                        + " px");
-
+        printCaptureDrops(context, stage.id(), "start", false);
         server.runOnServer(
                 minecraftServer -> {
                     setDayTime(minecraftServer, NOON);
                     minecraftServer.tickRateManager().setTickRate(ShowcaseCamera.SHOT_TICK_RATE);
                     minecraftServer.tickRateManager().setFrozen(false);
                 });
+        context.runOnClient(client -> ClientGameTestStages.markStage(stage.id()));
+        ClientGameTestRecorder.showStep(
+                context,
+                "dimensionstructurevariants." + stage.id(),
+                stage.title(),
+                stage.subtitle());
         context.runOnClient(
                 client -> {
                     ShowcaseCamera.run(orbit);
                     ShowcaseCamera.takeLongestFrameGap();
                 });
         final long startMs = System.currentTimeMillis();
-        printCaptureDrops(context, stage.id(), "start", false);
         final ShotTiming timing =
                 new ShotTiming(
                         stage.id(),
@@ -2788,7 +2868,6 @@ public final class DimensionStructureVariantsFilm {
         }
         final long endMs = System.currentTimeMillis();
         context.runOnClient(client -> ShowcaseCamera.pause());
-        context.runOnClient(client -> ClientGameTestStages.endStage(stage.id() + PALETTE_HALF));
         printCaptureDrops(context, stage.id() + PALETTE_HALF, "end", true);
         checkPath(context, stage, orbit.plan());
         final ShowcaseCamera.Still still =
@@ -3099,15 +3178,23 @@ public final class DimensionStructureVariantsFilm {
                     timing.half(ShowcaseCamera.takeStill());
                     client.level.tickRateManager().setFrozen(true);
                 });
-        context.runOnClient(client -> ClientGameTestStages.endStage(stage.id()));
-        printCaptureDrops(context, stage.id(), "end", true);
         final long began = System.nanoTime();
         final int changed =
                 server.computeOnServer(
-                        minecraftServer ->
-                                showPalette(
-                                        minecraftServer.getLevel(stage.dimension().level),
-                                        prepared.swap()));
+                        minecraftServer -> {
+                            final ServerLevel level =
+                                    minecraftServer.getLevel(stage.dimension().level);
+                            final int count = showPalette(level, prepared.swap());
+                            if (stage.variant().equals("end_city_overworld")) {
+                                assertSettledSea(
+                                        level,
+                                        prepared.padded(),
+                                        prepared.groundY(),
+                                        prepared.groundY() + SEA_DEPTH,
+                                        stage.id() + " palette");
+                            }
+                            return count;
+                        });
         final long swapMs = (System.nanoTime() - began) / 1_000_000L;
         context.waitTicks(SWITCH_ARRIVAL_TICKS);
         waitForServerLight(context, server, stage);
@@ -3118,6 +3205,7 @@ public final class DimensionStructureVariantsFilm {
                         + context.computeOnClient(client -> StageCaptionPanel.screenLeft())
                         + " px");
         context.waitTicks(6);
+        printCaptureDrops(context, stage.id() + PALETTE_HALF, "start", false);
         System.out.println(
                 "[DSV] "
                         + stage.id()
@@ -3129,10 +3217,9 @@ public final class DimensionStructureVariantsFilm {
                                 changed,
                                 swapMs,
                                 built.cardinality()));
-        context.runOnClient(client -> ClientGameTestStages.markStage(stage.id() + PALETTE_HALF));
-        printCaptureDrops(context, stage.id() + PALETTE_HALF, "start", false);
         context.runOnClient(
                 client -> {
+                    ClientGameTestStages.markStage(stage.id() + PALETTE_HALF);
                     client.level.tickRateManager().setFrozen(false);
                     ShowcaseCamera.resume();
                     ShowcaseCamera.takeLongestFrameGap();

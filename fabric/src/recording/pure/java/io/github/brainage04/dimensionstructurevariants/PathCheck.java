@@ -42,7 +42,7 @@ public final class PathCheck {
     public static Report verify(final CameraPlan.Plan plan, final List<Frame> frames) {
         final List<String> problems = new ArrayList<>();
         final List<String> deviations = new ArrayList<>();
-        final int expected = CameraPlan.SHOT_FRAMES + 1;
+        final int expected = CameraPlan.SHOT_FRAMES;
         if (frames.size() != expected) {
             problems.add(
                     "the shot drew "
@@ -113,13 +113,17 @@ public final class PathCheck {
             orbits += step / 360.0D;
         }
         problems.addAll(deviations);
-        if (count > 1 && Math.abs(orbits - CameraPlan.REVOLUTIONS) > REVOLUTION_TOLERANCE) {
+        final double expectedOrbits =
+                CameraPlan.REVOLUTIONS
+                        * Math.max(0, CameraPlan.SHOT_FRAMES - 1)
+                        / CameraPlan.SHOT_FRAMES;
+        if (count > 1 && Math.abs(orbits - expectedOrbits) > REVOLUTION_TOLERANCE) {
             problems.add(
                     String.format(
                             Locale.ROOT,
                             "the camera turned %.4f times around the structure, not %.4f",
                             orbits,
-                            CameraPlan.REVOLUTIONS));
+                            expectedOrbits));
         }
 
         int switchFrame = -1;

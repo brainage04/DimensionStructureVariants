@@ -1,31 +1,41 @@
 package io.github.brainage04.dimensionstructurevariants;
 
+import java.util.function.DoublePredicate;
+
 public final class CameraPlan {
     public static final int FRAMES_PER_SECOND = 60;
 
-    public static final int SHOT_SECONDS = 4;
+    public static final int SHOT_SECONDS = 2;
 
     public static final int SHOT_FRAMES = SHOT_SECONDS * FRAMES_PER_SECOND;
 
     public static final int PALETTE_FRAME = SHOT_FRAMES / 2;
 
-    public static final double REVOLUTIONS = 0.5D;
+    public static final int STATE_FRAMES = SHOT_FRAMES / 2;
 
     public static final double ELEVATION_DEGREES = 20.0D;
 
+    public static final double FRAMING_MARGIN = 0.92D;
+
+    private static final double FIT_TOLERANCE = 1.0E-6D;
+
     private CameraPlan() {}
 
-    public static double framingRadius(final double sphereRadius, final double halfFovRadians) {
-        if (!Double.isFinite(sphereRadius) || sphereRadius <= 0.0D) {
+    public static double stageStartAngle(final int turn) {
+        return turn * 2.0D * Math.PI * REVOLUTIONS;
+    }
+
+    public static double halfHorizontalFov(final double halfFovVertical, final double aspect) {
+        if (!Double.isFinite(halfFovVertical)
+                || halfFovVertical <= 0.0D
+                || halfFovVertical >= Math.PI / 2.0D) {
             throw new IllegalArgumentException(
-                    "Enclosing sphere radius must be finite and positive");
+                    "Half vertical FOV must be between zero and pi/2 radians");
         }
-        if (!Double.isFinite(halfFovRadians)
-                || halfFovRadians <= 0.0D
-                || halfFovRadians >= Math.PI / 2.0D) {
-            throw new IllegalArgumentException("Half FOV must be between zero and pi/2 radians");
+        if (!Double.isFinite(aspect) || aspect <= 0.0D) {
+            throw new IllegalArgumentException("Aspect ratio must be finite and positive");
         }
-        return sphereRadius / Math.sin(halfFovRadians);
+        return Math.atan(Math.tan(halfFovVertical) * aspect);
     }
 
     public record Plan(

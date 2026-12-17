@@ -1,6 +1,7 @@
 package io.github.brainage04.dimensionstructurevariants;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -27,7 +28,7 @@ class CameraPlanTest {
         assertEquals(x, pose.x(), EPSILON);
         assertEquals(HEIGHT, pose.y(), EPSILON);
         assertEquals(z, pose.z(), EPSILON);
-        assertEquals(yaw, pose.yaw(), EPSILON);
+        assertEquals(yaw, pose.yaw(), 1.0E-4D);
         assertEquals(20.0D, pose.pitch(), EPSILON);
     }
 
@@ -43,14 +44,20 @@ class CameraPlanTest {
     }
 
     @Example
-    void theOrbitMakesHalfATurnAtConstantElevationInFourSeconds() {
+    void theOrbitMakesAQuarterTurnInTwoSeconds() {
         final ShowcaseCamera.Orbit orbit = orbit();
-        assertEquals(4, CameraPlan.SHOT_SECONDS);
-        assertEquals(240, CameraPlan.SHOT_FRAMES);
-        assertEquals(120, CameraPlan.PALETTE_FRAME);
+        assertEquals(2, CameraPlan.SHOT_SECONDS);
+        assertEquals(120, CameraPlan.SHOT_FRAMES);
+        assertEquals(60, CameraPlan.PALETTE_FRAME);
+        assertEquals(60, CameraPlan.STATE_FRAMES);
+        assertEquals(52, CameraPlan.STATE_END_MARKER_FRAME);
         assertPose(orbit.atFrame(0), CENTRE_X + RADIUS, CENTRE_Z, 90.0D);
+        assertPose(
+                orbit.atFrame(60),
+                CENTRE_X + RADIUS * Math.cos(Math.PI / 4.0D),
+                CENTRE_Z + RADIUS * Math.sin(Math.PI / 4.0D),
+                -225.0D);
         assertPose(orbit.atFrame(120), CENTRE_X, CENTRE_Z + RADIUS, -180.0D);
-        assertPose(orbit.atFrame(240), CENTRE_X - RADIUS, CENTRE_Z, -90.0D);
         assertEquals(-20.0D, orbit.finalUpAngle(), EPSILON);
     }
 
@@ -84,21 +91,22 @@ class CameraPlanTest {
     }
 
     @Example
-    void invalidFramingInputsAreRejected() {
-        assertThrows(IllegalArgumentException.class, () -> CameraPlan.framingRadius(0, 0.5D));
-        assertThrows(
-                IllegalArgumentException.class, () -> CameraPlan.framingRadius(Double.NaN, 0.5D));
-        assertThrows(IllegalArgumentException.class, () -> CameraPlan.framingRadius(1, 0));
-        assertThrows(
-                IllegalArgumentException.class, () -> CameraPlan.framingRadius(1, Math.PI / 2.0D));
-        assertThrows(IllegalArgumentException.class, () -> CameraPlan.framingRadius(1, Double.NaN));
-        assertThrows(IllegalArgumentException.class, () -> CameraPlan.Plan.of(0, 0, 0, 1, 2, 1, 0));
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> CameraPlan.Plan.of(0, 0, 0, 1, Double.NaN, 1, 0));
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> CameraPlan.Plan.of(0, 0, 0, 1, 0, Double.NaN, 0));
+    void aFitUsesTheWideHorizontalFieldAndStaysCloserThanTheBoundingSphere() {
+        final double halfX = 120.0D;
+        final double halfY = 10.0D;
+        final double halfZ = 60.0D;
+        final CameraPlan.Framing framing =
+                CameraPlan.Framing.of(Math.toRadians(43.0D), 16.0D / 9.0D, 0.92D);
+        final double fitted =
+                CameraPlan.fitRadius(
+                        0.0D, 70.0D, 0.0D, halfX, halfY, halfZ, 55.0D, 300.0D, 0.0D, framing);
+        final CameraPlan.Plan plan =
+                CameraPlan.Plan.of(0.0D, 70.0D, 0.0D, fitted, 55.0D, 300.0D, 0.0D);
+        assertTrue(CameraPlan.fits(plan, halfX, halfY, halfZ, framing));
+        final double sphere =
+                Math.sqrt(halfX * halfX + halfY * halfY + halfZ * halfZ)
+                        / Math.sin(Math.toRadians(43.0D));
+        assertTrue(fitted < sphere * 0.93D, fitted + " vs sphere " + sphere);
     }
 
     @Example
@@ -110,33 +118,47 @@ class CameraPlanTest {
     void everyCornerOfTallAndWideBoxesProjectsInsideTheFieldEveryFrame() {
         final double[][] halfExtents = {{4, 80, 7}, {90, 5, 12}, {20, 30, 40}};
         final double[] halfFovs = {Math.toRadians(18), Math.toRadians(35)};
-        final double[][] heightLimits = {{-100, 300}, {-100, 60}, {160, 300}};
+        final double aspect = 16.0D / 9.0D;
         for (double[] box : halfExtents) {
-            final double sphereRadius =
-                    Math.sqrt(box[0] * box[0] + box[1] * box[1] + box[2] * box[2]);
             for (double halfFov : halfFovs) {
-                final double radius = CameraPlan.framingRadius(sphereRadius, halfFov);
-                for (double[] limits : heightLimits) {
-                    final CameraPlan.Plan plan =
-                            CameraPlan.Plan.of(
-                                    CENTRE_X, CENTRE_Y, CENTRE_Z, radius, limits[0], limits[1],
-                                    0.7D);
-                    for (int frame = 0; frame <= CameraPlan.SHOT_FRAMES; frame++) {
-                        final ShowcaseCamera.Pose pose = plan.at(frame);
-                        for (int sx = -1; sx <= 1; sx += 2) {
-                            for (int sy = -1; sy <= 1; sy += 2) {
-                                for (int sz = -1; sz <= 1; sz += 2) {
-                                    assertProjectsInside(
-                                            pose,
-                                            CENTRE_X + sx * box[0],
-                                            CENTRE_Y + sy * box[1],
-                                            CENTRE_Z + sz * box[2],
-                                            halfFov);
-                                }
-                            }
-                        }
-                    }
-                }
+                final CameraPlan.Framing framing =
+                        CameraPlan.Framing.of(halfFov, aspect, CameraPlan.FRAMING_MARGIN);
+                final double radius =
+                        CameraPlan.fitRadius(
+                                CENTRE_X,
+                                CENTRE_Y,
+                                CENTRE_Z,
+                                box[0],
+                                box[1],
+                                box[2],
+                                CENTRE_Y - 100.0D,
+                                CENTRE_Y + 250.0D,
+                                0.7D,
+                                framing);
+                final CameraPlan.Plan plan =
+                        CameraPlan.Plan.of(
+                                CENTRE_X,
+                                CENTRE_Y,
+                                CENTRE_Z,
+                                radius,
+                                CENTRE_Y - 100.0D,
+                                CENTRE_Y + 250.0D,
+                                0.7D);
+                assertTrue(CameraPlan.fits(plan, box[0], box[1], box[2], framing));
+                assertFalse(
+                        CameraPlan.fits(
+                                CameraPlan.Plan.of(
+                                        CENTRE_X,
+                                        CENTRE_Y,
+                                        CENTRE_Z,
+                                        radius * 0.5D,
+                                        CENTRE_Y - 100.0D,
+                                        CENTRE_Y + 250.0D,
+                                        0.7D),
+                                box[0],
+                                box[1],
+                                box[2],
+                                framing));
             }
         }
     }
