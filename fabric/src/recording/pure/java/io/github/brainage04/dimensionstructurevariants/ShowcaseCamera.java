@@ -254,7 +254,27 @@ public final class ShowcaseCamera {
             double radius,
             double endY,
             double ceilingY,
-            double startAngle) {
+            double startAngle,
+            double elevationDegrees) {
+        public Orbit(
+                final double centreX,
+                final double centreY,
+                final double centreZ,
+                final double radius,
+                final double endY,
+                final double ceilingY,
+                final double startAngle) {
+            this(
+                    centreX,
+                    centreY,
+                    centreZ,
+                    radius,
+                    endY,
+                    ceilingY,
+                    startAngle,
+                    CameraPlan.ELEVATION_DEGREES);
+        }
+
         public CameraPlan.Plan plan() {
             return CameraPlan.Plan.of(
                     this.centreX,
@@ -263,7 +283,8 @@ public final class ShowcaseCamera {
                     this.radius,
                     this.endY,
                     this.ceilingY,
-                    this.startAngle);
+                    this.startAngle,
+                    this.elevationDegrees);
         }
 
         public Pose at(final double frame) {

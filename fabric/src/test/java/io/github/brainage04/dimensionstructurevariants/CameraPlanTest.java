@@ -102,6 +102,14 @@ class CameraPlanTest {
     }
 
     @Example
+    void anElevationOverrideRaisesTheCameraAndPitch() {
+        final CameraPlan.Plan plan =
+                CameraPlan.Plan.of(0.0D, 70.0D, 0.0D, 45.0D, 65.5D, 300.0D, 0.0D, 35.0D);
+        assertEquals(70.0D + 45.0D * Math.tan(Math.toRadians(35.0D)), plan.startY(), EPSILON);
+        assertEquals(35.0D, plan.at(0).pitch(), 1.0E-4D);
+    }
+
+    @Example
     void ceilingAndTerrainLimitHeightWithoutLosingTheCentre() {
         final CameraPlan.Plan low = CameraPlan.Plan.of(0, 100, 0, 80, 5.5D, 110.0D, 0.0D);
         final CameraPlan.Plan raised = CameraPlan.Plan.of(0, 100, 0, 80, 150.0D, 200.0D, 0.0D);
@@ -226,5 +234,8 @@ class CameraPlanTest {
         assertThrows(
                 IllegalArgumentException.class,
                 () -> CameraPlan.Plan.of(0, 0, 0, 1, 0, Double.NaN, 0));
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> CameraPlan.Plan.of(0, 0, 0, 1, 0, 300, 0, 90.0D));
     }
 }

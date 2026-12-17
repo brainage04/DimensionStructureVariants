@@ -126,6 +126,10 @@ public final class DimensionStructureVariantsFilm {
     private static final int MIN_PIECE_BLOCKS = 40;
 
     private static final int STAGE_PADDING = 2;
+
+    private static final int OCEAN_STAGE_PADDING = 5;
+
+    private static final double END_CAMERA_ELEVATION_DEGREES = 35.0D;
     private static final int START_DISTANCE = STAGE_PADDING;
     private static final int MIN_RENDER_DISTANCE = STAGE_PADDING;
     private static final int SIMULATION_DISTANCE = STAGE_PADDING;
@@ -233,6 +237,10 @@ public final class DimensionStructureVariantsFilm {
 
     private static void setStageWindow(final ChunkRange range) {
         stageWindow = range;
+    }
+
+    private static int stagePadding(final Stage stage) {
+        return stage.variant().equals("end_city_overworld") ? OCEAN_STAGE_PADDING : STAGE_PADDING;
     }
 
     private static final int SWITCH_FLAGS =
@@ -850,7 +858,7 @@ public final class DimensionStructureVariantsFilm {
                                                     .toList())
                                     .orElseThrow();
                 });
-        setStageWindow(chunkRange(build.startBox, STAGE_PADDING));
+        setStageWindow(chunkRange(build.startBox, stagePadding(stage)));
         loadChunks(context, server, build, chunks(stageWindow));
         server.runOnServer(
                 minecraftServer -> {
@@ -873,7 +881,7 @@ public final class DimensionStructureVariantsFilm {
         server.runOnServer(minecraftServer -> plan[0] = basePlan(build, stage));
         Prepared prepared = plan[0];
 
-        final ChunkRange filled = chunkRange(build.occupied, STAGE_PADDING);
+        final ChunkRange filled = chunkRange(build.occupied, stagePadding(stage));
         setStageWindow(filled);
         final List<ChunkPos> held = new ArrayList<>();
         for (ChunkPos chunk : chunks(filled)) {
@@ -894,7 +902,7 @@ public final class DimensionStructureVariantsFilm {
                             });
                     final int tickingHalo =
                             ChunkLevel.byStatus(ChunkStatus.FULL) - ChunkMap.FORCED_TICKET_LEVEL;
-                    if (tickingHalo > STAGE_PADDING) {
+                    if (tickingHalo > stagePadding(stage)) {
                         throw new AssertionError(
                                 "The platform's ticking halo exceeds stage padding");
                     }
@@ -930,14 +938,11 @@ public final class DimensionStructureVariantsFilm {
                                     : 0;
                         });
         if (stage.dimension() != EnumDimension.OVERWORLD) {
-            System.out.println(
-                    "[DSV] "
-                            + stage.id()
-                            + " vertical bound keeps y >= "
-                            + verticalFloor
-                            + ", cleared "
-                            + cleared
-                            + " blocks");
+            DimensionStructureVariants.LOGGER.info(
+                    "[DSV] {} vertical bound keeps y >= {}, cleared {} blocks",
+                    stage.id(),
+                    verticalFloor,
+                    cleared);
         }
         if (stage.ground() != EnumGround.NATURAL) {
             final List<ChunkPos> ground = chunks(filled);
@@ -1636,7 +1641,7 @@ public final class DimensionStructureVariantsFilm {
                         ? groundHeight(level, chunkRange(build.startBox, 1))
                         : level.getMinY() - 1;
         build.occupied = occupiedBounds(level, build.pieces, build.groundY);
-        build.padded = chunkRange(build.occupied, STAGE_PADDING);
+        build.padded = chunkRange(build.occupied, stagePadding(stage));
         if (stage.hasGround()) {
             assertGround(level, stage, build.padded, build.groundY);
         }
@@ -2442,6 +2447,10 @@ public final class DimensionStructureVariantsFilm {
         final double ground = groundLevel(stage, box, groundY);
         final double end = Math.max(ground, centreY);
         final double startAngle = CameraPlan.stageStartAngle(stage.turn());
+        final double elevation =
+                stage.dimension() == EnumDimension.END
+                        ? END_CAMERA_ELEVATION_DEGREES
+                        : CameraPlan.ELEVATION_DEGREES;
         final double fitted =
                 points.length >= 9
                         ? CameraPlan.fitRadius(
@@ -2452,7 +2461,8 @@ public final class DimensionStructureVariantsFilm {
                                 end,
                                 ceiling,
                                 startAngle,
-                                framing)
+                                framing,
+                                elevation)
                         : CameraPlan.fitRadius(
                                 centreX,
                                 centreY,
@@ -2463,7 +2473,8 @@ public final class DimensionStructureVariantsFilm {
                                 end,
                                 ceiling,
                                 startAngle,
-                                framing);
+                                framing,
+                                elevation);
         final double base = Math.max(fitted, Math.max(halfX, halfZ) + REQUIRED_CLEARANCE);
         final Solids solids =
                 new Solids(level, stage.hasGround() ? groundY : Integer.MIN_VALUE, box);
@@ -2471,7 +2482,7 @@ public final class DimensionStructureVariantsFilm {
             final double radius = base + round * 6.0D;
             final ShowcaseCamera.Orbit orbit =
                     new ShowcaseCamera.Orbit(
-                            centreX, centreY, centreZ, radius, end, ceiling, startAngle);
+                            centreX, centreY, centreZ, radius, end, ceiling, startAngle, elevation);
             if (clear(orbit, solids)) {
                 return orbit;
             }
@@ -2985,10 +2996,8 @@ public final class DimensionStructureVariantsFilm {
                             },
                             sharing,
                             PALETTE_OFF);
-                    System.out.println(
-                            "[DSV] caption panel left edge "
-                                    + StageCaptionPanel.screenLeft()
-                                    + " px");
+                    DimensionStructureVariants.LOGGER.info(
+                            "[DSV] caption panel left edge {} px", StageCaptionPanel.screenLeft());
                     ShowcaseCamera.setFrameHook(
                             frame -> {
                                 if (frame == CameraPlan.STATE_END_MARKER_FRAME) {
@@ -3814,7 +3823,7 @@ public final class DimensionStructureVariantsFilm {
         }
         final ChunkRange range = prepared.padded();
         final ChunkRange loaded =
-                chunkRange(prepared.occupied(), STAGE_PADDING + PADDING_TICKET_RADIUS);
+                chunkRange(prepared.occupied(), stagePadding(stage) + PADDING_TICKET_RADIUS);
         final ChunkRange occupied = chunkRange(prepared.occupied(), 0);
         for (ServerLevel level : server.getAllLevels()) {
             if (level.getGameRules().get(GameRules.SPECTATORS_GENERATE_CHUNKS)) {

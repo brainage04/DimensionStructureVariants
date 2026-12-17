@@ -135,6 +135,32 @@ public final class CameraPlan {
             final double ceilingY,
             final double startAngle,
             final Framing framing) {
+        return fitRadius(
+                centreX,
+                centreY,
+                centreZ,
+                halfX,
+                halfY,
+                halfZ,
+                minimumHeight,
+                ceilingY,
+                startAngle,
+                framing,
+                ELEVATION_DEGREES);
+    }
+
+    public static double fitRadius(
+            final double centreX,
+            final double centreY,
+            final double centreZ,
+            final double halfX,
+            final double halfY,
+            final double halfZ,
+            final double minimumHeight,
+            final double ceilingY,
+            final double startAngle,
+            final Framing framing,
+            final double elevationDegrees) {
         if (!Double.isFinite(halfX)
                 || !Double.isFinite(halfY)
                 || !Double.isFinite(halfZ)
@@ -156,7 +182,8 @@ public final class CameraPlan {
                                     radius,
                                     minimumHeight,
                                     ceilingY,
-                                    startAngle);
+                                    startAngle,
+                                    elevationDegrees);
                     return fits(plan, halfX, halfY, halfZ, framing);
                 });
     }
@@ -185,6 +212,28 @@ public final class CameraPlan {
             final double ceilingY,
             final double startAngle,
             final Framing framing) {
+        return fitRadius(
+                centreX,
+                centreY,
+                centreZ,
+                points,
+                minimumHeight,
+                ceilingY,
+                startAngle,
+                framing,
+                ELEVATION_DEGREES);
+    }
+
+    public static double fitRadius(
+            final double centreX,
+            final double centreY,
+            final double centreZ,
+            final double[] points,
+            final double minimumHeight,
+            final double ceilingY,
+            final double startAngle,
+            final Framing framing,
+            final double elevationDegrees) {
         if (points.length < 3 || points.length % 3 != 0) {
             throw new IllegalArgumentException("At least one point is required");
         }
@@ -206,7 +255,8 @@ public final class CameraPlan {
                                     radius,
                                     minimumHeight,
                                     ceilingY,
-                                    startAngle);
+                                    startAngle,
+                                    elevationDegrees);
                     return fits(plan, points, framing);
                 });
     }
@@ -239,7 +289,19 @@ public final class CameraPlan {
             double radius,
             double startY,
             double endY,
-            double startAngle) {
+            double startAngle,
+            double elevationDegrees) {
+        public Plan(
+                final double centreX,
+                final double centreY,
+                final double centreZ,
+                final double radius,
+                final double startY,
+                final double endY,
+                final double startAngle) {
+            this(centreX, centreY, centreZ, radius, startY, endY, startAngle, ELEVATION_DEGREES);
+        }
+
         public static Plan of(
                 final double centreX,
                 final double centreY,
@@ -248,8 +310,34 @@ public final class CameraPlan {
                 final double endY,
                 final double ceilingY,
                 final double startAngle) {
+            return of(
+                    centreX,
+                    centreY,
+                    centreZ,
+                    radius,
+                    endY,
+                    ceilingY,
+                    startAngle,
+                    ELEVATION_DEGREES);
+        }
+
+        public static Plan of(
+                final double centreX,
+                final double centreY,
+                final double centreZ,
+                final double radius,
+                final double endY,
+                final double ceilingY,
+                final double startAngle,
+                final double elevationDegrees) {
             if (!Double.isFinite(endY) || !Double.isFinite(ceilingY)) {
                 throw new IllegalArgumentException("Camera height limits must be finite");
+            }
+            if (!Double.isFinite(elevationDegrees)
+                    || elevationDegrees <= 0.0D
+                    || elevationDegrees >= 90.0D) {
+                throw new IllegalArgumentException(
+                        "Camera elevation must be between 0 and 90 degrees");
             }
             if (endY > ceilingY) {
                 throw new IllegalArgumentException("Minimum safe camera height exceeds ceiling");
@@ -259,10 +347,16 @@ public final class CameraPlan {
                             ceilingY,
                             Math.max(
                                     endY,
-                                    centreY
-                                            + radius
-                                                    * Math.tan(Math.toRadians(ELEVATION_DEGREES))));
-            return new Plan(centreX, centreY, centreZ, radius, height, height, startAngle);
+                                    centreY + radius * Math.tan(Math.toRadians(elevationDegrees))));
+            return new Plan(
+                    centreX,
+                    centreY,
+                    centreZ,
+                    radius,
+                    height,
+                    height,
+                    startAngle,
+                    elevationDegrees);
         }
 
         public ShowcaseCamera.Pose at(final double frame) {
