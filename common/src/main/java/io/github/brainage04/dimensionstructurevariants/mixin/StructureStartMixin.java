@@ -108,12 +108,12 @@ abstract class StructureStartMixin {
                                 .orElse(null);
             }
         }
-        final boolean previousRoof = StructurePalettes.pushRoofTemplate(template);
+        StructurePalettes.setTemplate(template, piece.getBoundingBox().minY());
         final Identifier previous = StructurePalettes.pushPiece(id);
         try {
             original.call(piece, level, structures, generator, random, bounds, chunk, pivot);
         } finally {
-            StructurePalettes.restoreRoofTemplate(previousRoof);
+            StructurePalettes.setTemplate(null, 0);
             StructurePalettes.restorePiece(previous);
         }
     }

@@ -68,6 +68,7 @@ public final class PaletteGameTests {
     private static final int ACCENT_PIECE_MIN_BLUE_PERCENT = 50;
 
     private static final int MIN_FORTRESS_WALL_VARIANTS = 3;
+    private static final int SUBMERGED_TEMPLATE_OFFSET = 32;
 
     /** Fewer vines than this on a whole jungle fortress would not be "here and there". */
     private static final int MIN_JUNGLE_VINES = 20;
@@ -916,18 +917,35 @@ public final class PaletteGameTests {
         final List<String> failures = new ArrayList<>();
         for (String name :
                 List.of(
-                        "bridge_piece", "base_roof", "second_roof", "third_roof", "tower_top",
-                        "fat_tower_top", "base_floor", "second_floor_1", "second_floor_2",
-                        "third_floor_1", "third_floor_2", "tower_base", "tower_floor",
-                        "tower_piece", "fat_tower_base", "fat_tower_middle",
-                        "bridge_end", "bridge_gentle_stairs", "bridge_steep_stairs", "ship")) {
+                        "bridge_piece",
+                        "base_roof",
+                        "second_roof",
+                        "third_roof",
+                        "tower_top",
+                        "fat_tower_top",
+                        "base_floor",
+                        "second_floor_1",
+                        "second_floor_2",
+                        "third_floor_1",
+                        "third_floor_2",
+                        "tower_base",
+                        "tower_floor",
+                        "tower_piece",
+                        "fat_tower_base",
+                        "fat_tower_middle",
+                        "bridge_end",
+                        "bridge_gentle_stairs",
+                        "bridge_steep_stairs",
+                        "ship")) {
+            final boolean submerged = name.equals("fat_tower_top") || name.equals("second_floor_2");
+            final BlockPos position = submerged ? origin.above(SUBMERGED_TEMPLATE_OFFSET) : origin;
             List<BlockState> forward = null;
             for (boolean reverse : List.of(false, true)) {
                 final EndCityPieces.EndCityPiece piece =
                         new EndCityPieces.EndCityPiece(
                                 level.getServer().getStructureTemplateManager(),
                                 name,
-                                origin,
+                                position,
                                 Rotation.NONE,
                                 true);
                 final BoundingBox box = piece.getBoundingBox();
@@ -939,7 +957,8 @@ public final class PaletteGameTests {
                                 box.maxX(),
                                 box.maxY() + 2,
                                 box.maxZ())) {
-                    level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
+                    level.setBlock(
+                            pos, (submerged ? Blocks.WATER : Blocks.AIR).defaultBlockState(), 2);
                 }
                 fillBiome(helper, level, box, Biomes.OCEAN);
                 final StructureStart start =
@@ -957,6 +976,35 @@ public final class PaletteGameTests {
                 for (ChunkPos each : order) {
                     place(level, start, each);
                 }
+                checkCitySurfaces(level, piece, name, submerged, failures);
+                if (submerged) {
+                    final StructureStart vanilla =
+                            new StructureStart(
+                                    structure(helper, Identifier.withDefaultNamespace("end_city")),
+                                    chunk,
+                                    0,
+                                    new PiecesContainer(List.of(piece)));
+                    for (ChunkPos each : order) {
+                        place(level, vanilla, each);
+                    }
+                    for (Block source :
+                            List.of(
+                                    Blocks.PURPUR_BLOCK,
+                                    Blocks.PURPUR_SLAB,
+                                    Blocks.PURPUR_STAIRS)) {
+                        for (var info :
+                                piece.template()
+                                        .filterBlocks(
+                                                position, new StructurePlaceSettings(), source)) {
+                            helper.assertTrue(
+                                    level.getBlockState(info.pos()).is(source),
+                                    "Palette off must restore " + source + " in " + name);
+                        }
+                    }
+                }
+                if (!name.equals("bridge_piece") && !name.equals("base_roof")) {
+                    continue;
+                }
                 final List<BlockState> result = new ArrayList<>();
                 for (BlockPos pos :
                         BlockPos.betweenClosed(
@@ -970,21 +1018,15 @@ public final class PaletteGameTests {
                 }
                 if (forward == null) {
                     forward = result;
-                } else if (!forward.equals(result)) {
-                    for (int i = 0; i < result.size(); i++) {
-                        if (forward.get(i) != result.get(i)) {
-                            failures.add(name + " chunk order: " + forward.get(i) + " vs " + result.get(i));
-                            break;
-                        }
-                    }
+                } else {
+                    helper.assertTrue(
+                            forward.equals(result),
+                            name + " must not depend on chunk placement order");
                 }
                 if (name.equals("bridge_piece")) {
                     helper.assertTrue(
                             level.getBlockState(origin.offset(1, 1, 1)).is(Blocks.DARK_PRISMARINE),
                             "The source bridge deck must use dark prismarine across a chunk boundary");
-                }
-                if (!reverse) {
-                    checkCitySurfaces(level, piece, name, failures);
                 }
             }
         }
@@ -995,32 +1037,65 @@ public final class PaletteGameTests {
             final ServerLevel level,
             final EndCityPieces.EndCityPiece piece,
             final String name,
+            final boolean submerged,
             final List<String> failures) {
         final BlockPos origin = piece.templatePosition();
         for (Block source :
-                List.of(Blocks.PURPUR_BLOCK, Blocks.PURPUR_STAIRS, Blocks.PURPUR_SLAB,
-                        Blocks.PURPUR_PILLAR, Blocks.END_STONE_BRICKS)) {
+                List.of(
+                        Blocks.PURPUR_BLOCK,
+                        Blocks.PURPUR_STAIRS,
+                        Blocks.PURPUR_SLAB,
+                        Blocks.PURPUR_PILLAR,
+                        Blocks.END_STONE_BRICKS)) {
             for (StructureTemplate.StructureBlockInfo info :
                     piece.template().filterBlocks(origin, new StructurePlaceSettings(), source)) {
                 final BlockState actual = level.getBlockState(info.pos());
                 final int y = info.pos().getY() - origin.getY();
                 final boolean correct;
                 if (source == Blocks.PURPUR_STAIRS) {
-                    correct = actual.is(Blocks.DARK_PRISMARINE_STAIRS);
+                    correct =
+                            actual.is(Blocks.DARK_PRISMARINE_STAIRS)
+                                    && actual.getValue(BlockStateProperties.WATERLOGGED)
+                                            == submerged
+                                    && actual.getValue(BlockStateProperties.HORIZONTAL_FACING)
+                                            == info.state()
+                                                    .getValue(
+                                                            BlockStateProperties.HORIZONTAL_FACING)
+                                    && actual.getValue(BlockStateProperties.HALF)
+                                            == info.state().getValue(BlockStateProperties.HALF);
                 } else if (source == Blocks.PURPUR_SLAB) {
-                    correct = actual.is(Blocks.DARK_PRISMARINE_SLAB);
+                    correct =
+                            actual
+                                    == Blocks.DARK_PRISMARINE_SLAB
+                                            .withPropertiesOf(info.state())
+                                            .setValue(BlockStateProperties.WATERLOGGED, submerged);
                 } else if (source == Blocks.PURPUR_BLOCK) {
                     final boolean deck =
                             switch (name) {
-                                case "base_floor", "base_roof", "second_roof", "third_roof",
-                                        "tower_floor", "tower_piece", "fat_tower_base" -> y == 0;
-                                case "tower_top", "fat_tower_top", "fat_tower_middle" -> y == 0 || y == 4;
+                                case "base_floor",
+                                        "base_roof",
+                                        "second_roof",
+                                        "third_roof",
+                                        "tower_floor",
+                                        "tower_piece",
+                                        "fat_tower_base" ->
+                                        y == 0;
+                                case "tower_top", "fat_tower_top", "fat_tower_middle" ->
+                                        y == 0 || y == 4;
                                 case "tower_base" -> y == 3;
-                                case "second_floor_1", "second_floor_2", "third_floor_1",
-                                        "third_floor_2" -> y == 4;
-                                default -> false;
+                                case "second_floor_1",
+                                        "second_floor_2",
+                                        "third_floor_1",
+                                        "third_floor_2" ->
+                                        y == 4;
+                                case "bridge_piece" -> y == 1;
+                                case "bridge_end" -> y == 1 || y == 5;
+                                case "bridge_gentle_stairs" -> y >= 1 && y <= 5;
+                                case "bridge_steep_stairs" -> y >= 1 && y <= 4;
+                                case "ship" -> y == 5 || y == 7 || y == 9;
+                                default -> throw new IllegalArgumentException(name);
                             };
-                    correct = !deck || actual.is(Blocks.DARK_PRISMARINE);
+                    correct = deck == actual.is(Blocks.DARK_PRISMARINE);
                 } else {
                     correct = !actual.is(Blocks.DARK_PRISMARINE);
                 }

@@ -1,12 +1,31 @@
 {
   "roof_templates": [
-    "minecraft:end_city/base_roof",
-    "minecraft:end_city/second_roof",
-    "minecraft:end_city/third_roof",
     "minecraft:bastion/treasure/roofs/center_roof",
     "minecraft:bastion/treasure/roofs/corner_roof",
     "minecraft:bastion/treasure/roofs/wall_roof"
   ],
+  "end_city_floor_layers": {
+    "minecraft:end_city/base_floor": [0],
+    "minecraft:end_city/base_roof": [0],
+    "minecraft:end_city/second_floor_1": [4],
+    "minecraft:end_city/second_floor_2": [4],
+    "minecraft:end_city/second_roof": [0],
+    "minecraft:end_city/third_floor_1": [4],
+    "minecraft:end_city/third_floor_2": [4],
+    "minecraft:end_city/third_roof": [0],
+    "minecraft:end_city/tower_base": [3],
+    "minecraft:end_city/tower_floor": [0],
+    "minecraft:end_city/tower_piece": [0],
+    "minecraft:end_city/tower_top": [0, 4],
+    "minecraft:end_city/fat_tower_base": [0],
+    "minecraft:end_city/fat_tower_middle": [0, 4],
+    "minecraft:end_city/fat_tower_top": [0, 4],
+    "minecraft:end_city/bridge_end": [1, 5],
+    "minecraft:end_city/bridge_piece": [1],
+    "minecraft:end_city/bridge_gentle_stairs": [1, 2, 3, 4, 5],
+    "minecraft:end_city/bridge_steep_stairs": [1, 2, 3, 4],
+    "minecraft:end_city/ship": [5, 7, 9]
+  },
   "role_sets": {
     "fortress": {
       "minecraft:nether_bricks": "brick",

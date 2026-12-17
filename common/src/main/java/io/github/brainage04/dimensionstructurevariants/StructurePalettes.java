@@ -59,7 +59,6 @@ public final class StructurePalettes {
     private static final ThreadLocal<SurfaceWrites> SURFACE_WRITES = new ThreadLocal<>();
     private static final ThreadLocal<SurfaceWrites> IDLE_SURFACE_WRITES =
             ThreadLocal.withInitial(() -> new SurfaceWrites(true));
-    private static final ThreadLocal<Boolean> ROOF_TEMPLATE = new ThreadLocal<>();
 
     private static final ThreadLocal<Palette> ACTIVE = new ThreadLocal<>();
 
@@ -165,9 +164,17 @@ public final class StructurePalettes {
         final BlockState result = palette.remap(state, pos);
         final SurfaceWrites writes = SURFACE_WRITES.get();
         if (writes != null) {
+            if (writes.cityFloors != null) {
+                if (state.is(Blocks.PURPUR_STAIRS)
+                        || state.is(Blocks.PURPUR_SLAB)
+                        || (state.is(Blocks.PURPUR_BLOCK)
+                                && writes.cityFloors.contains(pos.getY() - writes.templateY))) {
+                    return palette.walkSurfaces.getOrDefault(result, result);
+                }
+                return result;
+            }
             writes.geometry().put(pos.asLong(), result);
-            if (!Boolean.TRUE.equals(ROOF_TEMPLATE.get())
-                    && palette.walkSurfaces.containsKey(result)) {
+            if (!writes.roof && palette.walkSurfaces.containsKey(result)) {
                 writes.placed().add(pos.asLong());
                 writes.supports().add(pos.asLong());
             } else {
@@ -210,6 +217,9 @@ public final class StructurePalettes {
         private final Long2ObjectMap<BlockState> geometry = new Long2ObjectOpenHashMap<>();
         private final boolean pooled;
         private boolean busy;
+        private boolean roof;
+        private @Nullable Set<Integer> cityFloors;
+        private int templateY;
         private int chunkX;
         private int chunkZ;
 
@@ -255,17 +265,12 @@ public final class StructurePalettes {
         return SURFACE_WRITES.get() != null;
     }
 
-    public static boolean pushRoofTemplate(@Nullable final Identifier template) {
-        final boolean previous = Boolean.TRUE.equals(ROOF_TEMPLATE.get());
-        restoreRoofTemplate(template != null && data().roofTemplates().contains(template));
-        return previous;
-    }
-
-    public static void restoreRoofTemplate(final boolean roof) {
-        if (roof) {
-            ROOF_TEMPLATE.set(true);
-        } else {
-            ROOF_TEMPLATE.remove();
+    public static void setTemplate(@Nullable final Identifier template, final int originY) {
+        final SurfaceWrites writes = SURFACE_WRITES.get();
+        if (writes != null) {
+            writes.roof = template != null && data().roofTemplates().contains(template);
+            writes.cityFloors = template == null ? null : data().cityFloors().get(template);
+            writes.templateY = originY;
         }
     }
 
@@ -277,7 +282,7 @@ public final class StructurePalettes {
         }
         final BlockState mapped = palette.remap(state, pos);
         writes.geometry().put(pos.asLong(), mapped);
-        if (!Boolean.TRUE.equals(ROOF_TEMPLATE.get()) && palette.walkSurfaces.containsKey(mapped)) {
+        if (!writes.roof && palette.walkSurfaces.containsKey(mapped)) {
             writes.supports().add(pos.asLong());
         } else {
             writes.supports().remove(pos.asLong());
@@ -291,10 +296,9 @@ public final class StructurePalettes {
             final List<StructureTemplate.StructureBlockInfo> infos) {
         final SurfaceWrites writes = SURFACE_WRITES.get();
         final Palette palette = ACTIVE.get();
-        if (writes == null || palette == null) {
+        if (writes == null || palette == null || writes.cityFloors != null) {
             return;
         }
-        final boolean roof = Boolean.TRUE.equals(ROOF_TEMPLATE.get());
         final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         for (StructureTemplate.StructureBlockInfo info : infos) {
             boolean ignored = false;
@@ -312,7 +316,7 @@ public final class StructurePalettes {
             placedPosition(settings, info.pos(), origin, pos);
             final BlockState mapped = palette.remap(info.state(), pos);
             writes.geometry().put(pos.asLong(), mapped);
-            if (!roof && palette.walkSurfaces.containsKey(mapped)) {
+            if (!writes.roof && palette.walkSurfaces.containsKey(mapped)) {
                 writes.supports().add(pos.asLong());
             } else {
                 writes.supports().remove(pos.asLong());
@@ -646,6 +650,7 @@ public final class StructurePalettes {
 
     record Data(
             Set<Identifier> roofTemplates,
+            Map<Identifier, Set<Integer>> cityFloors,
             Map<String, Map<String, String>> roleSets,
             Map<String, RawPalette> palettes,
             Map<String, Rules> structures) {}
@@ -681,6 +686,16 @@ public final class StructurePalettes {
         if (root.has("roof_templates")) {
             for (JsonElement template : root.getAsJsonArray("roof_templates")) {
                 roofTemplates.add(Identifier.parse(template.getAsString()));
+            }
+        }
+        final Map<Identifier, Set<Integer>> cityFloors = new LinkedHashMap<>();
+        if (root.has("end_city_floor_layers")) {
+            for (var entry : root.getAsJsonObject("end_city_floor_layers").entrySet()) {
+                final Set<Integer> layers = new LinkedHashSet<>();
+                for (JsonElement layer : entry.getValue().getAsJsonArray()) {
+                    layers.add(layer.getAsInt());
+                }
+                cityFloors.put(Identifier.parse(entry.getKey()), Set.copyOf(layers));
             }
         }
         final Map<String, Map<String, String>> roleSets = new LinkedHashMap<>();
@@ -733,7 +748,12 @@ public final class StructurePalettes {
             structures.put(
                     entry.getKey(), new Rules(roles, List.copyOf(biomes), fallback, biomeMonsters));
         }
-        return new Data(Collections.unmodifiableSet(roofTemplates), roleSets, palettes, structures);
+        return new Data(
+                Collections.unmodifiableSet(roofTemplates),
+                Map.copyOf(cityFloors),
+                roleSets,
+                palettes,
+                structures);
     }
 
     private static void checkPalette(
