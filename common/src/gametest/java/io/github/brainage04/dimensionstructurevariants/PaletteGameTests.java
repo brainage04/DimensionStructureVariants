@@ -913,7 +913,14 @@ public final class PaletteGameTests {
                         chunk.getMinBlockX() + 15,
                         helper.absolutePos(new BlockPos(0, 2, 0)).getY(),
                         chunk.getMinBlockZ() + 1);
-        for (String name : List.of("bridge_piece", "base_roof")) {
+        final List<String> failures = new ArrayList<>();
+        for (String name :
+                List.of(
+                        "bridge_piece", "base_roof", "second_roof", "third_roof", "tower_top",
+                        "fat_tower_top", "base_floor", "second_floor_1", "second_floor_2",
+                        "third_floor_1", "third_floor_2", "tower_base", "tower_floor",
+                        "tower_piece", "fat_tower_base", "fat_tower_middle",
+                        "bridge_end", "bridge_gentle_stairs", "bridge_steep_stairs", "ship")) {
             List<BlockState> forward = null;
             for (boolean reverse : List.of(false, true)) {
                 final EndCityPieces.EndCityPiece piece =
@@ -968,21 +975,55 @@ public final class PaletteGameTests {
                             forward.equals(result),
                             name + " must not depend on chunk placement order");
                 }
-                if (name.equals("base_roof")) {
-                    helper.assertTrue(
-                            result.stream()
-                                    .noneMatch(
-                                            state ->
-                                                    state.is(Blocks.DARK_PRISMARINE)
-                                                            || state.is(
-                                                                    Blocks.DARK_PRISMARINE_STAIRS)
-                                                            || state.is(
-                                                                    Blocks.DARK_PRISMARINE_SLAB)),
-                            "An explicit roof template must stay light");
-                } else {
+                if (name.equals("bridge_piece")) {
                     helper.assertTrue(
                             level.getBlockState(origin.offset(1, 1, 1)).is(Blocks.DARK_PRISMARINE),
                             "The source bridge deck must use dark prismarine across a chunk boundary");
+                }
+                if (!reverse) {
+                    checkCitySurfaces(level, piece, name, failures);
+                }
+            }
+        }
+        helper.assertTrue(failures.isEmpty(), "Wrong ocean city materials: " + failures);
+    }
+
+    private static void checkCitySurfaces(
+            final ServerLevel level,
+            final EndCityPieces.EndCityPiece piece,
+            final String name,
+            final List<String> failures) {
+        final BlockPos origin = piece.templatePosition();
+        for (Block source :
+                List.of(Blocks.PURPUR_BLOCK, Blocks.PURPUR_STAIRS, Blocks.PURPUR_SLAB,
+                        Blocks.PURPUR_PILLAR, Blocks.END_STONE_BRICKS)) {
+            for (StructureTemplate.StructureBlockInfo info :
+                    piece.template().filterBlocks(origin, new StructurePlaceSettings(), source)) {
+                final BlockState actual = level.getBlockState(info.pos());
+                final int y = info.pos().getY() - origin.getY();
+                final boolean correct;
+                if (source == Blocks.PURPUR_STAIRS) {
+                    correct = actual.is(Blocks.DARK_PRISMARINE_STAIRS);
+                } else if (source == Blocks.PURPUR_SLAB) {
+                    correct = actual.is(Blocks.DARK_PRISMARINE_SLAB);
+                } else if (source == Blocks.PURPUR_BLOCK) {
+                    final boolean deck =
+                            switch (name) {
+                                case "base_floor", "base_roof", "second_roof", "third_roof",
+                                        "tower_floor", "tower_piece", "fat_tower_base" -> y == 0;
+                                case "tower_top", "fat_tower_top", "fat_tower_middle" -> y == 0 || y == 4;
+                                case "tower_base" -> y == 3;
+                                case "second_floor_1", "second_floor_2", "third_floor_1",
+                                        "third_floor_2" -> y == 4;
+                                default -> false;
+                            };
+                    correct = !deck || actual.is(Blocks.DARK_PRISMARINE);
+                } else {
+                    correct = !actual.is(Blocks.DARK_PRISMARINE);
+                }
+                if (!correct) {
+                    failures.add(name + "/" + source + " at " + info.pos() + ": " + actual);
+                    break;
                 }
             }
         }

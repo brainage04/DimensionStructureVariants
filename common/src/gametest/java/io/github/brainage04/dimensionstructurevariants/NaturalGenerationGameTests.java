@@ -13,6 +13,7 @@ import net.minecraft.server.level.WorldGenRegion;
 import net.minecraft.util.RandomSource;
 import net.minecraft.util.StaticCache2D;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -119,7 +120,35 @@ public final class NaturalGenerationGameTests {
                 box.minY() + centre.getGroundLevelDelta(),
                 surface + 1,
                 "the Nether village's floor height");
+        final ServerLevel nether = level.getServer().getLevel(Level.NETHER);
+        helper.assertTrue(nether != null, "The Nether must be loaded");
+        final ResourceKey<Structure> city =
+                ResourceKey.create(
+                        Registries.STRUCTURE, DimensionStructureVariants.of("end_city_nether"));
+        checkNetherRoof(helper, nether, start(helper, nether, VILLAGE_NETHER, VILLAGE_START));
+        checkNetherRoof(helper, nether, start(helper, nether, city, VARIANT_START));
         helper.succeed();
+    }
+
+    private static void checkNetherRoof(
+            final GameTestHelper helper, final ServerLevel level, final StructureStart start) {
+        final BoundingBox base = start.getPieces().getFirst().getBoundingBox();
+        final int surface =
+                level.getChunkSource()
+                        .getGenerator()
+                        .getFirstFreeHeight(
+                                base.getCenter().getX(),
+                                base.getCenter().getZ(),
+                                Heightmap.Types.WORLD_SURFACE_WG,
+                                level,
+                                level.getChunkSource().randomState());
+        helper.assertValueEqual(
+                base.minY(), surface, start.getStructure() + " base above the Nether roof");
+        for (StructurePiece piece : start.getPieces()) {
+            helper.assertTrue(
+                    piece.getBoundingBox().minY() >= surface,
+                    piece + " intersects the Nether roof at " + piece.getBoundingBox());
+        }
     }
 
     private static StructureStart start(
