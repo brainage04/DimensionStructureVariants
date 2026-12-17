@@ -970,10 +970,13 @@ public final class PaletteGameTests {
                 }
                 if (forward == null) {
                     forward = result;
-                } else {
-                    helper.assertTrue(
-                            forward.equals(result),
-                            name + " must not depend on chunk placement order");
+                } else if (!forward.equals(result)) {
+                    for (int i = 0; i < result.size(); i++) {
+                        if (forward.get(i) != result.get(i)) {
+                            failures.add(name + " chunk order: " + forward.get(i) + " vs " + result.get(i));
+                            break;
+                        }
+                    }
                 }
                 if (name.equals("bridge_piece")) {
                     helper.assertTrue(
