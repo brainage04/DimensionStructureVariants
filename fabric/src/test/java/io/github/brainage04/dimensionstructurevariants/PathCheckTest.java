@@ -84,17 +84,16 @@ class PathCheckTest {
     @Example
     void aPaletteSwitchOneFrameLateIsCaught() {
         final List<String> problems =
-                problems(frames(CameraPlan.SHOT_FRAMES + 1, n -> n, CameraPlan.PALETTE_FRAME + 1));
+                problems(frames(CameraPlan.SHOT_FRAMES, n -> n, CameraPlan.PALETTE_FRAME + 1));
         assertTrue(
-                mentions(
-                        problems,
-                        "palette came on at frame " + (CameraPlan.PALETTE_FRAME + 1)),
+                mentions(problems, "palette came on at frame " + (CameraPlan.PALETTE_FRAME + 1)),
                 problems.toString());
     }
 
     @Example
     void aCameraThatStandsStillAtTheSwitchIsCaught() {
-        // The camera shows the pose before the palette frame twice, then carries on one frame behind.
+        // The camera shows the pose before the palette frame twice, then carries on one frame
+        // behind.
         final List<String> problems =
                 problems(
                         frames(
@@ -111,7 +110,7 @@ class PathCheckTest {
     @Example
     void aShotOfTheWrongLengthIsCaught() {
         final List<String> problems =
-                problems(frames(CameraPlan.SHOT_FRAMES, n -> n, CameraPlan.PALETTE_FRAME));
+                problems(frames(CameraPlan.SHOT_FRAMES - 1, n -> n, CameraPlan.PALETTE_FRAME));
         assertTrue(
                 mentions(
                         problems,
@@ -126,7 +125,7 @@ class PathCheckTest {
     void thePlanReportsNoDeviation() {
         final PathCheck.Report report =
                 PathCheck.verify(
-                        PLAN, frames(CameraPlan.SHOT_FRAMES + 1, n -> n, CameraPlan.PALETTE_FRAME));
+                        PLAN, frames(CameraPlan.SHOT_FRAMES, n -> n, CameraPlan.PALETTE_FRAME));
         assertEquals(0.0D, report.worstPosition(), 1.0E-9D);
         assertTrue(report.problems().isEmpty(), report.problems().toString());
     }

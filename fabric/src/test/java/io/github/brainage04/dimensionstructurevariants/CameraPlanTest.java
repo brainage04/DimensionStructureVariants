@@ -75,6 +75,33 @@ class CameraPlanTest {
     }
 
     @Example
+    void consecutiveStagesCarryTheQuarterTurnWithNoStepAtTheCut() {
+        final CameraPlan.Plan first =
+                CameraPlan.Plan.of(
+                        0.0D, 70.0D, 0.0D, 45.0D, 65.5D, 318.0D, CameraPlan.stageStartAngle(0));
+        final CameraPlan.Plan second =
+                CameraPlan.Plan.of(
+                        100.0D, 70.0D, 0.0D, 45.0D, 65.5D, 318.0D, CameraPlan.stageStartAngle(1));
+        final double firstAngle =
+                Math.toDegrees(
+                        Math.atan2(
+                                first.at(CameraPlan.SHOT_FRAMES - 1).z() - first.centreZ(),
+                                first.at(CameraPlan.SHOT_FRAMES - 1).x() - first.centreX()));
+        final double secondAngle =
+                Math.toDegrees(
+                        Math.atan2(
+                                second.at(0).z() - second.centreZ(),
+                                second.at(0).x() - second.centreX()));
+        assertEquals(YAW_STEP, angleBetween(firstAngle, secondAngle), EPSILON);
+        final double finalAngle =
+                Math.toDegrees(
+                        Math.atan2(
+                                second.at(CameraPlan.SHOT_FRAMES).z() - second.centreZ(),
+                                second.at(CameraPlan.SHOT_FRAMES).x() - second.centreX()));
+        assertEquals(90.0D, angleBetween(secondAngle, finalAngle), 1.0E-4D);
+    }
+
+    @Example
     void ceilingAndTerrainLimitHeightWithoutLosingTheCentre() {
         final CameraPlan.Plan low = CameraPlan.Plan.of(0, 100, 0, 80, 5.5D, 110.0D, 0.0D);
         final CameraPlan.Plan raised = CameraPlan.Plan.of(0, 100, 0, 80, 150.0D, 200.0D, 0.0D);
@@ -110,12 +137,25 @@ class CameraPlanTest {
     }
 
     @Example
-    void framingRadiusUsesTheSphereTangentRatherThanItsCentrePlane() {
-        assertEquals(20.0D, CameraPlan.framingRadius(10.0D, Math.PI / 6.0D), EPSILON);
+    void aPointCloudTighterThanItsBoundingBoxFramesCloser() {
+        final CameraPlan.Framing framing =
+                CameraPlan.Framing.of(Math.toRadians(43.0D), 16.0D / 9.0D, 0.92D);
+        final double[] points = {-20, -10, -20, 20, -10, -20, 20, 10, 20, -20, 10, 20};
+        final double cloud =
+                CameraPlan.fitRadius(0.0D, 70.0D, 0.0D, points, 55.0D, 300.0D, 0.0D, framing);
+        final double box =
+                CameraPlan.fitRadius(
+                        0.0D, 70.0D, 0.0D, 100.0D, 10.0D, 100.0D, 55.0D, 300.0D, 0.0D, framing);
+        assertTrue(
+                CameraPlan.fits(
+                        CameraPlan.Plan.of(0.0D, 70.0D, 0.0D, cloud, 55.0D, 300.0D, 0.0D),
+                        points,
+                        framing));
+        assertTrue(cloud < box * 0.5D, cloud + " vs box " + box);
     }
 
     @Example
-    void everyCornerOfTallAndWideBoxesProjectsInsideTheFieldEveryFrame() {
+    void everyCornerOfTallAndWideBoxesFitsEveryFrame() {
         final double[][] halfExtents = {{4, 80, 7}, {90, 5, 12}, {20, 30, 40}};
         final double[] halfFovs = {Math.toRadians(18), Math.toRadians(35)};
         final double aspect = 16.0D / 9.0D;
@@ -163,28 +203,28 @@ class CameraPlanTest {
         }
     }
 
-    private static void assertProjectsInside(
-            final ShowcaseCamera.Pose pose,
-            final double x,
-            final double y,
-            final double z,
-            final double halfFov) {
-        final double yaw = Math.toRadians(pose.yaw());
-        final double pitch = Math.toRadians(pose.pitch());
-        final double dx = x - pose.x();
-        final double dy = y - pose.y();
-        final double dz = z - pose.z();
-        final double depth =
-                -dx * Math.sin(yaw) * Math.cos(pitch)
-                        - dy * Math.sin(pitch)
-                        + dz * Math.cos(yaw) * Math.cos(pitch);
-        final double horizontal = dx * Math.cos(yaw) + dz * Math.sin(yaw);
-        final double vertical =
-                -dx * Math.sin(yaw) * Math.sin(pitch)
-                        + dy * Math.cos(pitch)
-                        + dz * Math.cos(yaw) * Math.sin(pitch);
-        assertTrue(depth > 0.0D);
-        assertTrue(Math.abs(horizontal / depth) <= Math.tan(halfFov) + EPSILON);
-        assertTrue(Math.abs(vertical / depth) <= Math.tan(halfFov) + EPSILON);
+    @Example
+    void invalidFramingInputsAreRejected() {
+        assertThrows(
+                IllegalArgumentException.class, () -> CameraPlan.halfHorizontalFov(0.5D, 0.0D));
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> CameraPlan.Framing.of(0.0D, 16.0D / 9.0D, 0.9D));
+        assertThrows(IllegalArgumentException.class, () -> CameraPlan.Framing.of(0.5D, 0.0D, 0.9D));
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> CameraPlan.Framing.of(0.5D, 16.0D / 9.0D, 1.1D));
+        assertThrows(
+                IllegalArgumentException.class,
+                () ->
+                        CameraPlan.fitRadius(
+                                0, 0, 0, 0, 1, 1, 2, 1, 0, CameraPlan.Framing.of(0.5, 1, 1)));
+        assertThrows(IllegalArgumentException.class, () -> CameraPlan.Plan.of(0, 0, 0, 1, 2, 1, 0));
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> CameraPlan.Plan.of(0, 0, 0, 1, Double.NaN, 1, 0));
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> CameraPlan.Plan.of(0, 0, 0, 1, 0, Double.NaN, 0));
     }
 }
