@@ -10,7 +10,7 @@ displayName="DimensionStructureVariants"
 iconFile="assets/dimensionstructurevariants/icon.png"
 displayURL="https://github.com/brainage04/DimensionStructureVariants"
 authors="brainage04"
-description='''Adds natural cross-dimension variants of vanilla structures.'''
+description='''Ports villages, fortresses, bastions and End cities to other vanilla dimensions with block palettes that suit each biome'''
 
 [[dependencies.dimensionstructurevariants]]
 modId="neoforge"

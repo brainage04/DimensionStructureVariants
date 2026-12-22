@@ -3,7 +3,7 @@
 	"id": "${mod_id}",
 	"version": "${mod_version}",
 	"name": "${mod_name}",
-	"description": "Adds natural cross-dimension variants of vanilla structures.",
+	"description": "Ports villages, fortresses, bastions and End cities to other vanilla dimensions with block palettes that suit each biome",
 	"authors": [
 		"brainage04"
 	],
