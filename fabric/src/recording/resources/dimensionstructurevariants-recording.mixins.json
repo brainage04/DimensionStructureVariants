@@ -2,16 +2,9 @@
   "required": true,
   "package": "io.github.brainage04.dimensionstructurevariants.recording.mixin",
   "compatibilityLevel": "JAVA_25",
-  "client": [
-    "AmbientLoopKeeperMixin",
-    "CameraMixin",
-    "ClientLevelMixin",
-    "FramerateLimiterMixin",
-    "ChunkMapMixin",
-    "ConnectionMixin",
-    "SectionOcclusionGraphMixin",
-    "ServerCommonPacketListenerImplMixin",
-    "TicketStorageMixin"
+  "mixins": [
+    "ChunkGeneratorMixin",
+    "WorldOptionsMixin"
   ],
   "injectors": {
     "defaultRequire": 1

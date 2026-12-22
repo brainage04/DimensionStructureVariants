@@ -1,17 +1,19 @@
 package io.github.brainage04.dimensionstructurevariants;
 
+import io.github.brainage04.minecraftmodconventions.ClientGameTestServers;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 
-/** Films every shipped variant; the film itself is {@link DimensionStructureVariantsFilm}. */
 @SuppressWarnings("UnstableApiUsage")
 public final class DimensionStructureVariantsClientGameTest implements FabricClientGameTest {
     @Override
     public void runTest(final ClientGameTestContext context) {
-        DimensionStructureVariantsFilm.run(
+        ClientGameTestServers.withDedicatedServer(
                 context,
-                StructureVariantCatalog.VARIANTS.stream()
-                        .map(StructureVariantCatalog.Variant::structure)
-                        .toList());
+                DimensionStructureVariantsShowcase.serverProperties(
+                        ClientGameTestServers.flatServerProperties()),
+                "DimensionStructureVariants showcase",
+                server -> server.runOnServer(DimensionStructureVariantsShowcase::findPlaces),
+                server -> DimensionStructureVariantsShowcase.film(context, server));
     }
 }
