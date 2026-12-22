@@ -49,17 +49,9 @@ public final class SolidGround {
         final ChunkPos chunk = context.chunkPos();
         final int startX = chunk.getMinBlockX();
         final int startZ = chunk.getMinBlockZ();
-        final int floor = heightAccessor.getMinY();
         for (int dx = -FOOTPRINT_RADIUS; dx <= FOOTPRINT_RADIUS; dx += SAMPLE_STEP) {
             for (int dz = -FOOTPRINT_RADIUS; dz <= FOOTPRINT_RADIUS; dz += SAMPLE_STEP) {
-                final int surface =
-                        generator.getFirstOccupiedHeight(
-                                startX + dx,
-                                startZ + dz,
-                                Heightmap.Types.WORLD_SURFACE_WG,
-                                heightAccessor,
-                                randomState);
-                if (surface <= floor) {
+                if (isVoid(startX + dx, startZ + dz, generator, heightAccessor, randomState)) {
                     return false;
                 }
             }
@@ -74,7 +66,6 @@ public final class SolidGround {
             final RandomState randomState) {
         final boolean adapted = start.getStructure().terrainAdaptation() != TerrainAdjustment.NONE;
         final int reach = adapted ? Beardifier.BEARD_KERNEL_RADIUS : 0;
-        final int floor = heightAccessor.getMinY();
         int sampled = 0;
         int overVoid = 0;
         for (StructurePiece piece : start.getPieces()) {
@@ -82,14 +73,7 @@ public final class SolidGround {
             for (int x = box.minX(); x <= box.maxX(); x += PIECE_SAMPLE_STEP) {
                 for (int z = box.minZ(); z <= box.maxZ(); z += PIECE_SAMPLE_STEP) {
                     sampled++;
-                    final int surface =
-                            generator.getFirstOccupiedHeight(
-                                    x,
-                                    z,
-                                    Heightmap.Types.WORLD_SURFACE_WG,
-                                    heightAccessor,
-                                    randomState);
-                    if (surface <= floor) {
+                    if (isVoid(x, z, generator, heightAccessor, randomState)) {
                         if (adapted) {
                             return false;
                         }
@@ -99,5 +83,16 @@ public final class SolidGround {
             }
         }
         return overVoid <= sampled * MAX_OVERHANG_WITHOUT_ADAPTATION;
+    }
+
+    private static boolean isVoid(
+            final int x,
+            final int z,
+            final ChunkGenerator generator,
+            final LevelHeightAccessor heightAccessor,
+            final RandomState randomState) {
+        return generator.getFirstOccupiedHeight(
+                        x, z, Heightmap.Types.WORLD_SURFACE_WG, heightAccessor, randomState)
+                <= heightAccessor.getMinY();
     }
 }

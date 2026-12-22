@@ -25,9 +25,6 @@ public final class StructureVines {
 
     private static final int HANG_SHIFT = ROLL_BITS + 2;
 
-    private static final int FLAGS =
-            Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS;
-
     private StructureVines() {}
 
     public static void grow(
@@ -96,7 +93,10 @@ public final class StructureVines {
             final int length) {
         final BlockPos.MutableBlockPos pos = top.mutable();
         for (int i = 0; i < length && level.getBlockState(pos).isAir(); i++) {
-            level.setBlock(pos, Blocks.VINE.defaultBlockState().setValue(face, true), FLAGS);
+            level.setBlock(
+                    pos,
+                    Blocks.VINE.defaultBlockState().setValue(face, true),
+                    StructureGround.FLAGS);
             pos.move(Direction.DOWN);
         }
     }

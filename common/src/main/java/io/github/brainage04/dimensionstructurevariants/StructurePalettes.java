@@ -22,6 +22,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.QuartPos;
@@ -66,7 +67,6 @@ public final class StructurePalettes {
     private static final ThreadLocal<Identifier> PIECE = new ThreadLocal<>();
 
     private static final Map<String, Palette> COMPILED = new ConcurrentHashMap<>();
-    private static volatile Data data;
 
     private StructurePalettes() {}
 
@@ -92,10 +92,7 @@ public final class StructurePalettes {
     }
 
     public static @Nullable Palette palette(final Identifier id, final Holder<Biome> biome) {
-        if (!id.getNamespace().equals(DimensionStructureVariants.MOD_ID)) {
-            return null;
-        }
-        final Rules rules = data().structures.get(id.getPath());
+        final Rules rules = rules(id);
         if (rules == null) {
             return null;
         }
@@ -106,11 +103,22 @@ public final class StructurePalettes {
     }
 
     public static boolean hasRule(final Identifier id, final Holder<Biome> biome) {
-        if (!id.getNamespace().equals(DimensionStructureVariants.MOD_ID)) {
-            return false;
-        }
-        final Rules rules = data().structures.get(id.getPath());
+        final Rules rules = rules(id);
         return rules != null && rules.ruleFor(biome) != null;
+    }
+
+    private static @Nullable Rules rules(final Identifier id) {
+        return id.getNamespace().equals(DimensionStructureVariants.MOD_ID)
+                ? Bundled.DATA.structures.get(id.getPath())
+                : null;
+    }
+
+    static <T> void setOrRemove(final ThreadLocal<T> local, @Nullable final T value) {
+        if (value == null) {
+            local.remove();
+        } else {
+            local.set(value);
+        }
     }
 
     public static @Nullable Palette push(@Nullable final Palette palette) {
@@ -120,11 +128,7 @@ public final class StructurePalettes {
     }
 
     public static void restore(@Nullable final Palette palette) {
-        if (palette == null) {
-            ACTIVE.remove();
-        } else {
-            ACTIVE.set(palette);
-        }
+        setOrRemove(ACTIVE, palette);
     }
 
     public static @Nullable Palette active() {
@@ -141,20 +145,12 @@ public final class StructurePalettes {
 
     public static @Nullable Identifier pushPiece(@Nullable final Identifier piece) {
         final Identifier previous = PIECE.get();
-        if (piece == null) {
-            PIECE.remove();
-        } else {
-            PIECE.set(piece);
-        }
+        restorePiece(piece);
         return previous;
     }
 
     public static void restorePiece(@Nullable final Identifier piece) {
-        if (piece == null) {
-            PIECE.remove();
-        } else {
-            PIECE.set(piece);
-        }
+        setOrRemove(PIECE, piece);
     }
 
     public static BlockState remap(final BlockState state, final BlockPos pos) {
@@ -165,14 +161,10 @@ public final class StructurePalettes {
         final BlockState result = palette.remap(state, pos);
         final SurfaceWrites writes = SURFACE_WRITES.get();
         if (writes != null) {
-            writes.geometry().put(pos.asLong(), result);
-            if (!Boolean.TRUE.equals(ROOF_TEMPLATE.get())
-                    && palette.walkSurfaces.containsKey(result)) {
+            if (writes.plan(palette, result, pos, roofTemplate())) {
                 writes.placed().add(pos.asLong());
-                writes.supports().add(pos.asLong());
             } else {
                 writes.placed().remove(pos.asLong());
-                writes.supports().remove(pos.asLong());
             }
         }
         return result;
@@ -197,11 +189,7 @@ public final class StructurePalettes {
         if (finished != null) {
             finished.release();
         }
-        if (writes == null) {
-            SURFACE_WRITES.remove();
-        } else {
-            SURFACE_WRITES.set(writes);
-        }
+        setOrRemove(SURFACE_WRITES, writes);
     }
 
     public static final class SurfaceWrites {
@@ -233,6 +221,21 @@ public final class StructurePalettes {
             this.geometry.clear();
         }
 
+        private boolean plan(
+                final Palette palette,
+                final BlockState state,
+                final BlockPos pos,
+                final boolean roof) {
+            this.geometry.put(pos.asLong(), state);
+            final boolean walkable = !roof && palette.walkSurfaces.containsKey(state);
+            if (walkable) {
+                this.supports.add(pos.asLong());
+            } else {
+                this.supports.remove(pos.asLong());
+            }
+            return walkable;
+        }
+
         boolean inChunk(final BlockPos pos) {
             return SectionPos.blockToSectionCoord(pos.getX()) == this.chunkX
                     && SectionPos.blockToSectionCoord(pos.getZ()) == this.chunkZ;
@@ -255,18 +258,18 @@ public final class StructurePalettes {
         return SURFACE_WRITES.get() != null;
     }
 
+    private static boolean roofTemplate() {
+        return ROOF_TEMPLATE.get() != null;
+    }
+
     public static boolean pushRoofTemplate(@Nullable final Identifier template) {
-        final boolean previous = Boolean.TRUE.equals(ROOF_TEMPLATE.get());
-        restoreRoofTemplate(template != null && data().roofTemplates().contains(template));
+        final boolean previous = roofTemplate();
+        restoreRoofTemplate(template != null && Bundled.DATA.roofTemplates().contains(template));
         return previous;
     }
 
     public static void restoreRoofTemplate(final boolean roof) {
-        if (roof) {
-            ROOF_TEMPLATE.set(true);
-        } else {
-            ROOF_TEMPLATE.remove();
-        }
+        setOrRemove(ROOF_TEMPLATE, roof ? Boolean.TRUE : null);
     }
 
     public static void recordSurfaceSupport(final BlockState state, final BlockPos pos) {
@@ -275,13 +278,7 @@ public final class StructurePalettes {
         if (writes == null || palette == null) {
             return;
         }
-        final BlockState mapped = palette.remap(state, pos);
-        writes.geometry().put(pos.asLong(), mapped);
-        if (!Boolean.TRUE.equals(ROOF_TEMPLATE.get()) && palette.walkSurfaces.containsKey(mapped)) {
-            writes.supports().add(pos.asLong());
-        } else {
-            writes.supports().remove(pos.asLong());
-        }
+        writes.plan(palette, palette.remap(state, pos), pos, roofTemplate());
     }
 
     public static void prepareTemplateSurfaces(
@@ -294,7 +291,7 @@ public final class StructurePalettes {
         if (writes == null || palette == null) {
             return;
         }
-        final boolean roof = Boolean.TRUE.equals(ROOF_TEMPLATE.get());
+        final boolean roof = roofTemplate();
         final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         for (StructureTemplate.StructureBlockInfo info : infos) {
             boolean ignored = false;
@@ -310,13 +307,7 @@ public final class StructurePalettes {
                 continue;
             }
             placedPosition(settings, info.pos(), origin, pos);
-            final BlockState mapped = palette.remap(info.state(), pos);
-            writes.geometry().put(pos.asLong(), mapped);
-            if (!roof && palette.walkSurfaces.containsKey(mapped)) {
-                writes.supports().add(pos.asLong());
-            } else {
-                writes.supports().remove(pos.asLong());
-            }
+            writes.plan(palette, palette.remap(info.state(), pos), pos, roof);
         }
     }
 
@@ -360,38 +351,16 @@ public final class StructurePalettes {
                 rotatedZ + origin.getZ());
     }
 
-    public static final class Palette {
-        private final Map<BlockState, Choice> states;
-        private final Map<BlockState, BlockState> walkSurfaces;
-        private final @Nullable Choice ground;
-        private final @Nullable ResourceKey<Feature> groundFeature;
-        private final float groundFeatureChance;
-        private final @Nullable Accent accent;
-        private final @Nullable ResourceKey<LootTable> lootTable;
-        private final float vines;
-        private final boolean biomeMonsters;
-
-        private Palette(
-                final Map<BlockState, Choice> states,
-                final Map<BlockState, BlockState> walkSurfaces,
-                @Nullable final Choice ground,
-                @Nullable final ResourceKey<Feature> groundFeature,
-                final float groundFeatureChance,
-                @Nullable final Accent accent,
-                @Nullable final ResourceKey<LootTable> lootTable,
-                final float vines,
-                final boolean biomeMonsters) {
-            this.states = states;
-            this.walkSurfaces = walkSurfaces;
-            this.ground = ground;
-            this.groundFeature = groundFeature;
-            this.groundFeatureChance = groundFeatureChance;
-            this.accent = accent;
-            this.lootTable = lootTable;
-            this.vines = vines;
-            this.biomeMonsters = biomeMonsters;
-        }
-
+    public record Palette(
+            Map<BlockState, Choice> states,
+            Map<BlockState, BlockState> walkSurfaces,
+            @Nullable Choice ground,
+            @Nullable ResourceKey<Feature> groundFeature,
+            float groundFeatureChance,
+            @Nullable Accent accent,
+            @Nullable ResourceKey<LootTable> lootTable,
+            float vines,
+            boolean biomeMonsters) {
         public BlockState remap(final BlockState state, final BlockPos pos) {
             final Choice choice = this.choiceFor(state);
             return choice == null ? state : choice.at(pos.getX(), pos.getY(), pos.getZ());
@@ -522,34 +491,6 @@ public final class StructurePalettes {
             }
             return targets;
         }
-
-        public @Nullable Accent accent() {
-            return this.accent;
-        }
-
-        public @Nullable Choice ground() {
-            return this.ground;
-        }
-
-        public @Nullable ResourceKey<Feature> groundFeature() {
-            return this.groundFeature;
-        }
-
-        public float groundFeatureChance() {
-            return this.groundFeatureChance;
-        }
-
-        public @Nullable ResourceKey<LootTable> lootTable() {
-            return this.lootTable;
-        }
-
-        public float vines() {
-            return this.vines;
-        }
-
-        public boolean biomeMonsters() {
-            return this.biomeMonsters;
-        }
     }
 
     public record Accent(Set<Identifier> pieces, Map<BlockState, Choice> states) {
@@ -562,9 +503,9 @@ public final class StructurePalettes {
         private final BlockState[] states;
         private final WeightedPick pick;
 
-        private Choice(final BlockState[] states, final int[] weights) {
+        private Choice(final BlockState[] states, final WeightedPick pick) {
             this.states = states;
-            this.pick = new WeightedPick(weights);
+            this.pick = pick;
         }
 
         public BlockState at(final int x, final int y, final int z) {
@@ -585,33 +526,15 @@ public final class StructurePalettes {
         public BlockState main() {
             int best = 0;
             for (int i = 1; i < this.states.length; i++) {
-                if (this.weight(i) > this.weight(best)) {
+                if (this.pick.weight(i) > this.pick.weight(best)) {
                     best = i;
                 }
             }
             return this.states[best];
         }
-
-        private int weight(final int index) {
-            return this.pick.weight(index);
-        }
     }
 
-    private static final class Matcher {
-        private final ResourceKey<Biome> biome;
-        private final TagKey<Biome> tag;
-
-        private Matcher(final ResourceKey<Biome> biome, final TagKey<Biome> tag) {
-            this.biome = biome;
-            this.tag = tag;
-        }
-
-        boolean matches(final Holder<Biome> candidate) {
-            return this.biome != null ? candidate.is(this.biome) : candidate.is(this.tag);
-        }
-    }
-
-    private record Rule(List<Matcher> match, String palette) {}
+    private record Rule(List<Predicate<Holder<Biome>>> match, String palette) {}
 
     private record Rules(String roles, List<Rule> biomes, String fallback, boolean biomeMonsters) {
         String paletteFor(final Holder<Biome> biome) {
@@ -622,8 +545,8 @@ public final class StructurePalettes {
         @Nullable
         String ruleFor(final Holder<Biome> biome) {
             for (Rule rule : this.biomes) {
-                for (Matcher matcher : rule.match()) {
-                    if (matcher.matches(biome)) {
+                for (Predicate<Holder<Biome>> match : rule.match()) {
+                    if (match.test(biome)) {
                         return rule.palette();
                     }
                 }
@@ -650,17 +573,8 @@ public final class StructurePalettes {
             Map<String, RawPalette> palettes,
             Map<String, Rules> structures) {}
 
-    private static Data data() {
-        final Data loaded = data;
-        if (loaded != null) {
-            return loaded;
-        }
-        synchronized (StructurePalettes.class) {
-            if (data == null) {
-                data = read();
-            }
-            return data;
-        }
+    private static final class Bundled {
+        private static final Data DATA = read();
     }
 
     private static Data read() {
@@ -714,7 +628,7 @@ public final class StructurePalettes {
             final List<Rule> biomes = new ArrayList<>();
             for (JsonElement element : object.getAsJsonArray("biomes")) {
                 final JsonObject rule = element.getAsJsonObject();
-                final List<Matcher> match = new ArrayList<>();
+                final List<Predicate<Holder<Biome>>> match = new ArrayList<>();
                 for (JsonElement biome : rule.getAsJsonArray("match")) {
                     match.add(matcher(biome.getAsString()));
                 }
@@ -745,7 +659,29 @@ public final class StructurePalettes {
         if (resolved == null) {
             throw new IllegalStateException(structure + " names the unknown palette " + palette);
         }
-        checkCoverage(structure, roles, palette, resolved);
+        for (String role : roles.values()) {
+            if (!resolved.blocks().containsKey(role)) {
+                throw new IllegalStateException(
+                        "Palette "
+                                + palette
+                                + " for "
+                                + structure
+                                + " has no block for role "
+                                + role);
+            }
+        }
+        for (String role : resolved.blocks().keySet()) {
+            if (!roles.containsValue(role)) {
+                throw new IllegalStateException(
+                        "Palette "
+                                + palette
+                                + " sets role "
+                                + role
+                                + ", which "
+                                + structure
+                                + " never uses");
+            }
+        }
     }
 
     private static RawPalette resolvePalette(
@@ -893,50 +829,21 @@ public final class StructurePalettes {
         return Collections.unmodifiableMap(weights);
     }
 
-    private static Matcher matcher(final String value) {
+    private static Predicate<Holder<Biome>> matcher(final String value) {
         if (value.startsWith("#")) {
-            return new Matcher(
-                    null, TagKey.create(Registries.BIOME, Identifier.parse(value.substring(1))));
+            final TagKey<Biome> tag =
+                    TagKey.create(Registries.BIOME, Identifier.parse(value.substring(1)));
+            return biome -> biome.is(tag);
         }
-        return new Matcher(ResourceKey.create(Registries.BIOME, Identifier.parse(value)), null);
-    }
-
-    private static void checkCoverage(
-            final String structure,
-            final Map<String, String> roles,
-            final String palette,
-            final RawPalette resolved) {
-        final List<String> used = new ArrayList<>(roles.values());
-        for (String role : used) {
-            if (!resolved.blocks().containsKey(role)) {
-                throw new IllegalStateException(
-                        "Palette "
-                                + palette
-                                + " for "
-                                + structure
-                                + " has no block for role "
-                                + role);
-            }
-        }
-        for (String role : resolved.blocks().keySet()) {
-            if (!used.contains(role)) {
-                throw new IllegalStateException(
-                        "Palette "
-                                + palette
-                                + " sets role "
-                                + role
-                                + ", which "
-                                + structure
-                                + " never uses");
-            }
-        }
+        final ResourceKey<Biome> key =
+                ResourceKey.create(Registries.BIOME, Identifier.parse(value));
+        return biome -> biome.is(key);
     }
 
     private static Palette compile(
             final String rolesName, final String paletteName, final boolean biomeMonsters) {
-        final Data loaded = data();
-        final Map<String, String> roles = loaded.roleSets.get(rolesName);
-        final RawPalette palette = loaded.palettes.get(paletteName);
+        final Map<String, String> roles = Bundled.DATA.roleSets.get(rolesName);
+        final RawPalette palette = Bundled.DATA.palettes.get(paletteName);
         final Map<BlockState, Choice> states = new IdentityHashMap<>();
         final Map<BlockState, BlockState> walkSurfaces = new IdentityHashMap<>();
         for (Map.Entry<String, String> entry : palette.walkSurfaces().entrySet()) {
@@ -1014,21 +921,14 @@ public final class StructurePalettes {
                 states[i] = states[i].setValue(BlockStateProperties.WATERLOGGED, false);
             }
         }
-        final int[] weights = new int[states.length];
-        for (int i = 0; i < weights.length; i++) {
-            weights[i] = choice.weight(i);
-        }
-        return new Choice(states, weights);
+        return new Choice(states, choice.pick);
     }
 
     private static Choice choice(
             final List<BlockState> states, final Map<String, Integer> weights) {
-        final int[] values = new int[states.size()];
-        int i = 0;
-        for (int weight : weights.values()) {
-            values[i++] = weight;
-        }
-        return new Choice(states.toArray(BlockState[]::new), values);
+        return new Choice(
+                states.toArray(BlockState[]::new),
+                new WeightedPick(weights.values().stream().mapToInt(Integer::intValue).toArray()));
     }
 
     private static Block block(final String id) {

@@ -42,11 +42,7 @@ public final class ShipIceGuard {
     }
 
     public static void restore(final Placement previous) {
-        if (previous == null) {
-            CURRENT.remove();
-        } else {
-            CURRENT.set(previous);
-        }
+        StructurePalettes.setOrRemove(CURRENT, previous);
     }
 
     public static boolean isVanillaIce(final BlockState state) {
@@ -61,9 +57,8 @@ public final class ShipIceGuard {
         if (placement == null) {
             return false;
         }
-        final BoundingBox[] ships = placement.ships();
-        for (int i = 0; i < ships.length; i++) {
-            if (ships[i].isInside(pos)) {
+        for (BoundingBox ship : placement.ships()) {
+            if (ship.isInside(pos)) {
                 return true;
             }
         }

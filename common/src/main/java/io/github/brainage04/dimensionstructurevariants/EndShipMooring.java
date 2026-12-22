@@ -58,7 +58,7 @@ public final class EndShipMooring {
         seabed.defaultReturnValue(Integer.MIN_VALUE);
         for (StructurePiece piece : pieces) {
             final BoundingBox moved = piece.getBoundingBox().moved(0, dy, 0);
-            if (!inside(area, moved) || moved.minY() < area.minY() || moved.maxY() > area.maxY()) {
+            if (!inside(area, moved)) {
                 return OptionalInt.empty();
             }
             final boolean ship = isShip(piece);
@@ -96,6 +96,8 @@ public final class EndShipMooring {
     private static boolean inside(final BoundingBox area, final BoundingBox box) {
         return box.minX() >= area.minX()
                 && box.maxX() <= area.maxX()
+                && box.minY() >= area.minY()
+                && box.maxY() <= area.maxY()
                 && box.minZ() >= area.minZ()
                 && box.maxZ() <= area.maxZ();
     }

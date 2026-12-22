@@ -58,8 +58,6 @@ abstract class StructureStartMixin {
             original.call(level, structures, generator, random, bounds, chunk);
             if (palette != null) {
                 palette.finishSurfaces(level);
-            }
-            if (palette != null) {
                 StructureVines.grow(level, palette, this.getPieces(), chunk);
             }
         } finally {

@@ -419,11 +419,14 @@ public final class DimensionStructureVariantsFilm {
                                 minecraftServer -> {
                                     for (String command :
                                             List.of(
+                                                    // film-setting: the film freezes the clock
                                                     "gamerule advance_time false",
+                                                    // film-setting: the film freezes the weather
                                                     "gamerule advance_weather false",
                                                     "gamerule send_command_feedback false",
                                                     "gamerule show_advancement_messages false",
                                                     "gamerule spectators_generate_chunks false",
+                                                    // film-setting: every shot has clear weather
                                                     "weather clear",
                                                     "gamerule max_block_modifications 2147483647",
                                                     "gamerule spawn_mobs true",
@@ -433,6 +436,7 @@ public final class DimensionStructureVariantsFilm {
                                         run(minecraftServer, command);
                                     }
                                     minecraftServer.updateMobSpawningFlags();
+                                    // film-setting: every shot is filmed at noon
                                     setDayTime(minecraftServer, NOON);
                                     System.out.println(
                                             "[DSV] difficulty="
@@ -445,8 +449,9 @@ public final class DimensionStructureVariantsFilm {
                     context.runOnClient(
                             client -> {
                                 StageCaptionPanel.register();
+                                // film-setting: the orbit would show culled sections popping in
                                 client.smartCull = false;
-                                client.options.chunkSectionFadeInTime().set(0.0D);
+                                // film-setting: mobs stay visible from the far side of the orbit
                                 client.options.entityDistanceScaling().set(5.0D);
                             });
                     server.runOnServer(
@@ -1725,11 +1730,13 @@ public final class DimensionStructureVariantsFilm {
         int used = 0;
         final boolean overworld = stage.dimension() == EnumDimension.OVERWORLD;
         if (overworld && !stage.bastion()) {
+            // film-setting: village mobs spawn by day
             server.runOnServer(minecraftServer -> setDayTime(minecraftServer, NOON));
             sprint(context, server, DAY_SPAWN_TICKS);
             used += DAY_SPAWN_TICKS;
         }
         server.runOnServer(
+                // film-setting: monster spawners need the dark in the Overworld
                 minecraftServer -> setDayTime(minecraftServer, overworld ? MIDNIGHT : NOON));
         for (BlockPos spawner : spawners) {
             if (used + SPAWNER_TICKS > budget) {
@@ -1753,6 +1760,7 @@ public final class DimensionStructureVariantsFilm {
                     player.setGameMode(GameType.SPECTATOR);
                     watch(player, build.level, prepared.watch());
                     build.level.getChunkSource().move(player);
+                    // film-setting: back to noon after the spawners ran
                     setDayTime(minecraftServer, NOON);
                     System.out.println(
                             "[DSV] "
@@ -1820,6 +1828,7 @@ public final class DimensionStructureVariantsFilm {
     private static void setDayTime(final MinecraftServer server, final long time) {
         final Holder<WorldClock> clock = overworldClock(server);
         final long total = server.clockManager().getInstance(clock).totalTicks();
+        // film-setting: the one place that sets the time of a shot
         server.clockManager().setTotalTicks(clock, total - Math.floorMod(total, DAY) + time);
     }
 
@@ -2499,6 +2508,7 @@ public final class DimensionStructureVariantsFilm {
         context.waitForScreen(null);
         context.runOnClient(
                 client -> {
+                    // film-setting: loads every chunk the orbit will see before the shot starts
                     client.options.renderDistance().set(prepared.cacheRadius());
                     client.options.broadcastOptions();
                 });
@@ -2530,6 +2540,7 @@ public final class DimensionStructureVariantsFilm {
                                     .registryAccess()
                                     .lookupOrThrow(Registries.BIOME)
                                     .getOrThrow(stage.biome()));
+                    // film-setting: each structure needs its own distance to fit in the orbit
                     client.options.renderDistance().set(prepared.renderDistance());
                     if (client.options.getEffectiveRenderDistance() < prepared.renderDistance()) {
                         throw new AssertionError(
@@ -2704,6 +2715,7 @@ public final class DimensionStructureVariantsFilm {
 
         server.runOnServer(
                 minecraftServer -> {
+                    // film-setting: the shot starts at noon
                     setDayTime(minecraftServer, NOON);
                     minecraftServer.tickRateManager().setTickRate(ShowcaseCamera.SHOT_TICK_RATE);
                     minecraftServer.tickRateManager().setFrozen(false);

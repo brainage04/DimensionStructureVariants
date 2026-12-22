@@ -41,7 +41,7 @@ public final class StructureGround {
 
     private static final SimplexNoise NOISE = new SimplexNoise(new LegacyRandomSource(0x0D5BL));
 
-    private static final int FLAGS =
+    static final int FLAGS =
             Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS;
 
     private StructureGround() {}

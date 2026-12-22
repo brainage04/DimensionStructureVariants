@@ -1,10 +1,12 @@
 package io.github.brainage04.dimensionstructurevariants;
 
-import com.google.common.collect.Lists;
 import com.mojang.serialization.MapCodec;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.stream.Stream;
 import net.minecraft.core.BlockPos;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.level.NoiseColumn;
@@ -53,7 +55,7 @@ public final class EndCityAtSea extends Structure {
         }
 
         BlockPos origin = new BlockPos(x, wet ? floor.getY() : surface.getY(), z);
-        final List<StructurePiece> pieces = Lists.newArrayList();
+        final List<StructurePiece> pieces = new ArrayList<>();
         EndCityPieces.startHouseTower(
                 context.structureTemplateManager(), origin, rotation, pieces, context.random());
         if (wet) {
@@ -95,29 +97,18 @@ public final class EndCityAtSea extends Structure {
             final GenerationContext context,
             final Rotation rotation,
             final Heightmap.Types heightmap) {
-        int dx = BOX_OFFSET;
-        int dz = BOX_OFFSET;
-        if (rotation == Rotation.CLOCKWISE_90) {
-            dx = -BOX_OFFSET;
-        } else if (rotation == Rotation.CLOCKWISE_180) {
-            dx = -BOX_OFFSET;
-            dz = -BOX_OFFSET;
-        } else if (rotation == Rotation.COUNTERCLOCKWISE_90) {
-            dz = -BOX_OFFSET;
-        }
+        final BlockPos offset = new BlockPos(BOX_OFFSET, 0, BOX_OFFSET).rotate(rotation);
+        final int dx = offset.getX();
+        final int dz = offset.getZ();
         final int x = context.chunkPos().getBlockX(START_OFFSET_IN_CHUNK);
         final int z = context.chunkPos().getBlockZ(START_OFFSET_IN_CHUNK);
-        BlockPos lowest = corner(context, heightmap, x, z);
-        for (BlockPos candidate :
-                List.of(
+        return Stream.of(
+                        corner(context, heightmap, x, z),
                         corner(context, heightmap, x, z + dz),
                         corner(context, heightmap, x + dx, z),
-                        corner(context, heightmap, x + dx, z + dz))) {
-            if (candidate.getY() < lowest.getY()) {
-                lowest = candidate;
-            }
-        }
-        return lowest;
+                        corner(context, heightmap, x + dx, z + dz))
+                .min(Comparator.comparingInt(BlockPos::getY))
+                .orElseThrow();
     }
 
     private static BlockPos corner(
