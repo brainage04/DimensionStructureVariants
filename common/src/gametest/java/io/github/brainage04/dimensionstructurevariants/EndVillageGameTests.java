@@ -1,5 +1,6 @@
 package io.github.brainage04.dimensionstructurevariants;
 
+import io.github.brainage04.dimensionstructurevariants.gametest.ServerGameTest;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.BlockPos;
@@ -60,6 +61,7 @@ public final class EndVillageGameTests {
      * around it generates, as natural generation does, and places the pieces once the chunks are
      * generated.
      */
+    @ServerGameTest(maxTicks = 400)
     public static void endVillageFarmWaterStaysInItsFarm(final GameTestHelper helper) {
         final ServerLevel end = helper.getLevel().getServer().getLevel(Level.END);
         helper.assertTrue(end != null, "The End must be loaded");

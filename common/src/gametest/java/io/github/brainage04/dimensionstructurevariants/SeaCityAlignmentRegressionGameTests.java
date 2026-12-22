@@ -1,5 +1,6 @@
 package io.github.brainage04.dimensionstructurevariants;
 
+import io.github.brainage04.dimensionstructurevariants.gametest.ServerGameTest;
 import java.util.List;
 import java.util.Optional;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -17,6 +18,7 @@ public final class SeaCityAlignmentRegressionGameTests {
 
     private SeaCityAlignmentRegressionGameTests() {}
 
+    @ServerGameTest(maxTicks = 400)
     public static void aFloatingShipKeepsItsGateArmAligned(final GameTestHelper helper) {
         final EndCityAtSeaGameTests.World world =
                 EndCityAtSeaGameTests.World.flat(

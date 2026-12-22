@@ -1,5 +1,6 @@
 package io.github.brainage04.dimensionstructurevariants;
 
+import io.github.brainage04.dimensionstructurevariants.gametest.ServerGameTest;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
@@ -65,6 +66,7 @@ public final class NaturalGenerationGameTests {
      * keeps its nether bricks, the variant wears the palette of the biome at its centre (plains,
      * the flat Overworld's only biome).
      */
+    @ServerGameTest
     public static void structuresPlaceFromAChunkAwayFromTheirCentre(final GameTestHelper helper) {
         final ServerLevel level = helper.getLevel();
         final BlockState netherBricks = Blocks.NETHER_BRICKS.defaultBlockState();
@@ -100,6 +102,7 @@ public final class NaturalGenerationGameTests {
      * Overworld puts that block far below the vanilla Nether roof, where the village used to start
      * whatever the terrain.
      */
+    @ServerGameTest
     public static void theNetherVillageStandsOnItsGeneratorsSurface(final GameTestHelper helper) {
         final ServerLevel level = helper.getLevel();
         final StructureStart start = start(helper, level, VILLAGE_NETHER, VILLAGE_START);

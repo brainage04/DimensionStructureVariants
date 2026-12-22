@@ -1,5 +1,6 @@
 package io.github.brainage04.dimensionstructurevariants;
 
+import io.github.brainage04.dimensionstructurevariants.gametest.ServerGameTest;
 import java.util.List;
 import java.util.Set;
 import net.minecraft.core.registries.Registries;
@@ -12,6 +13,7 @@ import net.minecraft.world.level.biome.Biomes;
 public final class BiomeRestrictionGameTests {
     private BiomeRestrictionGameTests() {}
 
+    @ServerGameTest
     public static void oceanAndIslandVariantsStayInTheirBiomes(final GameTestHelper helper) {
         final var biomes = helper.getLevel().registryAccess().lookupOrThrow(Registries.BIOME);
         final var structures =

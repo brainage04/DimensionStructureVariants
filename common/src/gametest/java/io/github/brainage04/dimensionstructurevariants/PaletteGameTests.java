@@ -1,5 +1,6 @@
 package io.github.brainage04.dimensionstructurevariants;
 
+import io.github.brainage04.dimensionstructurevariants.gametest.ServerGameTest;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -74,6 +75,7 @@ public final class PaletteGameTests {
 
     private PaletteGameTests() {}
 
+    @ServerGameTest
     public static void fenceConnectionsSurviveWallConversion(final GameTestHelper helper) {
         for (int mask = 0; mask < 16; mask++) {
             final boolean north = (mask & 1) != 0;
@@ -121,6 +123,7 @@ public final class PaletteGameTests {
         helper.succeed();
     }
 
+    @ServerGameTest
     public static void dimensionMaterialsAndProperties(final GameTestHelper helper) {
         assertRemap(
                 helper,
@@ -256,6 +259,7 @@ public final class PaletteGameTests {
      * fortress is no longer vanilla nether brick anywhere, and no two biome groups of one variant
      * share their palette.
      */
+    @ServerGameTest
     public static void biomeGroupsGetTheirOwnPalette(final GameTestHelper helper) {
         assertDistinctPalettes(
                 helper,
@@ -324,6 +328,7 @@ public final class PaletteGameTests {
      * vanilla biome that reaches it, for example one a new game version adds to {@code
      * #minecraft:is_overworld}, needs a rule written for it.
      */
+    @ServerGameTest
     public static void everyTargetedBiomeResolvesAPalette(final GameTestHelper helper) {
         final var registries = helper.getLevel().registryAccess();
         final var structures = registries.lookupOrThrow(Registries.STRUCTURE);
@@ -365,6 +370,7 @@ public final class PaletteGameTests {
         helper.succeed();
     }
 
+    @ServerGameTest
     public static void placementRestoresContextAfterSuccessAndFailure(final GameTestHelper helper) {
         final var level = helper.getLevel();
         final BlockPos pos = helper.absolutePos(new BlockPos(0, 2, 0));
@@ -405,6 +411,7 @@ public final class PaletteGameTests {
         helper.succeed();
     }
 
+    @ServerGameTest
     public static void nestedAndWorkerContextsStayIsolated(final GameTestHelper helper) {
         final var biomes = helper.getLevel().registryAccess().lookupOrThrow(Registries.BIOME);
         final StructurePalettes.Palette previous =
@@ -488,6 +495,7 @@ public final class PaletteGameTests {
      * the position alone, and fills the windows the vanilla fortress fences with a block the eye
      * passes through.
      */
+    @ServerGameTest
     public static void fortressWallsAreTexturedAndWindowsSeeThrough(final GameTestHelper helper) {
         final BlockState brick = Blocks.NETHER_BRICKS.defaultBlockState();
         final BlockState fence =
@@ -534,6 +542,7 @@ public final class PaletteGameTests {
      * prismarines one role each ({@code OceanMonumentPieces.java:1417-1419}) and uses dark
      * prismarine as trim in about half its room types rather than in a share of every wall.
      */
+    @ServerGameTest
     public static void accentPiecesWearTheAccentBlock(final GameTestHelper helper) {
         final BlockState brick = Blocks.NETHER_BRICKS.defaultBlockState();
         for (ResourceKey<Biome> biome : List.of(Biomes.SNOWY_PLAINS, Biomes.MUSHROOM_FIELDS)) {
@@ -623,6 +632,7 @@ public final class PaletteGameTests {
         helper.succeed();
     }
 
+    @ServerGameTest
     public static void rareBlocksKeepTheirShare(final GameTestHelper helper) {
         wallCornicesNeedOpenNeighbors(helper);
         final StructurePalettes.Palette snowy =
@@ -1152,6 +1162,7 @@ public final class PaletteGameTests {
      * {@code BakedQuad.java:76}). The counts come from a fortress placed in a snowy plains, not
      * from the palette alone.
      */
+    @ServerGameTest
     public static void snowyFortressWeightsBlocksByStrength(final GameTestHelper helper) {
         final ServerLevel level = helper.getLevel();
         final ChunkPos chunk = new ChunkPos(1200, 1200);
@@ -1235,6 +1246,7 @@ public final class PaletteGameTests {
      * blocks in 100 of the main mix. The test reads the world, not the palette, so a piece id the
      * game does not know, or a mixin that names the wrong piece, fails here.
      */
+    @ServerGameTest(maxTicks = 200)
     public static void placedFortressWearsTheAccentInItsPieces(final GameTestHelper helper) {
         final ServerLevel level = helper.getLevel();
         final ChunkPos chunk = new ChunkPos(1300, 1300);
@@ -1331,6 +1343,7 @@ public final class PaletteGameTests {
      * of sandstone: terracotta of any colour would add a second colour to the walls (owner, 28 Nov
      * 2026).
      */
+    @ServerGameTest
     public static void badlandsFortressUsesNoTerracotta(final GameTestHelper helper) {
         final StructurePalettes.Palette palette =
                 palette(helper, "fortress_overworld", Biomes.BADLANDS);
@@ -1354,6 +1367,7 @@ public final class PaletteGameTests {
      * deltas village lays no gilded blackstone, among the blocks its ground still mixes (owner, 28
      * Nov 2026).
      */
+    @ServerGameTest
     public static void villageGroundHoldsNoBoneOrGildedBlocks(final GameTestHelper helper) {
         assertGroundBlocks(
                 helper,
@@ -1393,6 +1407,7 @@ public final class PaletteGameTests {
      * own vine rule keeps it; the swamp and plains fortresses grow none (owner, 28 Nov 2026: "just
      * for the jungle ones").
      */
+    @ServerGameTest(maxTicks = 200)
     public static void jungleFortressesGrowVines(final GameTestHelper helper) {
         final ServerLevel level = helper.getLevel();
         int x = 1500;
@@ -1572,6 +1587,7 @@ public final class PaletteGameTests {
      * mixes the biome's blocks in it, covers every column under the pieces, and lays the same patch
      * at the same place every time.
      */
+    @ServerGameTest
     public static void villageGroundIsANaturalPatch(final GameTestHelper helper) {
         final ServerLevel level = helper.getLevel();
         final StructurePalettes.Palette palette =

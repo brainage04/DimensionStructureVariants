@@ -1,5 +1,6 @@
 package io.github.brainage04.dimensionstructurevariants;
 
+import io.github.brainage04.dimensionstructurevariants.gametest.ServerGameTest;
 import io.github.brainage04.dimensionstructurevariants.EndCityAtSeaGameTests.World;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -201,6 +202,7 @@ public final class EndShipIceGameTests {
      * Icebergs are features placed after the structure of their own chunk's step and before or
      * after the pieces of the chunks around it, so the ship's own placement cannot clear them.
      */
+    @ServerGameTest(maxTicks = 400)
     public static void icebergsLeaveTheHullOfAnEndCityShipAlone(final GameTestHelper helper) {
         final World world = sea(helper);
         final BoundingBox hull = registerShip(helper, world, ICEBERG_CHUNK, box -> 0).hull();
@@ -240,6 +242,7 @@ public final class EndShipIceGameTests {
      * test level's sea level is its generator's (a flat world's -63), so the ship is lowered until
      * its box reaches that y.
      */
+    @ServerGameTest(maxTicks = 400)
     public static void blueIceLeavesTheHullOfAnEndCityShipAlone(final GameTestHelper helper) {
         final World world = sea(helper);
         final ServerLevel level = helper.getLevel();
@@ -281,6 +284,7 @@ public final class EndShipIceGameTests {
      * EndCityPieces.java:406-427}), so ice would stay in them. The test fills the box with ice and
      * places the ship piece as natural generation does: no ice is left in the box.
      */
+    @ServerGameTest(maxTicks = 400)
     public static void anEndCityShipPlacementClearsTheSurfaceIceInItsBox(
             final GameTestHelper helper) {
         final World world = sea(helper);
@@ -509,6 +513,7 @@ public final class EndShipIceGameTests {
      * must not throw, and must guard both the ship of a start eight chunks away whose ship reaches
      * the chunk west of the centre and the ship of the start nine chunks away.
      */
+    @ServerGameTest(maxTicks = 400)
     public static void aFeaturesRegionReadsOnlyTheStartsItMayRead(final GameTestHelper helper) {
         final World world = sea(helper);
         final ServerLevel level = helper.getLevel();
@@ -566,6 +571,7 @@ public final class EndShipIceGameTests {
      * region cannot give that start, so the icebergs the step places at the east edge of its centre
      * must still leave the ship's box free.
      */
+    @ServerGameTest(maxTicks = 400)
     public static void anIcebergLeavesAShipMooredEightChunksFromItsStart(
             final GameTestHelper helper) {
         final World world = sea(helper);
@@ -589,6 +595,7 @@ public final class EndShipIceGameTests {
      * beside frozen water as well. The icebergs a FEATURES step places beside it must leave its box
      * free when the city's start lies nine chunks from the step's centre.
      */
+    @ServerGameTest(maxTicks = 400)
     public static void anIcebergLeavesTheShipOfADryCity(final GameTestHelper helper) {
         final World world =
                 World.flat(
@@ -618,6 +625,7 @@ public final class EndShipIceGameTests {
      * neighbour: the chunk is saved and loaded between them. The ship's box a chunk was given at
      * the first step must still guard the ship after the chunk comes back from storage.
      */
+    @ServerGameTest(maxTicks = 400)
     public static void aShipBoxSurvivesSavingTheChunkThatHoldsIt(final GameTestHelper helper) {
         final World world = sea(helper);
         final ServerLevel level = helper.getLevel();
@@ -650,6 +658,7 @@ public final class EndShipIceGameTests {
      * {@code StructureTemplateManager.java:116-118}), so a ship piece a start kept holds a template
      * object the manager no longer hands out. The guard still finds it.
      */
+    @ServerGameTest(maxTicks = 400)
     public static void aShipStaysGuardedAfterAResourceReload(final GameTestHelper helper) {
         final World world = sea(helper);
         final Ship ship = registerShip(helper, world, RELOAD_CHUNK, box -> 0);
@@ -667,6 +676,7 @@ public final class EndShipIceGameTests {
      * Only a ship's marker cells lose their ice: another End city piece keeps vanilla's placement,
      * which leaves the cell of a data marker as it was ({@code EndCityPieces.java:406-427}).
      */
+    @ServerGameTest(maxTicks = 400)
     public static void aNonShipEndCityPieceKeepsTheIceInItsMarkerCells(
             final GameTestHelper helper) {
         final World world = sea(helper);
