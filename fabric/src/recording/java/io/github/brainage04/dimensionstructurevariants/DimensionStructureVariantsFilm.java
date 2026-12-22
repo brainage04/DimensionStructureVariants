@@ -4,6 +4,7 @@ import io.github.brainage04.dimensionstructurevariants.recording.StageBiome;
 import io.github.brainage04.minecraftmodconventions.ClientGameTestRecorder;
 import io.github.brainage04.minecraftmodconventions.ClientGameTestRecordingHud;
 import io.github.brainage04.minecraftmodconventions.ClientGameTestServers;
+import io.github.brainage04.minecraftmodconventions.ClientGameTestStages;
 import io.github.brainage04.minecraftmodconventions.GameCapture;
 import io.github.brainage04.minecraftmodconventions.PerformanceOverlayPlacement;
 import java.lang.management.GarbageCollectorMXBean;
@@ -446,12 +447,17 @@ public final class DimensionStructureVariantsFilm {
                                 }),
                 server -> {
                     ClientGameTestServers.assertClientWorldAndPlayerAvailable(context);
+                    ClientGameTestStages.allowSettingForTake(
+                            context,
+                            "entityDistanceScaling",
+                            "mobs stay visible from the far side of the orbit");
+                    ClientGameTestStages.allowSettingForTake(
+                            context,
+                            "renderDistance",
+                            "each structure needs its own distance to fit in the orbit");
                     context.runOnClient(
                             client -> {
                                 StageCaptionPanel.register();
-                                // film-setting: the orbit would show culled sections popping in
-                                client.smartCull = false;
-                                // film-setting: mobs stay visible from the far side of the orbit
                                 client.options.entityDistanceScaling().set(5.0D);
                             });
                     server.runOnServer(
@@ -1730,7 +1736,7 @@ public final class DimensionStructureVariantsFilm {
         int used = 0;
         final boolean overworld = stage.dimension() == EnumDimension.OVERWORLD;
         if (overworld && !stage.bastion()) {
-            // film-setting: village mobs spawn by day
+            // film-setting: animals spawn by day
             server.runOnServer(minecraftServer -> setDayTime(minecraftServer, NOON));
             sprint(context, server, DAY_SPAWN_TICKS);
             used += DAY_SPAWN_TICKS;
@@ -2508,7 +2514,6 @@ public final class DimensionStructureVariantsFilm {
         context.waitForScreen(null);
         context.runOnClient(
                 client -> {
-                    // film-setting: loads every chunk the orbit will see before the shot starts
                     client.options.renderDistance().set(prepared.cacheRadius());
                     client.options.broadcastOptions();
                 });
@@ -2540,7 +2545,6 @@ public final class DimensionStructureVariantsFilm {
                                     .registryAccess()
                                     .lookupOrThrow(Registries.BIOME)
                                     .getOrThrow(stage.biome()));
-                    // film-setting: each structure needs its own distance to fit in the orbit
                     client.options.renderDistance().set(prepared.renderDistance());
                     if (client.options.getEffectiveRenderDistance() < prepared.renderDistance()) {
                         throw new AssertionError(
