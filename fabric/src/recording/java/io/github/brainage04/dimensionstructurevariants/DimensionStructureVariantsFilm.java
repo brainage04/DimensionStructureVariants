@@ -458,6 +458,10 @@ public final class DimensionStructureVariantsFilm {
                     context.runOnClient(
                             client -> {
                                 StageCaptionPanel.register();
+                                // film-setting: a client GameTest runs without the film profile
+                                client.smartCull = false;
+                                // film-setting: a client GameTest runs without the film profile
+                                client.options.chunkSectionFadeInTime().set(0.0D);
                                 client.options.entityDistanceScaling().set(5.0D);
                             });
                     server.runOnServer(
