@@ -64,6 +64,11 @@ public final class DimensionStructureVariantsShowcase {
     private static final double NEAREST = 28.0D;
     private static final double CLEARANCE = 3.0D;
     private static final double GOOD_VIEW = 0.9D;
+
+    /** Inside the picture at the film's 70 degree lens, clear of its edges. */
+    private static final float HALF_WIDTH_DEGREES = 42.0F;
+
+    private static final float HALF_HEIGHT_DEGREES = 28.0F;
     private static final String CITY_WITH_SHIP = "end_city_overworld";
     private static final Identifier SHIP = Identifier.withDefaultNamespace("end_city/ship");
 
@@ -232,10 +237,11 @@ public final class DimensionStructureVariantsShowcase {
                                     origin.getZ() >> 4,
                                     ChunkStatus.STRUCTURE_STARTS)
                             .getStartForStructure(structure.value());
-            if (scene.variant().equals(CITY_WITH_SHIP) && !hasShip(level, start)) {
+            final List<BoundingBox> required = required(level, scene, start);
+            if (scene.variant().equals(CITY_WITH_SHIP) && required.isEmpty()) {
                 continue;
             }
-            final Rated rated = ratePaths(level, start, scene, origin);
+            final Rated rated = ratePaths(level, start, required, scene, origin);
             if (best == null || rated.seen() > best.seen()) {
                 best = rated;
             }
@@ -243,13 +249,16 @@ public final class DimensionStructureVariantsShowcase {
                 break;
             }
         }
-        check(best != null, "No " + scene.variant() + " was found");
+        check(
+                best != null && best.seen() > 0.0D,
+                "No " + scene.variant() + " can be seen from any camera path");
         return best;
     }
 
     private static Rated ratePaths(
             final ServerLevel level,
             final StructureStart start,
+            final List<BoundingBox> required,
             final Scene scene,
             final BlockPos origin) {
         final BoundingBox box = start.getBoundingBox();
@@ -286,7 +295,11 @@ public final class DimensionStructureVariantsShowcase {
                                 step * Math.TAU / CAMERA_ANGLES);
                 double seen = 1.0D;
                 for (int tick = 0; tick <= VARIANT_TICKS; tick += VARIANT_TICKS / 4) {
-                    seen = Math.min(seen, seen(level, plan.at(tick * FRAMES_PER_TICK), pieces));
+                    final ShowcaseCamera.Pose pose = plan.at(tick * FRAMES_PER_TICK);
+                    seen = Math.min(seen, seen(level, pose, pieces));
+                    if (!required.isEmpty() && seen(level, pose, required) < 1.0D) {
+                        seen = 0.0D;
+                    }
                 }
                 rated.add(new Rated(plan, seen, origin));
             }
@@ -294,13 +307,44 @@ public final class DimensionStructureVariantsShowcase {
         return rated.stream().max(Comparator.comparingDouble(Rated::seen)).orElseThrow();
     }
 
-    private static boolean hasShip(final ServerLevel level, final StructureStart start) {
+    private static boolean isSeen(
+            final ServerLevel level,
+            final ShowcaseCamera.Pose pose,
+            final Vec3 eye,
+            final BoundingBox piece) {
+        final Vec3 target = AABB.of(piece).getCenter();
+        final Vec3 sight = target.subtract(eye);
+        final double yaw = Math.toDegrees(Math.atan2(sight.z, sight.x)) - 90.0D;
+        final double pitch = -Math.toDegrees(Math.atan2(sight.y, sight.horizontalDistance()));
+        if (Math.abs(Mth.wrapDegrees(yaw - pose.yaw())) > HALF_WIDTH_DEGREES
+                || Math.abs(pitch - pose.pitch()) > HALF_HEIGHT_DEGREES) {
+            return false;
+        }
+        final BlockHitResult hit =
+                level.clip(
+                        new ClipContext(
+                                eye,
+                                target,
+                                ClipContext.Block.VISUAL,
+                                ClipContext.Fluid.ANY,
+                                CollisionContext.empty()));
+        return hit.getType() == HitResult.Type.MISS || piece.isInside(hit.getBlockPos());
+    }
+
+    /** The pieces that must be in the picture whatever else is: the ship of the city at sea. */
+    private static List<BoundingBox> required(
+            final ServerLevel level, final Scene scene, final StructureStart start) {
+        if (!scene.variant().equals(CITY_WITH_SHIP)) {
+            return List.of();
+        }
         final StructureTemplate ship = level.getStructureTemplateManager().getOrCreate(SHIP);
         return start.getPieces().stream()
-                .anyMatch(
+                .filter(
                         piece ->
                                 piece instanceof TemplateStructurePiece template
-                                        && template.template() == ship);
+                                        && template.template() == ship)
+                .map(StructurePiece::getBoundingBox)
+                .toList();
     }
 
     /** The share of the structure's pieces that nothing in front of them hides. */
@@ -315,15 +359,7 @@ public final class DimensionStructureVariantsShowcase {
         }
         int clear = 0;
         for (final BoundingBox piece : pieces) {
-            final BlockHitResult hit =
-                    level.clip(
-                            new ClipContext(
-                                    eye,
-                                    AABB.of(piece).getCenter(),
-                                    ClipContext.Block.VISUAL,
-                                    ClipContext.Fluid.NONE,
-                                    CollisionContext.empty()));
-            if (hit.getType() == HitResult.Type.MISS || piece.isInside(hit.getBlockPos())) {
+            if (isSeen(level, pose, eye, piece)) {
                 clear++;
             }
         }
