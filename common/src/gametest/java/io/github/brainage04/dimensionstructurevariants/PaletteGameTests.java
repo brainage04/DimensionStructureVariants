@@ -1447,6 +1447,13 @@ public final class PaletteGameTests {
                     place(level, vanilla, chunk);
                 }
                 final Map<BlockPos, BlockState> replaced = replacedBlocks(level, box, palette);
+                helper.assertTrue(
+                        StructurePalettes.palette(
+                                        level,
+                                        structures.getOrThrow(variant.structure()).value(),
+                                        box.getCenter())
+                                == palette,
+                        id + " in " + biome.getRegisteredName() + " gets another biome's palette");
                 for (ChunkPos chunk : chunks) {
                     place(level, start, chunk);
                 }
@@ -1482,7 +1489,6 @@ public final class PaletteGameTests {
         return replaced;
     }
 
-    /** How many vanilla blocks became the block that {@code palette} picks at their position. */
     private static long matches(
             final ServerLevel level,
             final StructurePalettes.Palette palette,
