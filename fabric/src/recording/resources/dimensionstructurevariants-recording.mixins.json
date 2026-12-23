@@ -6,6 +6,11 @@
     "ChunkGeneratorMixin",
     "WorldOptionsMixin"
   ],
+  "client": [
+    "CameraMixin",
+    "FogRendererMixin",
+    "LevelRendererMixin"
+  ],
   "injectors": {
     "defaultRequire": 1
   }

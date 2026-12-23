@@ -1,5 +1,6 @@
 package io.github.brainage04.dimensionstructurevariants;
 
+import io.github.brainage04.dimensionstructurevariants.recording.OrbitCamera;
 import io.github.brainage04.minecraftmodconventions.ClientGameTestCommands;
 import io.github.brainage04.minecraftmodconventions.ClientGameTestRecorder;
 import io.github.brainage04.minecraftmodconventions.ClientGameTestStages;
@@ -7,170 +8,234 @@ import io.github.brainage04.minecraftmodconventions.ClientGameTestWaits;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 import java.util.Properties;
 import java.util.Set;
+import java.util.stream.IntStream;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestDedicatedServerContext;
+import net.minecraft.client.CloudStatus;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
-import net.minecraft.core.HolderSet;
+import net.minecraft.core.QuartPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.util.Mth;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructurePiece;
 import net.minecraft.world.level.levelgen.structure.StructureStart;
 import net.minecraft.world.level.levelgen.structure.TemplateStructurePiece;
+import net.minecraft.world.level.levelgen.structure.placement.RandomSpreadStructurePlacement;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
+import org.jspecify.annotations.Nullable;
 
 /**
- * The showcase film: every variant in the terrain it generates in, first in a dimension that has
- * the same seed but none of the mod's structures, then with them, along the same camera path.
+ * The showcase film: one camera circles every variant without stopping. A variant's first place is
+ * shown without the mod, then the variant stands in it and the turn goes on through its biomes.
  */
 @SuppressWarnings("UnstableApiUsage")
 public final class DimensionStructureVariantsShowcase {
     private static final String FILM_NAMESPACE = "dsv_film";
-    private static final ResourceKey<Level> OVERWORLD = dimension("overworld");
     private static final ResourceKey<Level> PLAIN_OVERWORLD = dimension("plain_overworld");
     private static final ResourceKey<Level> PLAIN_NETHER = dimension("plain_nether");
     private static final ResourceKey<Level> PLAIN_END = dimension("plain_end");
-    private static final Set<ResourceKey<Level>> PLAIN =
-            Set.of(PLAIN_OVERWORLD, PLAIN_NETHER, PLAIN_END);
 
-    private static final int RENDER_DISTANCE = 12;
+    private static final int RENDER_DISTANCE = 20;
+
+    /** Fog hides the hard edge of the loaded world. Off, the film needs no other change. */
+    public static final boolean EDGE_FOG = true;
+
+    /** Every structure stands nearer to the camera than this, in clear air. */
+    public static final float CLEAR_DISTANCE = (RENDER_DISTANCE - 5) * 16.0F;
+
+    public static final float WORLD_EDGE = (RENDER_DISTANCE - 1) * 16.0F;
+
     private static final int LOAD_TIMEOUT_TICKS = 6000;
     private static final int IDLE_TICKS = 5;
     private static final long SETTLED_TICK_NANOS = 10_000_000L;
 
-    private static final int SEARCH_ORIGINS = 12;
-    private static final int SEARCH_RADIUS = 40;
-    private static final int CAMERA_ANGLES = 16;
-    private static final double[] CAMERA_DISTANCES = {1.0D, 0.8D, 0.6D};
-    private static final double HALF_FOV = Math.toRadians(35.0D);
+    /** Variants stand only in the first chunks of each period, with nothing generated between. */
+    private static final int PERIOD_CHUNKS = 96;
+
+    private static final int GROUP_CHUNKS = 36;
+
+    private static final int SEARCHED_CHUNKS = 3000;
+
+    /** Past the End's main island and the void around it. */
+    private static final int NEAREST_CHUNKS = 80;
+
+    private static final int NETHER_ROOF = 128;
+    private static final int RATED_PLACES = 8;
+    private static final int CANDIDATES = 150;
+    private static final int GROUND_SAMPLES = 5;
+
+    /** A block of ground above the sea weighs as much as this many blocks of distance. */
+    private static final double BURIED_COST = 3.0D;
+
+    private static final int CAMERA_ANGLES = 12;
+    private static final int CHECKED_POSES = 5;
     private static final double NEAREST = 28.0D;
+    private static final double FARTHEST = 140.0D;
+    private static final int FIT_STEPS = 10;
     private static final double CLEARANCE = 3.0D;
-    private static final double GOOD_VIEW = 0.9D;
+    private static final double GOOD_VIEW = 0.85D;
 
-    /** Inside the picture at the film's 70 degree lens, clear of its edges. */
-    private static final float HALF_WIDTH_DEGREES = 42.0F;
+    /** The film's 70 degree lens at 16:9, and how much of the picture a structure may fill. */
+    private static final double HALF_HEIGHT = Math.tan(Math.toRadians(35.0D)) * 0.85D;
 
-    private static final float HALF_HEIGHT_DEGREES = 28.0F;
-    private static final String CITY_WITH_SHIP = "end_city_overworld";
+    private static final double HALF_WIDTH = Math.tan(Math.toRadians(35.0D)) * 16.0D / 9.0D * 0.9D;
+
     private static final Identifier SHIP = Identifier.withDefaultNamespace("end_city/ship");
 
-    private static final int PLAIN_TICKS = 34;
-    private static final int VARIANT_TICKS = 52;
+    private static final int WITHOUT_TICKS = 30;
+    private static final int WITH_TICKS = 70;
 
-    /** Frames of {@link CameraPlan} for each tick: a third of the plan's full speed. */
-    private static final double FRAMES_PER_TICK = 0.5D;
+    /** The camera already turns when a shot starts, so no cut catches it at rest. */
+    private static final int LEAD_TICKS = 4;
+
+    private static final int SWEEP_TICKS = 5;
 
     private static final List<Scene> SCENES =
             List.of(
                     new Scene(
                             "fortress_overworld",
-                            OVERWORLD,
                             PLAIN_OVERWORLD,
-                            "The Overworld",
+                            Biomes.DESERT,
                             "Nether fortress in the Overworld",
-                            "Built from the blocks of its biome",
-                            1500,
-                            100.0D),
+                            "Desert: sandstone"),
+                    new Scene(
+                            "fortress_overworld",
+                            PLAIN_OVERWORLD,
+                            Biomes.BADLANDS,
+                            "Nether fortress in the Overworld",
+                            "Badlands"),
+                    new Scene(
+                            "fortress_overworld",
+                            PLAIN_OVERWORLD,
+                            Biomes.SNOWY_PLAINS,
+                            "Nether fortress in the Overworld",
+                            "Snowy plains: packed ice"),
                     new Scene(
                             "end_city_overworld",
-                            OVERWORLD,
                             PLAIN_OVERWORLD,
-                            "An ocean",
-                            "End city in the ocean",
-                            "Its ship floats beside it",
-                            2500,
-                            100.0D),
+                            Biomes.OCEAN,
+                            "End city in the Overworld",
+                            "Ocean: prismarine, and its ship floats"),
                     new Scene(
                             "bastion_overworld",
-                            OVERWORLD,
                             PLAIN_OVERWORLD,
-                            "An ocean",
-                            "Bastion remnant in the ocean",
-                            "It stands on the sea floor",
-                            2000,
-                            80.0D),
+                            Biomes.OCEAN,
+                            "Bastion remnant in the Overworld",
+                            "Ocean: prismarine, on the sea floor"),
+                    new Scene(
+                            "bastion_overworld",
+                            PLAIN_OVERWORLD,
+                            Biomes.WARM_OCEAN,
+                            "Bastion remnant in the Overworld",
+                            "Warm ocean: sandstone and coral"),
                     new Scene(
                             "village_nether",
-                            Level.NETHER,
                             PLAIN_NETHER,
-                            "The Nether roof",
-                            "Village on the Nether roof",
-                            "Nether blocks, and lava instead of water",
-                            800,
-                            80.0D),
+                            Biomes.CRIMSON_FOREST,
+                            "Plains village in the Nether",
+                            "Crimson forest"),
+                    new Scene(
+                            "village_nether",
+                            PLAIN_NETHER,
+                            Biomes.WARPED_FOREST,
+                            "Plains village in the Nether",
+                            "Warped forest"),
                     new Scene(
                             "end_city_nether",
-                            Level.NETHER,
                             PLAIN_NETHER,
-                            "The Nether roof",
-                            "End city on the Nether roof",
-                            "Built from the blocks of its biome",
-                            800,
-                            80.0D),
+                            Biomes.WARPED_FOREST,
+                            "End city in the Nether",
+                            "Warped forest"),
+                    new Scene(
+                            "end_city_nether",
+                            PLAIN_NETHER,
+                            Biomes.SOUL_SAND_VALLEY,
+                            "End city in the Nether",
+                            "Soul sand valley"),
                     new Scene(
                             "village_end",
-                            Level.END,
                             PLAIN_END,
-                            "The outer End",
-                            "Village in the End",
-                            "End stone, purpur and end rods",
-                            2000,
-                            80.0D),
+                            Biomes.END_HIGHLANDS,
+                            "Plains village in the End",
+                            "End stone, purpur and end rods"),
                     new Scene(
                             "bastion_end",
-                            Level.END,
                             PLAIN_END,
-                            "The outer End",
+                            Biomes.END_HIGHLANDS,
                             "Bastion remnant in the End",
-                            "End stone bricks and purpur",
-                            2000,
-                            80.0D),
+                            "End stone bricks and purpur"),
                     new Scene(
                             "fortress_end",
-                            Level.END,
                             PLAIN_END,
-                            "The outer End",
+                            Biomes.END_HIGHLANDS,
                             "Nether fortress in the End",
-                            "End stone bricks down to the last support",
-                            2000,
-                            100.0D));
+                            "End stone bricks"));
 
-    private static final List<CameraPlan.Plan> PATHS = new ArrayList<>();
+    private static final List<Rated> PLACES = new ArrayList<>();
 
     private DimensionStructureVariantsShowcase() {}
 
     private record Scene(
             String variant,
-            ResourceKey<Level> dimension,
             ResourceKey<Level> plain,
-            String place,
+            ResourceKey<Biome> biome,
             String title,
-            String subtitle,
-            int searchDistance,
-            double farthest) {}
+            String subtitle) {
+        ResourceKey<Level> dimension() {
+            return DimensionStructureVariantsShowcase.dimension(this.variant);
+        }
 
-    private record Rated(CameraPlan.Plan plan, double seen, BlockPos origin) {}
+        String id() {
+            return "dimensionstructurevariants."
+                    + this.variant
+                    + "_"
+                    + this.biome.identifier().getPath();
+        }
+    }
 
-    public static boolean isPlain(final ResourceKey<Level> level) {
-        return PLAIN.contains(level);
+    private record Place(StructureStart start, List<BoundingBox> pieces, List<BoundingBox> ships, double cost) {}
+
+    private record Rated(CameraPlan.@Nullable Plan plan, double seen) {
+        /** Prefers the closer of two orbits that show the structure equally well. */
+        double score() {
+            return this.plan == null ? 0.0D : Math.min(this.seen, GOOD_VIEW) - this.plan.radius() / 1000.0D;
+        }
+    }
+
+    private static final Rated NOTHING = new Rated(null, 0.0D);
+
+    public static boolean generates(
+            final ResourceKey<Level> level,
+            final Holder<Structure> structure,
+            final ChunkPos chunk) {
+        return !level.identifier().getNamespace().equals(FILM_NAMESPACE)
+                || structure.is(DimensionStructureVariants.of(level.identifier().getPath()))
+                        && Math.floorMod(chunk.x(), PERIOD_CHUNKS) < GROUP_CHUNKS
+                        && Math.floorMod(chunk.z(), PERIOD_CHUNKS) < GROUP_CHUNKS;
     }
 
     public static Properties serverProperties(final Properties properties) {
@@ -185,148 +250,238 @@ public final class DimensionStructureVariantsShowcase {
         server.getCommands()
                 .performPrefixedCommand(
                         server.createCommandSourceStack().withSuppressedOutput(), "time set noon");
-        for (final Scene scene : SCENES) {
-            final Rated best = bestPath(server.getLevel(scene.dimension()), scene);
-            System.out.println("[DSV] " + scene.variant() + " " + best);
-            PATHS.add(best.plan());
+        for (int index = 0; index < SCENES.size(); index++) {
+            final Scene scene = SCENES.get(index);
+            final int ticks = isFirst(index) ? WITHOUT_TICKS + WITH_TICKS : WITH_TICKS;
+            final Rated best = bestPlace(server.getLevel(scene.dimension()), scene, ticks);
+            System.out.println("[DSV] " + scene.id() + " " + best);
+            PLACES.add(best);
         }
     }
 
-    private static Rated bestPath(final ServerLevel level, final Scene scene) {
+    private static boolean isFirst(final int index) {
+        return index == 0 || !SCENES.get(index).variant().equals(SCENES.get(index - 1).variant());
+    }
+
+    private static Rated bestPlace(final ServerLevel level, final Scene scene, final int ticks) {
         final Holder<Structure> structure =
                 level.registryAccess()
                         .lookupOrThrow(Registries.STRUCTURE)
-                        .getOrThrow(
-                                ResourceKey.create(
-                                        Registries.STRUCTURE,
-                                        DimensionStructureVariants.of(scene.variant())));
-        Rated best = null;
-        final List<BlockPos> origins = new ArrayList<>();
-        for (int search = 0; search < SEARCH_ORIGINS; search++) {
-            final double angle = search * Math.TAU / SEARCH_ORIGINS;
-            final var found =
-                    level.getChunkSource()
-                            .getGenerator()
-                            .findNearestMapStructure(
-                                    level,
-                                    HolderSet.direct(structure),
-                                    BlockPos.containing(
-                                            Math.cos(angle) * scene.searchDistance(),
-                                            0.0D,
-                                            Math.sin(angle) * scene.searchDistance()),
-                                    SEARCH_RADIUS,
-                                    false);
-            if (found == null || origins.contains(found.getFirst())) {
-                continue;
-            }
-            final BlockPos origin = found.getFirst();
-            origins.add(origin);
-            final StructureStart start =
-                    level.getChunk(
-                                    origin.getX() >> 4,
-                                    origin.getZ() >> 4,
-                                    ChunkStatus.STRUCTURE_STARTS)
-                            .getStartForStructure(structure.value());
-            final List<BoundingBox> required = required(level, scene, start);
-            if (scene.variant().equals(CITY_WITH_SHIP) && required.isEmpty()) {
-                continue;
-            }
-            final Rated rated = ratePaths(level, start, required, scene, origin);
-            if (best == null || rated.seen() > best.seen()) {
-                best = rated;
-            }
-            if (best.seen() >= GOOD_VIEW) {
-                break;
-            }
-        }
-        check(
-                best != null && best.seen() > 0.0D,
-                "No " + scene.variant() + " can be seen from any camera path");
+                        .getOrThrow(ResourceKey.create(Registries.STRUCTURE, DimensionStructureVariants.of(scene.variant())));
+        final List<Place> places =
+                candidates(level, structure, scene.biome()).stream()
+                        .map(chunk -> place(level, structure, scene, chunk, ticks))
+                        .filter(Objects::nonNull)
+                        .sorted(Comparator.comparingDouble(Place::cost))
+                        .toList();
+        System.out.println("[DSV] " + scene.id() + " has " + places.size() + " places");
+        final Rated best =
+                places.stream()
+                        .filter(place -> isAlone(level, structure, place.start().getChunkPos()))
+                        .limit(RATED_PLACES)
+                        .map(place -> ratePaths(level, place, ticks))
+                        .peek(rated -> System.out.println("[DSV] rated " + rated))
+                        .reduce(NOTHING, (first, next) -> next.score() > first.score() ? next : first);
+        check(best.seen() >= GOOD_VIEW, "No " + scene.id() + " can be seen well: " + best);
         return best;
     }
 
-    private static Rated ratePaths(
-            final ServerLevel level,
-            final StructureStart start,
-            final List<BoundingBox> required,
-            final Scene scene,
-            final BlockPos origin) {
-        final BoundingBox box = start.getBoundingBox();
-        final List<BoundingBox> pieces =
-                start.getPieces().stream().map(StructurePiece::getBoundingBox).toList();
-        final Vec3 centre =
-                pieces.stream()
-                        .map(piece -> AABB.of(piece).getCenter())
-                        .reduce(Vec3.ZERO, Vec3::add)
-                        .scale(1.0D / pieces.size());
-        final double sphere =
-                Math.sqrt(
-                                Mth.square(box.getXSpan())
-                                        + Mth.square(box.getYSpan())
-                                        + Mth.square(box.getZSpan()))
-                        / 2.0D;
-        final double lowest = Math.max(level.getSeaLevel() + CLEARANCE, level.getMinY());
-        final List<Rated> rated = new ArrayList<>();
-        for (final double share : CAMERA_DISTANCES) {
-            final double distance =
-                    Math.clamp(
-                            CameraPlan.framingRadius(sphere, HALF_FOV) * share,
-                            NEAREST,
-                            scene.farthest());
-            for (int step = 0; step < CAMERA_ANGLES; step++) {
-                final CameraPlan.Plan plan =
-                        CameraPlan.Plan.of(
-                                centre.x,
-                                centre.y,
-                                centre.z,
-                                distance,
-                                lowest,
-                                level.getMaxY(),
-                                step * Math.TAU / CAMERA_ANGLES);
-                double seen = 1.0D;
-                for (int tick = 0; tick <= VARIANT_TICKS; tick += VARIANT_TICKS / 4) {
-                    final ShowcaseCamera.Pose pose = plan.at(tick * FRAMES_PER_TICK);
-                    seen = Math.min(seen, seen(level, pose, pieces));
-                    if (!required.isEmpty() && seen(level, pose, required) < 1.0D) {
-                        seen = 0.0D;
-                    }
-                }
-                rated.add(new Rated(plan, seen, origin));
+    /** A place as far as its layout tells, before any of its terrain is generated. */
+    private static Place place(
+            final ServerLevel level, final Holder<Structure> structure, final Scene scene, final ChunkPos chunk, final int ticks) {
+        final StructureStart start = start(level, structure, chunk);
+        if (start == null
+                || !start.isValid()
+                || !biomeAt(level, start.getBoundingBox().getCenter()).is(scene.biome())) {
+            return null;
+        }
+        final List<BoundingBox> ships = ships(level, start);
+        if (scene.variant().equals("end_city_overworld") && ships.isEmpty()) {
+            return null;
+        }
+        final List<BoundingBox> pieces = start.getPieces().stream().map(StructurePiece::getBoundingBox).toList();
+        final double closest =
+                IntStream.range(0, CAMERA_ANGLES)
+                        .mapToObj(step -> fit(level, pieces, start.getBoundingBox(), step, ticks))
+                        .filter(Objects::nonNull)
+                        .mapToDouble(CameraPlan.Plan::radius)
+                        .min()
+                        .orElse(Double.NaN);
+        return Double.isNaN(closest)
+                ? null
+                : new Place(start, pieces, ships, closest + BURIED_COST * groundAboveSea(level, start.getBoundingBox()));
+    }
+
+    private static double groundAboveSea(final ServerLevel level, final BoundingBox box) {
+        if (!level.dimension().identifier().getPath().endsWith("_overworld")) {
+            return 0.0D;
+        }
+        double sum = 0.0D;
+        for (int x = 0; x < GROUND_SAMPLES; x++) {
+            for (int z = 0; z < GROUND_SAMPLES; z++) {
+                sum +=
+                        level.getChunkSource()
+                                .getGenerator()
+                                .getBaseHeight(
+                                        box.minX() + x * box.getXSpan() / (GROUND_SAMPLES - 1),
+                                        box.minZ() + z * box.getZSpan() / (GROUND_SAMPLES - 1),
+                                        Heightmap.Types.WORLD_SURFACE_WG,
+                                        level,
+                                        level.getChunkSource().randomState());
             }
         }
-        return rated.stream().max(Comparator.comparingDouble(Rated::seen)).orElseThrow();
+        return sum / (GROUND_SAMPLES * GROUND_SAMPLES) - level.getSeaLevel();
     }
 
-    private static boolean isSeen(
+    /** The chunks in this biome where the variant's placement would try it, from the centre out. */
+    private static List<ChunkPos> candidates(
             final ServerLevel level,
-            final ShowcaseCamera.Pose pose,
-            final Vec3 eye,
-            final BoundingBox piece) {
-        final Vec3 target = AABB.of(piece).getCenter();
-        final Vec3 sight = target.subtract(eye);
-        final double yaw = Math.toDegrees(Math.atan2(sight.z, sight.x)) - 90.0D;
-        final double pitch = -Math.toDegrees(Math.atan2(sight.y, sight.horizontalDistance()));
-        if (Math.abs(Mth.wrapDegrees(yaw - pose.yaw())) > HALF_WIDTH_DEGREES
-                || Math.abs(pitch - pose.pitch()) > HALF_HEIGHT_DEGREES) {
-            return false;
-        }
-        final BlockHitResult hit =
-                level.clip(
-                        new ClipContext(
-                                eye,
-                                target,
-                                ClipContext.Block.VISUAL,
-                                ClipContext.Fluid.ANY,
-                                CollisionContext.empty()));
-        return hit.getType() == HitResult.Type.MISS || piece.isInside(hit.getBlockPos());
+            final Holder<Structure> structure,
+            final ResourceKey<Biome> biome) {
+        final RandomSpreadStructurePlacement placement =
+                (RandomSpreadStructurePlacement)
+                        level.getChunkSource()
+                                .getGeneratorState()
+                                .getPlacementsForStructure(structure)
+                                .getFirst();
+        final int reach = SEARCHED_CHUNKS / placement.spacing();
+        final int height =
+                level.dimension().identifier().getPath().endsWith("_nether")
+                        ? NETHER_ROOF
+                        : level.getSeaLevel();
+        return ChunkPos.rangeClosed(new ChunkPos(0, 0), reach)
+                .map(
+                        region ->
+                                placement.getPotentialStructureChunk(
+                                        level.getSeed(),
+                                        region.x() * placement.spacing(),
+                                        region.z() * placement.spacing()))
+                .filter(
+                        chunk ->
+                                generates(level.dimension(), structure, chunk)
+                                        && chunk.getChessboardDistance(new ChunkPos(0, 0))
+                                                >= NEAREST_CHUNKS)
+                .filter(chunk -> biomeAt(level, chunk.getMiddleBlockPosition(height)).is(biome))
+                .sorted(
+                        Comparator.comparingInt(
+                                chunk -> chunk.getChessboardDistance(new ChunkPos(0, 0))))
+                .limit(CANDIDATES)
+                .toList();
     }
 
-    /** The pieces that must be in the picture whatever else is: the ship of the city at sea. */
-    private static List<BoundingBox> required(
-            final ServerLevel level, final Scene scene, final StructureStart start) {
-        if (!scene.variant().equals(CITY_WITH_SHIP)) {
-            return List.of();
+    private static StructureStart start(
+            final ServerLevel level, final Holder<Structure> structure, final ChunkPos chunk) {
+        return level.getChunk(chunk.x(), chunk.z(), ChunkStatus.STRUCTURE_STARTS)
+                .getStartForStructure(structure.value());
+    }
+
+    private static Holder<Biome> biomeAt(final ServerLevel level, final BlockPos pos) {
+        return level.getUncachedNoiseBiome(
+                QuartPos.fromBlock(pos.getX()),
+                QuartPos.fromBlock(pos.getY()),
+                QuartPos.fromBlock(pos.getZ()));
+    }
+
+    /** Whether no other structure stands within the film's view of this one. */
+    private static boolean isAlone(
+            final ServerLevel level, final Holder<Structure> structure, final ChunkPos centre) {
+        return ChunkPos.rangeClosed(centre, RENDER_DISTANCE + 8)
+                .filter(
+                        chunk ->
+                                !chunk.equals(centre)
+                                        && generates(level.dimension(), structure, chunk))
+                .noneMatch(
+                        chunk -> {
+                            final StructureStart start = start(level, structure, chunk);
+                            return start != null && start.isValid();
+                        });
+    }
+
+    private static Rated ratePaths(final ServerLevel level, final Place place, final int ticks) {
+        Rated best = NOTHING;
+        for (int step = 0; step < CAMERA_ANGLES; step++) {
+            final CameraPlan.Plan plan = fit(level, place.pieces(), place.start().getBoundingBox(), step, ticks);
+            if (plan == null) {
+                continue;
+            }
+            double seen = 1.0D;
+            for (int check = 0; check < CHECKED_POSES && seen > 0.0D; check++) {
+                final ShowcaseCamera.Pose pose = checkedPose(plan, check, ticks);
+                seen = Math.min(seen, seen(level, pose, place.pieces(), place.pieces()));
+                if (!place.ships().isEmpty() && seen(level, pose, place.ships(), place.ships()) < 1.0D) {
+                    seen = 0.0D;
+                }
+            }
+            final Rated rated = new Rated(plan, seen);
+            if (rated.score() > best.score()) {
+                best = rated;
+            }
         }
+        return best;
+    }
+
+    private static ShowcaseCamera.Pose checkedPose(
+            final CameraPlan.Plan plan, final int check, final int ticks) {
+        return plan.at(check * ticks / (CHECKED_POSES - 1.0D) * OrbitCamera.FRAMES_PER_TICK);
+    }
+
+    /** The closest orbit that keeps every piece in the picture and in clear air, if there is one. */
+    private static CameraPlan.Plan fit(
+            final ServerLevel level,
+            final List<BoundingBox> pieces,
+            final BoundingBox box,
+            final int angleStep,
+            final int ticks) {
+        final Vec3 centre = AABB.of(box).getCenter();
+        final double lowest = Math.max(level.getSeaLevel(), level.getMinY()) + CLEARANCE;
+        final double angle = angleStep * Math.TAU / CAMERA_ANGLES;
+        double near = NEAREST;
+        double far = FARTHEST;
+        CameraPlan.Plan fitting = null;
+        for (int step = 0; step < FIT_STEPS; step++) {
+            final double distance = step == 0 ? far : (near + far) / 2.0D;
+            final CameraPlan.Plan plan =
+                    CameraPlan.Plan.of(
+                            centre.x, centre.y, centre.z, distance, lowest, level.getMaxY(), angle);
+            boolean fits = true;
+            for (int check = 0; check < CHECKED_POSES && fits; check++) {
+                final ShowcaseCamera.Pose pose = checkedPose(plan, check, ticks);
+                fits = pieces.stream().allMatch(piece -> isFramed(pose, piece));
+            }
+            if (fits) {
+                fitting = plan;
+                far = distance;
+            } else if (step == 0) {
+                return null;
+            } else {
+                near = distance;
+            }
+        }
+        return fitting;
+    }
+
+    private static boolean isFramed(final ShowcaseCamera.Pose pose, final BoundingBox piece) {
+        for (int corner = 0; corner < 8; corner++) {
+            final Vec3 sight =
+                    new Vec3(
+                                    (corner & 1) == 0 ? piece.minX() : piece.maxX() + 1.0D,
+                                    (corner & 2) == 0 ? piece.minY() : piece.maxY() + 1.0D,
+                                    (corner & 4) == 0 ? piece.minZ() : piece.maxZ() + 1.0D)
+                            .subtract(pose.x(), pose.y(), pose.z());
+            final Vec3 forward = Vec3.directionFromRotation(pose.pitch(), pose.yaw());
+            final Vec3 right = Vec3.directionFromRotation(0.0F, pose.yaw() + 90.0F);
+            final double depth = sight.dot(forward);
+            if (depth <= 0.0D
+                    || sight.length() > CLEAR_DISTANCE
+                    || Math.abs(sight.dot(right)) > depth * HALF_WIDTH
+                    || Math.abs(sight.dot(right.cross(forward))) > depth * HALF_HEIGHT) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static List<BoundingBox> ships(final ServerLevel level, final StructureStart start) {
         final StructureTemplate ship = level.getStructureTemplateManager().getOrCreate(SHIP);
         return start.getPieces().stream()
                 .filter(
@@ -337,112 +492,145 @@ public final class DimensionStructureVariantsShowcase {
                 .toList();
     }
 
-    /** The share of the structure's pieces that nothing in front of them hides. */
+    /** The share of these pieces that the terrain does not hide. The structure may hide itself. */
     private static double seen(
             final ServerLevel level,
             final ShowcaseCamera.Pose pose,
-            final List<BoundingBox> pieces) {
+            final List<BoundingBox> pieces,
+            final List<BoundingBox> structure) {
         final Vec3 eye = new Vec3(pose.x(), pose.y(), pose.z());
         if (!level.noBlockCollision(null, AABB.ofSize(eye, CLEARANCE, CLEARANCE, CLEARANCE))
                 || !level.getFluidState(BlockPos.containing(eye)).isEmpty()) {
             return 0.0D;
         }
-        int clear = 0;
-        for (final BoundingBox piece : pieces) {
-            if (isSeen(level, pose, eye, piece)) {
-                clear++;
-            }
-        }
-        return clear / (double) pieces.size();
+        return pieces.stream().filter(piece -> isSeen(level, eye, piece, structure)).count()
+                / (double) pieces.size();
+    }
+
+    private static boolean isSeen(
+            final ServerLevel level,
+            final Vec3 eye,
+            final BoundingBox piece,
+            final List<BoundingBox> structure) {
+        final BlockHitResult hit =
+                level.clip(
+                        new ClipContext(
+                                eye,
+                                AABB.of(piece).getCenter(),
+                                ClipContext.Block.VISUAL,
+                                ClipContext.Fluid.NONE,
+                                CollisionContext.empty()));
+        return hit.getType() == HitResult.Type.MISS
+                || structure.stream().anyMatch(part -> part.isInside(hit.getBlockPos()));
     }
 
     public static void film(
             final ClientGameTestContext context, final TestDedicatedServerContext server) {
         ClientGameTestStages.allowSettingForTake(
-                context, "renderDistance", "a whole fortress needs this distance to fit");
+                context, "renderDistance", "the world has to reach past a whole fortress");
+        ClientGameTestStages.allowSettingForTake(
+                context, "cloudStatus", "clouds drift between two shots that join without a jump");
+        ClientGameTestRecorder.setScenicView(context, true);
         context.runOnClient(
                 client -> {
+                    client.options.cloudStatus().set(CloudStatus.OFF);
                     client.options.renderDistance().set(RENDER_DISTANCE);
                     // The server sends chunks only out to the distance the client last told it.
                     client.options.broadcastOptions();
                 });
         for (int index = 0; index < SCENES.size(); index++) {
             final Scene scene = SCENES.get(index);
-            final CameraPlan.Plan path = PATHS.get(index);
-            shoot(
-                    context,
-                    server,
-                    scene.plain(),
-                    path,
-                    PLAIN_TICKS,
-                    "dimensionstructurevariants." + scene.variant() + "_without",
-                    scene.place(),
-                    "Without the mod");
+            final CameraPlan.Plan path = PLACES.get(index).plan();
+            int tick = 0;
+            if (isFirst(index)) {
+                tick =
+                        shoot(
+                                context,
+                                server,
+                                scene.plain(),
+                                path,
+                                tick,
+                                WITHOUT_TICKS,
+                                scene.id() + "_without",
+                                scene.title(),
+                                "Without the mod");
+            }
             shoot(
                     context,
                     server,
                     scene.dimension(),
                     path,
-                    VARIANT_TICKS,
-                    "dimensionstructurevariants." + scene.variant(),
+                    tick,
+                    WITH_TICKS,
+                    scene.id(),
                     scene.title(),
                     scene.subtitle());
         }
     }
 
-    private static void shoot(
+    /** Films the path from a tick on, and returns the tick at which the next shot takes over. */
+    private static int shoot(
             final ClientGameTestContext context,
             final TestDedicatedServerContext server,
             final ResourceKey<Level> dimension,
             final CameraPlan.Plan path,
+            final int from,
             final int ticks,
             final String id,
             final String title,
             final String subtitle) {
-        arrive(context, server, dimension, path.at(0));
+        arrive(context, server, dimension, path);
+        for (int tick = from - LEAD_TICKS;
+                tick < from + ticks + 2 * SWEEP_TICKS;
+                tick += SWEEP_TICKS) {
+            final int at = tick;
+            context.runOnClient(_ -> OrbitCamera.hold(path, at));
+            ClientGameTestWaits.waitForRenderSettled(context, IDLE_TICKS, LOAD_TIMEOUT_TICKS);
+        }
+        context.runOnClient(
+                _ -> {
+                    OrbitCamera.hold(path, from - LEAD_TICKS);
+                    OrbitCamera.turn();
+                });
+        context.waitTicks(LEAD_TICKS);
         ClientGameTestStages.markStage(id);
         ClientGameTestRecorder.showStep(context, id, title, subtitle);
-        for (int tick = 1; tick <= ticks; tick++) {
-            move(context, path.at(tick * FRAMES_PER_TICK));
-            context.waitTick();
-        }
-        ClientGameTestStages.endStage(context, id);
+        context.waitFor(_ -> OrbitCamera.tick() >= from + ticks);
+        ClientGameTestStages.endStage(context, id, 0);
+        final int end = context.computeOnClient(_ -> OrbitCamera.tick());
+        context.waitTicks(LEAD_TICKS);
+        return end;
     }
 
-    /** Flies the player to the next point. The game draws the frames between two ticks itself. */
-    private static void move(final ClientGameTestContext context, final ShowcaseCamera.Pose pose) {
-        context.runOnClient(
-                client -> {
-                    final var player = client.player;
-                    player.setPos(pose.x(), pose.y() - player.getEyeHeight(), pose.z());
-                    player.setYRot(
-                            player.getYRot() + Mth.wrapDegrees(pose.yaw() - player.getYRot()));
-                    player.setXRot(pose.pitch());
-                    player.setDeltaMovement(Vec3.ZERO);
-                });
-    }
-
+    /** Stands the unseen player at the centre of the orbit, so that the loaded world stays put. */
     private static void arrive(
             final ClientGameTestContext context,
             final TestDedicatedServerContext server,
             final ResourceKey<Level> dimension,
-            final ShowcaseCamera.Pose pose) {
+            final CameraPlan.Plan path) {
+        context.runOnClient(_ -> OrbitCamera.hold(path, 0));
         server.runOnServer(
                 s -> {
                     final ServerPlayer player = player(s);
-                    player.setGameMode(GameType.CREATIVE);
+                    player.setGameMode(GameType.SPECTATOR);
+                    player.addEffect(
+                            new MobEffectInstance(
+                                    MobEffects.NIGHT_VISION,
+                                    MobEffectInstance.INFINITE_DURATION,
+                                    0,
+                                    false,
+                                    false,
+                                    false));
                     player.setDeltaMovement(Vec3.ZERO);
                     player.teleportTo(
                             s.getLevel(dimension),
-                            pose.x(),
-                            pose.y() - player.getEyeHeight(),
-                            pose.z(),
+                            path.centreX(),
+                            path.startY(),
+                            path.centreZ(),
                             Set.of(),
-                            pose.yaw(),
-                            pose.pitch(),
+                            0.0F,
+                            0.0F,
                             true);
-                    player.getAbilities().flying = true;
-                    player.onUpdateAbilities();
                 });
         context.waitFor(
                 client ->
@@ -458,7 +646,6 @@ public final class DimensionStructureVariantsShowcase {
                 LOAD_TIMEOUT_TICKS,
                 "the server to finish generating the view");
         ClientGameTestCommands.clearChat(context);
-        context.waitTicks(2);
     }
 
     private static ResourceKey<Level> dimension(final String path) {
