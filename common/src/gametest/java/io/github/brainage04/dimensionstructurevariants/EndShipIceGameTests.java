@@ -1,7 +1,7 @@
 package io.github.brainage04.dimensionstructurevariants;
 
-import io.github.brainage04.dimensionstructurevariants.gametest.ServerGameTest;
 import io.github.brainage04.dimensionstructurevariants.EndCityAtSeaGameTests.World;
+import io.github.brainage04.dimensionstructurevariants.gametest.ServerGameTest;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
