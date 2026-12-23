@@ -27,7 +27,10 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.Structure;
+import net.minecraft.world.level.levelgen.structure.StructurePiece;
 import net.minecraft.world.level.levelgen.structure.StructureStart;
+import net.minecraft.world.level.levelgen.structure.TemplateStructurePiece;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -53,15 +56,16 @@ public final class DimensionStructureVariantsShowcase {
     private static final int IDLE_TICKS = 5;
     private static final long SETTLED_TICK_NANOS = 10_000_000L;
 
-    private static final int SEARCH_ORIGINS = 6;
+    private static final int SEARCH_ORIGINS = 12;
     private static final int SEARCH_RADIUS = 40;
     private static final int CAMERA_ANGLES = 16;
     private static final double[] CAMERA_DISTANCES = {1.0D, 0.8D, 0.6D};
     private static final double HALF_FOV = Math.toRadians(35.0D);
     private static final double NEAREST = 28.0D;
     private static final double CLEARANCE = 3.0D;
-    private static final int GRID = 4;
-    private static final double GOOD_VIEW = 0.6D;
+    private static final double GOOD_VIEW = 0.9D;
+    private static final String CITY_WITH_SHIP = "end_city_overworld";
+    private static final Identifier SHIP = Identifier.withDefaultNamespace("end_city/ship");
 
     private static final int PLAIN_TICKS = 34;
     private static final int VARIANT_TICKS = 52;
@@ -172,11 +176,25 @@ public final class DimensionStructureVariantsShowcase {
 
     /** Chooses a place and a camera path for every scene, before the client joins. */
     public static void findPlaces(final MinecraftServer server) {
+        // film-setting: the sun stands high in every Overworld shot
+        server.getCommands()
+                .performPrefixedCommand(
+                        server.createCommandSourceStack().withSuppressedOutput(), "time set noon");
         for (final Scene scene : SCENES) {
             final Rated best = bestPath(server.getLevel(scene.dimension()), scene);
             System.out.println("[DSV] " + scene.variant() + " " + best);
             PATHS.add(best.plan());
         }
+    }
+
+    /** Where a picture of this variant sees the most of it. */
+    static ShowcaseCamera.Pose viewOf(final ServerLevel level, final String variant) {
+        final Scene scene =
+                SCENES.stream()
+                        .filter(candidate -> candidate.variant().equals(variant))
+                        .findFirst()
+                        .orElseThrow();
+        return bestPath(level, scene).plan().at(0);
     }
 
     private static Rated bestPath(final ServerLevel level, final Scene scene) {
@@ -214,7 +232,10 @@ public final class DimensionStructureVariantsShowcase {
                                     origin.getZ() >> 4,
                                     ChunkStatus.STRUCTURE_STARTS)
                             .getStartForStructure(structure.value());
-            final Rated rated = ratePaths(level, start.getBoundingBox(), scene, origin);
+            if (scene.variant().equals(CITY_WITH_SHIP) && !hasShip(level, start)) {
+                continue;
+            }
+            final Rated rated = ratePaths(level, start, scene, origin);
             if (best == null || rated.seen() > best.seen()) {
                 best = rated;
             }
@@ -228,10 +249,17 @@ public final class DimensionStructureVariantsShowcase {
 
     private static Rated ratePaths(
             final ServerLevel level,
-            final BoundingBox box,
+            final StructureStart start,
             final Scene scene,
             final BlockPos origin) {
-        final Vec3 centre = AABB.of(box).getCenter();
+        final BoundingBox box = start.getBoundingBox();
+        final List<BoundingBox> pieces =
+                start.getPieces().stream().map(StructurePiece::getBoundingBox).toList();
+        final Vec3 centre =
+                pieces.stream()
+                        .map(piece -> AABB.of(piece).getCenter())
+                        .reduce(Vec3.ZERO, Vec3::add)
+                        .scale(1.0D / pieces.size());
         final double sphere =
                 Math.sqrt(
                                 Mth.square(box.getXSpan())
@@ -258,7 +286,7 @@ public final class DimensionStructureVariantsShowcase {
                                 step * Math.TAU / CAMERA_ANGLES);
                 double seen = 1.0D;
                 for (int tick = 0; tick <= VARIANT_TICKS; tick += VARIANT_TICKS / 4) {
-                    seen = Math.min(seen, seen(level, plan.at(tick * FRAMES_PER_TICK), box));
+                    seen = Math.min(seen, seen(level, plan.at(tick * FRAMES_PER_TICK), pieces));
                 }
                 rated.add(new Rated(plan, seen, origin));
             }
@@ -266,38 +294,40 @@ public final class DimensionStructureVariantsShowcase {
         return rated.stream().max(Comparator.comparingDouble(Rated::seen)).orElseThrow();
     }
 
-    /** The share of sight lines into the structure's box that nothing outside it blocks. */
+    private static boolean hasShip(final ServerLevel level, final StructureStart start) {
+        final StructureTemplate ship = level.getStructureTemplateManager().getOrCreate(SHIP);
+        return start.getPieces().stream()
+                .anyMatch(
+                        piece ->
+                                piece instanceof TemplateStructurePiece template
+                                        && template.template() == ship);
+    }
+
+    /** The share of the structure's pieces that nothing in front of them hides. */
     private static double seen(
-            final ServerLevel level, final ShowcaseCamera.Pose pose, final BoundingBox box) {
+            final ServerLevel level,
+            final ShowcaseCamera.Pose pose,
+            final List<BoundingBox> pieces) {
         final Vec3 eye = new Vec3(pose.x(), pose.y(), pose.z());
         if (!level.noBlockCollision(null, AABB.ofSize(eye, CLEARANCE, CLEARANCE, CLEARANCE))
                 || !level.getFluidState(BlockPos.containing(eye)).isEmpty()) {
             return 0.0D;
         }
         int clear = 0;
-        for (int x = 0; x < GRID; x++) {
-            for (int y = 0; y < GRID; y++) {
-                for (int z = 0; z < GRID; z++) {
-                    final Vec3 target =
-                            new Vec3(
-                                    box.minX() + (x + 0.5D) * box.getXSpan() / GRID,
-                                    box.minY() + (y + 0.5D) * box.getYSpan() / GRID,
-                                    box.minZ() + (z + 0.5D) * box.getZSpan() / GRID);
-                    final BlockHitResult hit =
-                            level.clip(
-                                    new ClipContext(
-                                            eye,
-                                            target,
-                                            ClipContext.Block.VISUAL,
-                                            ClipContext.Fluid.NONE,
-                                            CollisionContext.empty()));
-                    if (hit.getType() == HitResult.Type.MISS || box.isInside(hit.getBlockPos())) {
-                        clear++;
-                    }
-                }
+        for (final BoundingBox piece : pieces) {
+            final BlockHitResult hit =
+                    level.clip(
+                            new ClipContext(
+                                    eye,
+                                    AABB.of(piece).getCenter(),
+                                    ClipContext.Block.VISUAL,
+                                    ClipContext.Fluid.NONE,
+                                    CollisionContext.empty()));
+            if (hit.getType() == HitResult.Type.MISS || piece.isInside(hit.getBlockPos())) {
+                clear++;
             }
         }
-        return clear / (double) (GRID * GRID * GRID);
+        return clear / (double) pieces.size();
     }
 
     public static void film(
