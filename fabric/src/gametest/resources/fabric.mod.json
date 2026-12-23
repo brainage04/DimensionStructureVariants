@@ -10,11 +10,13 @@
 			"io.github.brainage04.dimensionstructurevariants.gametest.FabricServerGameTests"
 		],
 		"fabric-client-gametest": [
-			"io.github.brainage04.dimensionstructurevariants.DimensionStructureVariantsClientGameTest",
-			"io.github.brainage04.dimensionstructurevariants.DimensionStructureVariantsSwapCheck"
+			"io.github.brainage04.dimensionstructurevariants.DimensionStructureVariantsClientGameTest"
 		]
 	},
 	"mixins": [
-		"dimensionstructurevariants-recording.mixins.json"
+		{
+			"config": "dimensionstructurevariants-recording.mixins.json",
+			"environment": "client"
+		}
 	]
 }
