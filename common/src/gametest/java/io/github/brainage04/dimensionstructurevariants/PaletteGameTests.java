@@ -41,6 +41,7 @@ import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.levelgen.densityfunction.SamplerContext;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.level.levelgen.structure.BuiltinStructures;
 import net.minecraft.world.level.levelgen.structure.PoolElementStructurePiece;
 import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructurePiece;
@@ -71,6 +72,12 @@ public final class PaletteGameTests {
 
     /** Fewer vines than this on a whole jungle fortress would not be "here and there". */
     private static final int MIN_JUNGLE_VINES = 20;
+
+    private static final int FIRST_PALETTE_CHUNK_X = 3000;
+    private static final int PALETTE_CHUNK_Z = 3000;
+
+    /** Wider than any of the structures, so none is placed over another. */
+    private static final int PALETTE_CHUNK_SPACING = 40;
 
     private PaletteGameTests() {}
 
@@ -1386,6 +1393,75 @@ public final class PaletteGameTests {
                     placed.stream().noneMatch(state -> state.is(block)),
                     "The village in " + biome.identifier() + " must place no " + block);
         }
+    }
+
+    /**
+     * Every variant, placed in every group of biomes that shares a palette, looks different from
+     * the same pieces placed as the vanilla structure.
+     */
+    public static void everyPaletteShowsInThePlacedStructure(final GameTestHelper helper) {
+        final ServerLevel level = helper.getLevel();
+        final var structures = level.registryAccess().lookupOrThrow(Registries.STRUCTURE);
+        int x = FIRST_PALETTE_CHUNK_X;
+        for (StructureVariantCatalog.Variant variant : StructureVariantCatalog.VARIANTS) {
+            final Identifier id = variant.structure().identifier();
+            final Set<StructurePalettes.Palette> placed = new HashSet<>();
+            for (Holder<Biome> biome : structures.getOrThrow(variant.structure()).value().biomes()) {
+                if (!placed.add(StructurePalettes.palette(id, biome))) {
+                    continue;
+                }
+                final StructureStart start =
+                        start(helper, level, id.getPath(), new ChunkPos(x, PALETTE_CHUNK_Z));
+                x += PALETTE_CHUNK_SPACING;
+                final StructureStart vanilla =
+                        new StructureStart(
+                                structures.getOrThrow(vanillaStructure(id.getPath())).value(),
+                                start.getChunkPos(),
+                                0,
+                                new PiecesContainer(start.getPieces()));
+                final BoundingBox box = start.getBoundingBox();
+                final List<ChunkPos> chunks = chunks(box);
+                for (ChunkPos chunk : chunks) {
+                    level.setChunkForced(chunk.x(), chunk.z(), true);
+                    level.getChunk(chunk.x(), chunk.z());
+                }
+                fillBiome(helper, level, box, biome.unwrapKey().orElseThrow());
+                for (ChunkPos chunk : chunks) {
+                    place(level, vanilla, chunk);
+                }
+                final List<BlockState> vanillaBlocks = blocks(level, box);
+                for (ChunkPos chunk : chunks) {
+                    place(level, start, chunk);
+                }
+                helper.assertTrue(
+                        !blocks(level, box).equals(vanillaBlocks),
+                        id + " in " + biome.getRegisteredName() + " looks like the vanilla one");
+                for (ChunkPos chunk : chunks) {
+                    level.setChunkForced(chunk.x(), chunk.z(), false);
+                }
+            }
+        }
+        helper.succeed();
+    }
+
+    private static ResourceKey<Structure> vanillaStructure(final String variant) {
+        return switch (variant.substring(0, variant.lastIndexOf('_'))) {
+            case "village" -> BuiltinStructures.VILLAGE_PLAINS;
+            case "fortress" -> BuiltinStructures.FORTRESS;
+            case "bastion" -> BuiltinStructures.BASTION_REMNANT;
+            case "end_city" -> BuiltinStructures.END_CITY;
+            default -> throw new AssertionError("No vanilla structure for " + variant);
+        };
+    }
+
+    private static List<BlockState> blocks(final ServerLevel level, final BoundingBox box) {
+        final List<BlockState> blocks = new ArrayList<>();
+        for (BlockPos pos :
+                BlockPos.betweenClosed(
+                        box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ())) {
+            blocks.add(level.getBlockState(pos));
+        }
+        return blocks;
     }
 
     /**

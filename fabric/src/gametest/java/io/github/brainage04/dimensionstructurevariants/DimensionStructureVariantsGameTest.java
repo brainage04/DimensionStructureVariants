@@ -130,6 +130,11 @@ public final class DimensionStructureVariantsGameTest {
     }
 
     @GameTest(maxTicks = 200)
+    public void everyPaletteShowsInThePlacedStructure(final GameTestHelper helper) {
+        PaletteGameTests.everyPaletteShowsInThePlacedStructure(helper);
+    }
+
+    @GameTest(maxTicks = 200)
     public void jungleFortressesGrowVines(final GameTestHelper helper) {
         PaletteGameTests.jungleFortressesGrowVines(helper);
     }

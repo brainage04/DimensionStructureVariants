@@ -126,6 +126,10 @@ public final class DimensionStructureVariantsNeoForgeGameTestRegistration {
                 () -> PaletteGameTests::villageGroundHoldsNoBoneOrGildedBlocks);
         event.register(
                 BuiltInRegistries.TEST_FUNCTION.key(),
+                DimensionStructureVariants.of("every_palette_shows_in_the_placed_structure"),
+                () -> PaletteGameTests::everyPaletteShowsInThePlacedStructure);
+        event.register(
+                BuiltInRegistries.TEST_FUNCTION.key(),
                 DimensionStructureVariants.of("jungle_fortresses_grow_vines"),
                 () -> PaletteGameTests::jungleFortressesGrowVines);
         event.register(
