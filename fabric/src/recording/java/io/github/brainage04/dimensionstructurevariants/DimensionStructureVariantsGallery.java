@@ -28,8 +28,8 @@ public final class DimensionStructureVariantsGallery implements FabricClientGame
                             "01-nether-fortress-in-the-overworld",
                             Level.OVERWORLD,
                             "fortress_overworld"),
-                    new Shot("02-end-city-in-the-ocean", Level.OVERWORLD, "end_city_overworld"),
-                    new Shot("03-village-on-the-nether-roof", Level.NETHER, "village_nether"),
+                    new Shot("02-end-city-on-the-nether-roof", Level.NETHER, "end_city_nether"),
+                    new Shot("03-village-in-the-end", Level.END, "village_end"),
                     new Shot("04-bastion-in-the-end", Level.END, "bastion_end"));
 
     private final Map<String, ShowcaseCamera.Pose> poses = new HashMap<>();
