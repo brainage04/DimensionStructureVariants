@@ -19,8 +19,7 @@ import net.minecraft.world.phys.Vec3;
 /** Takes the four store pictures of DimensionStructureVariants. */
 @SuppressWarnings("UnstableApiUsage") // Fabric marks its client GameTest API experimental
 public final class DimensionStructureVariantsGallery implements FabricClientGameTest {
-    private static final GalleryView START =
-            new GalleryView(116.5D, 104.0D, -60.5D, 90.0F, 5.0F);
+    private static final GalleryView START = new GalleryView(116.5D, 104.0D, -60.5D, 90.0F, 5.0F);
 
     private static final List<Shot> SHOTS =
             List.of(
@@ -41,7 +40,9 @@ public final class DimensionStructureVariantsGallery implements FabricClientGame
         NaturalGallery.run(context, Difficulty.PEACEFUL, this::findPlaces, this::takePictures);
     }
 
-    /** Before the viewer joins, because the search blocks the server long enough to drop a client. */
+    /**
+     * Before the viewer joins, because the search blocks the server long enough to drop a client.
+     */
     private GalleryView findPlaces(final ServerLevel overworld) {
         for (final Shot shot : SHOTS) {
             this.poses.put(
