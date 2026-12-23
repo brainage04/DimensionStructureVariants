@@ -1426,7 +1426,8 @@ public final class PaletteGameTests {
                     continue;
                 }
                 final StructureStart start =
-                        start(helper, level, id.getPath(), new ChunkPos(x, PALETTE_CHUNK_Z));
+                        LootAndMobGameTests.startOf(
+                                helper, level, id.getPath(), new ChunkPos(x, PALETTE_CHUNK_Z));
                 x += PALETTE_CHUNK_SPACING;
                 final StructureStart vanilla =
                         new StructureStart(

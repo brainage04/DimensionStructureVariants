@@ -241,7 +241,7 @@ public final class LootAndMobGameTests {
      * EndCityStructure.java:34-35}) and the flat test world's is lower, so its pieces are built as
      * the structure builds them ({@code EndCityStructure.java:43}), from the surface of that world.
      */
-    private static StructureStart startOf(
+    static StructureStart startOf(
             final GameTestHelper helper,
             final ServerLevel level,
             final String id,
