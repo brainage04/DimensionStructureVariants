@@ -16,6 +16,12 @@ The GameTests cover the registry, biome targeting, natural structure sets, End s
 
 Before the client joins, the film searches up to twelve places for each variant and picks the camera path (`CameraPlan`) that sees the most of the structure's pieces. `ChunkGeneratorMixin` leaves the mod's structures out of the film-only dimensions, and `WorldOptionsMixin` turns structures on, because Fabric's test world is created without them. The mod never loads either mixin.
 
+CI and the merge check run the short film profile (`CLIENT_GAMETEST_PROFILE=smoke`). Before you push a `v*` tag, run the whole film once and only tag when it passes:
+
+```shell
+env -u CLIENT_GAMETEST_PROFILE xvfb-run -a -s "-screen 0 1920x1080x24" ./gradlew --no-daemon :fabric:runProductionClientGameTest
+```
+
 ## Placement implementation
 
 The palette table lives in [`palettes.json`](../common/src/main/resources/dimensionstructurevariants/palettes.json), outside `data/`, because it is read from the mod's jar and not from datapacks. A role set names a role for each block a vanilla structure places. A palette gives each role the block of one biome, and a structure names the palette each of its biomes uses and a `default` palette for every biome its rules do not name, such as a beach at the centre of an ocean bastion or a biome a datapack adds to `#minecraft:is_nether`. `StructurePalettes` reads the table once, checks that every block id exists and that every palette answers every role its structure uses (an explicit null keeps the vanilla block), and compiles a block-state map per structure and palette.
