@@ -1409,10 +1409,6 @@ public final class PaletteGameTests {
         }
     }
 
-    /**
-     * Every variant, placed in every group of biomes that shares a palette, looks different from
-     * the same pieces placed as the vanilla structure.
-     */
     @ServerGameTest(maxTicks = 200)
     public static void everyPaletteShowsInThePlacedStructure(final GameTestHelper helper) {
         final ServerLevel level = helper.getLevel();
@@ -1446,12 +1442,17 @@ public final class PaletteGameTests {
                 for (ChunkPos chunk : chunks) {
                     place(level, vanilla, chunk);
                 }
-                final List<BlockState> vanillaBlocks = blocks(level, box);
+                final Map<BlockPos, BlockState> replaced = replacedBlocks(level, box, palette);
+                helper.assertTrue(
+                        StructurePalettes.palette(
+                                        level, structures.getOrThrow(variant.structure()).value(), box.getCenter())
+                                == palette,
+                        id + " in " + biome.getRegisteredName() + " gets another biome's palette");
                 for (ChunkPos chunk : chunks) {
                     place(level, start, chunk);
                 }
                 helper.assertTrue(
-                        wearsPalette(palette, vanillaBlocks, blocks(level, box)),
+                        wearsPalette(level, palette, replaced),
                         id + " in " + biome.getRegisteredName() + " looks like the vanilla one");
                 for (ChunkPos chunk : chunks) {
                     level.setChunkForced(chunk.x(), chunk.z(), false);
@@ -1461,23 +1462,37 @@ public final class PaletteGameTests {
         helper.succeed();
     }
 
+    private static Map<BlockPos, BlockState> replacedBlocks(
+            final ServerLevel level, final BoundingBox box, final StructurePalettes.Palette palette) {
+        final Map<BlockPos, BlockState> replaced = new LinkedHashMap<>();
+        for (BlockPos pos :
+                BlockPos.betweenClosed(
+                        box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ())) {
+            final BlockState state = level.getBlockState(pos);
+            if (palette.choiceFor(state) != null) {
+                replaced.put(pos.immutable(), state);
+            }
+        }
+        return replaced;
+    }
+
     /**
      * Whether a vanilla block became one its palette names. The structures also place random
      * blocks, so any other difference proves nothing.
      */
     private static boolean wearsPalette(
+            final ServerLevel level,
             final StructurePalettes.Palette palette,
-            final List<BlockState> vanilla,
-            final List<BlockState> placed) {
-        for (int i = 0; i < vanilla.size(); i++) {
-            final StructurePalettes.Choice choice = palette.choiceFor(vanilla.get(i));
-            if (choice != null
-                    && !vanilla.get(i).equals(placed.get(i))
-                    && choice.states().contains(placed.get(i))) {
-                return true;
-            }
-        }
-        return false;
+            final Map<BlockPos, BlockState> replaced) {
+        return replaced.entrySet().stream()
+                .anyMatch(
+                        block -> {
+                            final BlockState placed = level.getBlockState(block.getKey());
+                            return !block.getValue().equals(placed)
+                                    && palette.choiceFor(block.getValue())
+                                            .states()
+                                            .contains(placed);
+                        });
     }
 
     private static ResourceKey<Structure> vanillaStructure(final String variant) {
@@ -1488,16 +1503,6 @@ public final class PaletteGameTests {
             case "end_city" -> BuiltinStructures.END_CITY;
             default -> throw new AssertionError("No vanilla structure for " + variant);
         };
-    }
-
-    private static List<BlockState> blocks(final ServerLevel level, final BoundingBox box) {
-        final List<BlockState> blocks = new ArrayList<>();
-        for (BlockPos pos :
-                BlockPos.betweenClosed(
-                        box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ())) {
-            blocks.add(level.getBlockState(pos));
-        }
-        return blocks;
     }
 
     /**
