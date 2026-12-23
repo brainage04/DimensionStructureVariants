@@ -1416,6 +1416,10 @@ public final class PaletteGameTests {
         int x = FIRST_PALETTE_CHUNK_X;
         for (StructureVariantCatalog.Variant variant : StructureVariantCatalog.VARIANTS) {
             final Identifier id = variant.structure().identifier();
+            final Set<StructurePalettes.Palette> palettes = new HashSet<>();
+            for (Holder<Biome> biome : structures.getOrThrow(variant.structure()).value().biomes()) {
+                palettes.add(StructurePalettes.palette(id, biome));
+            }
             final Set<StructurePalettes.Palette> placed = new HashSet<>();
             for (Holder<Biome> biome : structures.getOrThrow(variant.structure()).value().biomes()) {
                 final StructurePalettes.Palette palette = StructurePalettes.palette(id, biome);
@@ -1443,17 +1447,19 @@ public final class PaletteGameTests {
                     place(level, vanilla, chunk);
                 }
                 final Map<BlockPos, BlockState> replaced = replacedBlocks(level, box, palette);
-                helper.assertTrue(
-                        StructurePalettes.palette(
-                                        level, structures.getOrThrow(variant.structure()).value(), box.getCenter())
-                                == palette,
-                        id + " in " + biome.getRegisteredName() + " gets another biome's palette");
                 for (ChunkPos chunk : chunks) {
                     place(level, start, chunk);
                 }
+                final long matches = matches(level, palette, replaced);
                 helper.assertTrue(
-                        wearsPalette(level, palette, replaced),
+                        matches > 0,
                         id + " in " + biome.getRegisteredName() + " looks like the vanilla one");
+                for (StructurePalettes.Palette other : palettes) {
+                    helper.assertTrue(
+                            other.states().equals(palette.states())
+                                    || matches(level, other, replaced) < matches,
+                            id + " in " + biome.getRegisteredName() + " wears another palette");
+                }
                 for (ChunkPos chunk : chunks) {
                     level.setChunkForced(chunk.x(), chunk.z(), false);
                 }
@@ -1476,23 +1482,20 @@ public final class PaletteGameTests {
         return replaced;
     }
 
-    /**
-     * Whether a vanilla block became one its palette names. The structures also place random
-     * blocks, so any other difference proves nothing.
-     */
-    private static boolean wearsPalette(
+    /** How many vanilla blocks became the block that {@code palette} picks at their position. */
+    private static long matches(
             final ServerLevel level,
             final StructurePalettes.Palette palette,
             final Map<BlockPos, BlockState> replaced) {
         return replaced.entrySet().stream()
-                .anyMatch(
+                .filter(
                         block -> {
                             final BlockState placed = level.getBlockState(block.getKey());
                             return !block.getValue().equals(placed)
-                                    && palette.choiceFor(block.getValue())
-                                            .states()
-                                            .contains(placed);
-                        });
+                                    && placed.equals(
+                                            palette.remap(block.getValue(), block.getKey()));
+                        })
+                .count();
     }
 
     private static ResourceKey<Structure> vanillaStructure(final String variant) {
