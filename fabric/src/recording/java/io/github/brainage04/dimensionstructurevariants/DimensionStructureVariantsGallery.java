@@ -63,7 +63,7 @@ public final class DimensionStructureVariantsGallery implements FabricClientGame
 
     private static void take(
             final NaturalGallery gallery, final Shot shot, final ShowcaseCamera.Pose pose) {
-        System.out.println("[DSV] " + shot.picture() + " " + pose);
+        DimensionStructureVariants.LOGGER.info("{} {}", shot.picture(), pose);
         final double eyeHeight =
                 gallery.context().computeOnClient(client -> (double) client.player.getEyeHeight());
         final GalleryView view =

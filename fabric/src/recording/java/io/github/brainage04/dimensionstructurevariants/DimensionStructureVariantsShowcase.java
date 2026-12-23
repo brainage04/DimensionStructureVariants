@@ -41,7 +41,7 @@ import net.minecraft.world.phys.shapes.CollisionContext;
  * The showcase film: every variant in the terrain it generates in, first in a dimension that has
  * the same seed but none of the mod's structures, then with them, along the same camera path.
  */
-@SuppressWarnings("UnstableApiUsage")
+@SuppressWarnings("UnstableApiUsage") // Fabric marks its client GameTest API as unstable.
 public final class DimensionStructureVariantsShowcase {
     private static final String FILM_NAMESPACE = "dsv_film";
     private static final ResourceKey<Level> OVERWORLD = dimension("overworld");
@@ -188,7 +188,7 @@ public final class DimensionStructureVariantsShowcase {
                         server.createCommandSourceStack().withSuppressedOutput(), "time set noon");
         for (final Scene scene : SCENES) {
             final Rated best = bestPath(server.getLevel(scene.dimension()), scene);
-            System.out.println("[DSV] " + scene.variant() + " " + best);
+            DimensionStructureVariants.LOGGER.info("{} {}", scene.variant(), best);
             PATHS.add(best.plan());
         }
     }
