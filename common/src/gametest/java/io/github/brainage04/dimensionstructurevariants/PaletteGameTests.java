@@ -1417,11 +1417,13 @@ public final class PaletteGameTests {
         for (StructureVariantCatalog.Variant variant : StructureVariantCatalog.VARIANTS) {
             final Identifier id = variant.structure().identifier();
             final Set<StructurePalettes.Palette> palettes = new HashSet<>();
-            for (Holder<Biome> biome : structures.getOrThrow(variant.structure()).value().biomes()) {
+            for (Holder<Biome> biome :
+                    structures.getOrThrow(variant.structure()).value().biomes()) {
                 palettes.add(StructurePalettes.palette(id, biome));
             }
             final Set<StructurePalettes.Palette> placed = new HashSet<>();
-            for (Holder<Biome> biome : structures.getOrThrow(variant.structure()).value().biomes()) {
+            for (Holder<Biome> biome :
+                    structures.getOrThrow(variant.structure()).value().biomes()) {
                 final StructurePalettes.Palette palette = StructurePalettes.palette(id, biome);
                 if (!placed.add(palette)) {
                     continue;
@@ -1476,7 +1478,9 @@ public final class PaletteGameTests {
     }
 
     private static Map<BlockPos, BlockState> replacedBlocks(
-            final ServerLevel level, final BoundingBox box, final StructurePalettes.Palette palette) {
+            final ServerLevel level,
+            final BoundingBox box,
+            final StructurePalettes.Palette palette) {
         final Map<BlockPos, BlockState> replaced = new LinkedHashMap<>();
         for (BlockPos pos :
                 BlockPos.betweenClosed(
