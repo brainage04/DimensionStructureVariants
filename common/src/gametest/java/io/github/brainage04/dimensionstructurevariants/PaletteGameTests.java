@@ -1422,7 +1422,8 @@ public final class PaletteGameTests {
             final Identifier id = variant.structure().identifier();
             final Set<StructurePalettes.Palette> placed = new HashSet<>();
             for (Holder<Biome> biome : structures.getOrThrow(variant.structure()).value().biomes()) {
-                if (!placed.add(StructurePalettes.palette(id, biome))) {
+                final StructurePalettes.Palette palette = StructurePalettes.palette(id, biome);
+                if (!placed.add(palette)) {
                     continue;
                 }
                 final StructureStart start =
@@ -1450,7 +1451,7 @@ public final class PaletteGameTests {
                     place(level, start, chunk);
                 }
                 helper.assertTrue(
-                        !blocks(level, box).equals(vanillaBlocks),
+                        wearsPalette(palette, vanillaBlocks, blocks(level, box)),
                         id + " in " + biome.getRegisteredName() + " looks like the vanilla one");
                 for (ChunkPos chunk : chunks) {
                     level.setChunkForced(chunk.x(), chunk.z(), false);
@@ -1458,6 +1459,25 @@ public final class PaletteGameTests {
             }
         }
         helper.succeed();
+    }
+
+    /**
+     * Whether a vanilla block became one its palette names. The structures also place random
+     * blocks, so any other difference proves nothing.
+     */
+    private static boolean wearsPalette(
+            final StructurePalettes.Palette palette,
+            final List<BlockState> vanilla,
+            final List<BlockState> placed) {
+        for (int i = 0; i < vanilla.size(); i++) {
+            final StructurePalettes.Choice choice = palette.choiceFor(vanilla.get(i));
+            if (choice != null
+                    && !vanilla.get(i).equals(placed.get(i))
+                    && choice.states().contains(placed.get(i))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static ResourceKey<Structure> vanillaStructure(final String variant) {
