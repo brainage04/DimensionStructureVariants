@@ -2,7 +2,9 @@ package io.github.brainage04.dimensionstructurevariants;
 
 import io.github.brainage04.dimensionstructurevariants.gametest.ServerGameTest;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -1459,14 +1461,16 @@ public final class PaletteGameTests {
                 for (ChunkPos chunk : chunks) {
                     place(level, start, chunk);
                 }
-                final long matches = matches(level, palette, replaced);
+                final Map<StructurePalettes.Palette, Integer> matches =
+                        matches(level, palettes, replaced);
+                final int own = matches.getOrDefault(palette, 0);
                 helper.assertTrue(
-                        matches > 0,
+                        own > 0,
                         id + " in " + biome.getRegisteredName() + " looks like the vanilla one");
                 for (StructurePalettes.Palette other : palettes) {
                     helper.assertTrue(
                             other.states().equals(palette.states())
-                                    || matches(level, other, replaced) < matches,
+                                    || matches.getOrDefault(other, 0) < own,
                             id + " in " + biome.getRegisteredName() + " wears another palette");
                 }
                 for (ChunkPos chunk : chunks) {
@@ -1493,19 +1497,24 @@ public final class PaletteGameTests {
         return replaced;
     }
 
-    private static long matches(
+    private static Map<StructurePalettes.Palette, Integer> matches(
             final ServerLevel level,
-            final StructurePalettes.Palette palette,
+            final Collection<StructurePalettes.Palette> palettes,
             final Map<BlockPos, BlockState> replaced) {
-        return replaced.entrySet().stream()
-                .filter(
-                        block -> {
-                            final BlockState placed = level.getBlockState(block.getKey());
-                            return !block.getValue().equals(placed)
-                                    && placed.equals(
-                                            palette.remap(block.getValue(), block.getKey()));
-                        })
-                .count();
+        final Map<StructurePalettes.Palette, Integer> matches = new IdentityHashMap<>();
+        replaced.forEach(
+                (pos, vanilla) -> {
+                    final BlockState placed = level.getBlockState(pos);
+                    if (placed.equals(vanilla)) {
+                        return;
+                    }
+                    for (StructurePalettes.Palette palette : palettes) {
+                        if (placed.equals(palette.remap(vanilla, pos))) {
+                            matches.merge(palette, 1, Integer::sum);
+                        }
+                    }
+                });
+        return matches;
     }
 
     private static ResourceKey<Structure> vanillaStructure(final String variant) {
