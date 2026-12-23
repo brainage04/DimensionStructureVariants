@@ -12,9 +12,14 @@ The GameTests cover the registry, biome targeting, natural structure sets, End s
 
 ## Showcase recording
 
-`DimensionStructureVariantsShowcase` in the `recording` source set (`fabric/src/recording`) films each of the eight variants in terrain that generated with it. Every variant has two shots with the same camera path: first in a film-only dimension with the same seed and none of the mod's structures, then with them.
+`DimensionStructureVariantsShowcase` in the `recording` source set (`fabric/src/recording`) circles the eight variants with one camera that turns at a constant speed. The first place of each variant is filmed without the mod and then with it, on the same orbit, and the turn goes on through the variant's other biomes.
 
-Before the client joins, the film searches up to twelve places for each variant and picks the camera path (`CameraPlan`) that sees the most of the structure's pieces. `ChunkGeneratorMixin` leaves the mod's structures out of the film-only dimensions, and `WorldOptionsMixin` turns structures on, because Fabric's test world is created without them. The mod never loads either mixin.
+- **One structure in view:** each variant generates in a film dimension of its own, named after it. `ChunkGeneratorMixin` lets nothing else generate there, and no structures at all in the `plain_` dimensions, which have the same seed and terrain.
+- **Places:** before the client joins, the film lists where the variant's placement would try each biome, prefers compact layouts on low ground, and keeps the closest orbit on which the terrain hides none or little of the structure.
+- **Camera:** `OrbitCamera` places the camera on every frame. The player is an unseen spectator at the centre, so the loaded world never shifts, and `LevelRendererMixin` keeps every built section. The camera sweeps each path before the shot starts, so nothing is built during it.
+- **Fog:** `EDGE_FOG` hides the edge of the loaded world. Every structure stays inside `CLEAR_DISTANCE`, where there is no fog.
+
+`WorldOptionsMixin` turns structures on, because Fabric's test world is created without them. The mod never loads these mixins.
 
 ## Placement implementation
 
