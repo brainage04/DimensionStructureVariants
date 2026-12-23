@@ -1,5 +1,6 @@
 package io.github.brainage04.dimensionstructurevariants;
 
+import io.github.brainage04.dimensionstructurevariants.gametest.ServerGameTest;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -16,6 +17,7 @@ import net.minecraft.world.level.levelgen.structure.Structure;
 public final class VariantRegistrationGameTests {
     private VariantRegistrationGameTests() {}
 
+    @ServerGameTest
     public static void allVariantsAreRegisteredForTheirTargetDimensions(
             final GameTestHelper helper) {
         final var registries = helper.getLevel().registryAccess();
@@ -42,6 +44,7 @@ public final class VariantRegistrationGameTests {
         helper.succeed();
     }
 
+    @ServerGameTest
     public static void allVariantsBelongToNaturalStructureSets(final GameTestHelper helper) {
         final var structureSets =
                 helper.getLevel().registryAccess().lookupOrThrow(Registries.STRUCTURE_SET);
@@ -67,6 +70,7 @@ public final class VariantRegistrationGameTests {
      * Fortresses in the End take their biomes from a tag of their own, as vanilla's End city does
      * ({@code BiomeTagsProvider.java:209}), so a datapack can add a biome.
      */
+    @ServerGameTest(maxTicks = 200)
     public static void fortressEndTakesItsBiomesFromItsOwnTag(final GameTestHelper helper) {
         final var registries = helper.getLevel().registryAccess();
         final var biomes = registries.lookupOrThrow(Registries.BIOME);

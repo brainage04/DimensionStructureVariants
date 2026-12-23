@@ -1,5 +1,6 @@
 package io.github.brainage04.dimensionstructurevariants;
 
+import io.github.brainage04.dimensionstructurevariants.gametest.ServerGameTest;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -49,6 +50,7 @@ public final class SolidGroundGameTests {
      * outer islands. Every accepted start must sit above the dimension floor, and the outer islands
      * must still accept some starts so the variants keep generating.
      */
+    @ServerGameTest(maxTicks = 200)
     public static void endIslandVariantsOnlyStartOnSolidGround(final GameTestHelper helper) {
         final ServerLevel end = helper.getLevel().getServer().getLevel(Level.END);
         helper.assertTrue(end != null, "The End must be loaded");
@@ -120,6 +122,7 @@ public final class SolidGroundGameTests {
      * bastion "had to extend the island for all of it to fit"). The sampled chunks hold starts at
      * an island's edge that the footprint check rejects: the start point alone accepts them.
      */
+    @ServerGameTest(maxTicks = 400)
     public static void endIslandStartsSitOnAnIslandThatReachesThem(final GameTestHelper helper) {
         final ServerLevel end = helper.getLevel().getServer().getLevel(Level.END);
         helper.assertTrue(end != null, "The End must be loaded");

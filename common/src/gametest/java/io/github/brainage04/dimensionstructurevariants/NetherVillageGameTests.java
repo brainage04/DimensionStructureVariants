@@ -1,5 +1,6 @@
 package io.github.brainage04.dimensionstructurevariants;
 
+import io.github.brainage04.dimensionstructurevariants.gametest.ServerGameTest;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
@@ -56,6 +57,7 @@ public final class NetherVillageGameTests {
      * turns structures off), so the test gives each start to its chunk before the terrain around it
      * generates, as natural generation does, and places the pieces once the chunks are generated.
      */
+    @ServerGameTest(maxTicks = 200)
     public static void netherVillageFarmsUseSoulSandAndKeepComposters(final GameTestHelper helper) {
         final ServerLevel nether = helper.getLevel().getServer().getLevel(Level.NETHER);
         helper.assertTrue(nether != null, "The Nether must be loaded");

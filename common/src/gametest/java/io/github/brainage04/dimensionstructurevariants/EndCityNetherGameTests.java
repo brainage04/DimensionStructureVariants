@@ -1,5 +1,6 @@
 package io.github.brainage04.dimensionstructurevariants;
 
+import io.github.brainage04.dimensionstructurevariants.gametest.ServerGameTest;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -75,6 +76,7 @@ public final class EndCityNetherGameTests {
      * Every block state of every End city template is mapped by the Nether palette, and no purpur
      * is among the blocks that palette can place.
      */
+    @ServerGameTest(maxTicks = 200)
     public static void endCityInTheNetherLeavesNoPurpur(final GameTestHelper helper) {
         final ServerLevel nether = helper.getLevel().getServer().getLevel(Level.NETHER);
         helper.assertTrue(nether != null, "The Nether must be loaded");

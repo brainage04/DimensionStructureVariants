@@ -1,5 +1,6 @@
 package io.github.brainage04.dimensionstructurevariants;
 
+import io.github.brainage04.dimensionstructurevariants.gametest.ServerGameTest;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -129,6 +130,7 @@ public final class LootAndMobGameTests {
      * Every biome group of every moved structure names its own table, and the table is one of the
      * mod's data files rather than a name that loads as an empty table.
      */
+    @ServerGameTest
     public static void everyMovedStructureNamesItsOwnLootTable(final GameTestHelper helper) {
         final ServerLevel level = helper.getLevel();
         final var biomes = level.registryAccess().lookupOrThrow(Registries.BIOME);
@@ -167,6 +169,7 @@ public final class LootAndMobGameTests {
      * chest the pieces wrote: each carries the variant's table, not the table its piece or its
      * template names.
      */
+    @ServerGameTest(maxTicks = 200)
     public static void movedStructuresPlaceTheirOwnLoot(final GameTestHelper helper) {
         final ServerLevel level = helper.getLevel();
         int row = 0;
@@ -322,6 +325,7 @@ public final class LootAndMobGameTests {
      * The fortress's throne room puts a monster of the biome in its spawner instead of a blaze, and
      * in a biome with no monster it places no spawner.
      */
+    @ServerGameTest(maxTicks = 200)
     public static void fortressThroneSpawnerTakesAMonsterOfItsBiome(final GameTestHelper helper) {
         final ServerLevel level = helper.getLevel();
         int row = 0;
@@ -404,6 +408,7 @@ public final class LootAndMobGameTests {
      * The bastion's own mobs (piglins, brutes and hoglins) and the magma cube spawner of its lava
      * basin become monsters of the biome; in a biome with no monster none is placed.
      */
+    @ServerGameTest(maxTicks = 200)
     public static void bastionMobsAreTheBiomesMonsters(final GameTestHelper helper) {
         final ServerLevel level = helper.getLevel();
         final List<Case> cases =
@@ -556,6 +561,7 @@ public final class LootAndMobGameTests {
      * A template's mobs become monsters of the biome and every other entity stays as the template
      * has it: an item frame or a chest minecart in a template is not a mob.
      */
+    @ServerGameTest(maxTicks = 200)
     public static void templateEntitiesThatAreNotMobsStayAsTheyAre(final GameTestHelper helper) {
         final ServerLevel level = helper.getLevel();
         final BlockPos origin = new BlockPos(6000, 70, 6000);
@@ -610,6 +616,7 @@ public final class LootAndMobGameTests {
      * {@code instanceof Mob} ({@code StructureTemplate.java:505-506}). The chest minecart beside it
      * stays too.
      */
+    @ServerGameTest(maxTicks = 200)
     public static void templateIronGolemsStayAsTheTemplateHasThem(final GameTestHelper helper) {
         final ServerLevel level = helper.getLevel();
         final List<ResourceKey<Biome>> biomes = List.of(Biomes.OCEAN, Biomes.MUSHROOM_FIELDS);
@@ -721,6 +728,7 @@ public final class LootAndMobGameTests {
      * A bastion start placed in the ocean leaves no piglin, brute or hoglin, and every mob the
      * pieces placed is a monster of the biome.
      */
+    @ServerGameTest(maxTicks = 200)
     public static void placedBastionsHoldNoNetherMob(final GameTestHelper helper) {
         final ServerLevel level = helper.getLevel();
         final List<Case> cases =

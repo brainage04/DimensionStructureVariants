@@ -1,5 +1,6 @@
 package io.github.brainage04.dimensionstructurevariants;
 
+import io.github.brainage04.dimensionstructurevariants.gametest.ServerGameTest;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -336,6 +337,7 @@ public final class EndCityAtSeaGameTests {
 
     private static final ChunkPos REAL_TERRAIN_SHIP_CHUNK = new ChunkPos(-24, -33);
 
+    @ServerGameTest(maxTicks = 400)
     public static void oceanCitiesOnRealTerrainKeepTheirShipAndAlignment(
             final GameTestHelper helper) {
         final World world = World.of(helper);
@@ -386,6 +388,7 @@ public final class EndCityAtSeaGameTests {
         helper.succeed();
     }
 
+    @ServerGameTest(maxTicks = 400)
     public static void oceanCitiesKeepTheirVanillaAlignmentAndFloatTheirShip(
             final GameTestHelper helper) {
         final World world =
@@ -520,6 +523,7 @@ public final class EndCityAtSeaGameTests {
      * A start whose box has no water over it is a vanilla End city: the same position and the same
      * pieces.
      */
+    @ServerGameTest(maxTicks = 400)
     public static void landEndCitiesAreVanillas(final GameTestHelper helper) {
         final World world = World.of(helper);
         int landStarts = 0;
@@ -563,6 +567,7 @@ public final class EndCityAtSeaGameTests {
      * is refused: never with the ship at the height of its bridge above the water. Cities without a
      * ship stand there as before.
      */
+    @ServerGameTest(maxTicks = 400)
     public static void citiesOverAShelfTooShallowForTheirShipAreRefused(
             final GameTestHelper helper) {
         final World world =
@@ -623,6 +628,7 @@ public final class EndCityAtSeaGameTests {
      * Water is what makes a sea: a flat sea of lava, which the heightmaps cannot tell from water,
      * gets vanilla's city standing on its surface, with no floor lowering and no floating ship.
      */
+    @ServerGameTest(maxTicks = 400)
     public static void citiesOverALavaSeaAreVanillas(final GameTestHelper helper) {
         final World world =
                 World.flat(
@@ -655,6 +661,7 @@ public final class EndCityAtSeaGameTests {
      * ocean too, at the same place, because the ice is kept out of the ship's box instead (see
      * {@code EndShipIceGameTests}).
      */
+    @ServerGameTest(maxTicks = 400)
     public static void citiesInAFrozenOceanKeepTheirShip(final GameTestHelper helper) {
         final World ocean =
                 World.flat(
@@ -697,6 +704,7 @@ public final class EndCityAtSeaGameTests {
         helper.succeed();
     }
 
+    @ServerGameTest(maxTicks = 400)
     public static void citiesInDeepWaterRespectTheirFullHeight(final GameTestHelper helper) {
         final World world =
                 World.flat(
@@ -749,6 +757,7 @@ public final class EndCityAtSeaGameTests {
 
     private static final int DEEP_OCEAN_WATER = 40;
 
+    @ServerGameTest(maxTicks = 400)
     public static void unfitAlignedCitiesAreRefusedWithoutMovingAnyPiece(
             final GameTestHelper helper) {
         final BiomeSource ocean = new FixedBiomeSource(biome(helper, Biomes.OCEAN));
