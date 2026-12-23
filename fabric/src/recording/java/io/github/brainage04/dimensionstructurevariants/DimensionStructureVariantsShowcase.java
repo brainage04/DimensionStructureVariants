@@ -57,6 +57,7 @@ public final class DimensionStructureVariantsShowcase {
     private static final long SETTLED_TICK_NANOS = 10_000_000L;
 
     private static final int SEARCH_ORIGINS = 12;
+    private static final int SEARCH_RINGS = 4;
     private static final int SEARCH_RADIUS = 40;
     private static final int CAMERA_ANGLES = 16;
     private static final double[] CAMERA_DISTANCES = {1.0D, 0.8D, 0.6D};
@@ -212,8 +213,12 @@ public final class DimensionStructureVariantsShowcase {
                                         DimensionStructureVariants.of(scene.variant())));
         Rated best = null;
         final List<BlockPos> origins = new ArrayList<>();
-        for (int search = 0; search < SEARCH_ORIGINS; search++) {
+        for (int search = 0; search < SEARCH_ORIGINS * SEARCH_RINGS; search++) {
+            if (search % SEARCH_ORIGINS == 0 && best != null && best.seen() > 0.0D) {
+                break;
+            }
             final double angle = search * Math.TAU / SEARCH_ORIGINS;
+            final int distance = scene.searchDistance() * (1 + search / SEARCH_ORIGINS);
             final var found =
                     level.getChunkSource()
                             .getGenerator()
@@ -221,9 +226,9 @@ public final class DimensionStructureVariantsShowcase {
                                     level,
                                     HolderSet.direct(structure),
                                     BlockPos.containing(
-                                            Math.cos(angle) * scene.searchDistance(),
+                                            Math.cos(angle) * distance,
                                             0.0D,
-                                            Math.sin(angle) * scene.searchDistance()),
+                                            Math.sin(angle) * distance),
                                     SEARCH_RADIUS,
                                     false);
             if (found == null || origins.contains(found.getFirst())) {
