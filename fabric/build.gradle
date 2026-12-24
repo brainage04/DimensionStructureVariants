@@ -10,6 +10,11 @@ tasks.matching { it.name == 'runProductionClientGameTest' }.configureEach {
 	jvmArgs.add('-XX:+UseZGC')
 }
 
+// Without -Xmx a JVM takes a share of the memory it can see, so the same test would pass on one machine and fail on another.
+String gameTestHeap = "-Xmx${providers.gradleProperty('gametest_heap').get()}"
+loom.runs.matching { it.name == 'gameTest' }.configureEach { vmArg gameTestHeap }
+tasks.withType(net.fabricmc.loom.task.prod.AbstractProductionRunTask).configureEach { jvmArgs.add(gameTestHeap) }
+
 // The camera's path and its frame check use no Minecraft class, so the unit tests compile them from
 // the directory the recording source set reads them from. The recording source set is the recorder
 // plugin's: a `sourceSets { recording { ... } }` block here would create it first and keep the plugin
