@@ -1743,9 +1743,7 @@ public final class PaletteGameTests {
         fillBiome(helper, level, pieceBox, Biomes.CRIMSON_FOREST);
         final StructureStart village =
                 new StructureStart(
-                        level.registryAccess()
-                                .lookupOrThrow(Registries.STRUCTURE)
-                                .getValue(DimensionStructureVariants.of("village_nether")),
+                        structure(helper, DimensionStructureVariants.of("village_nether")),
                         ChunkPos.containing(corner),
                         0,
                         new PiecesContainer(pieces));

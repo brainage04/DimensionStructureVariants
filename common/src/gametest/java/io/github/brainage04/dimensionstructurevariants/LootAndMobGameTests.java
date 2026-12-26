@@ -782,8 +782,10 @@ public final class LootAndMobGameTests {
                                     + " placed "
                                     + mob.getType()
                                     + ", not a monster of its biome");
+                    // Vanilla gives 1 spider in 100 a skeleton rider and doesn't keep that one
+                    // (Spider.java:151-156).
                     helper.assertTrue(
-                            mob.isPersistenceRequired(),
+                            mob.isPassenger() || mob.isPersistenceRequired(),
                             each.variant()
                                     + " placed "
                                     + mob.getType()
