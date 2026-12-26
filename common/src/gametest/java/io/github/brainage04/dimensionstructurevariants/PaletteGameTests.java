@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
@@ -1729,8 +1730,27 @@ public final class PaletteGameTests {
                         corner.getZ() + 8);
         final BoundingBox area = pieceBox.inflatedBy(16, 0, 16);
         final List<StructurePiece> pieces = List.of(new BoxPiece(pieceBox));
-        final List<BlockState> first = layGround(level, palette, pieces, area, y);
-        final List<BlockState> second = layGround(level, palette, pieces, area, y);
+        final Consumer<ChunkPos> lay =
+                chunk ->
+                        StructureGround.lay(
+                                level,
+                                level.getChunkSource().getGenerator(),
+                                palette,
+                                pieces,
+                                chunk);
+        final List<BlockState> first = layGround(level, area, y, lay);
+        final List<BlockState> second = layGround(level, area, y, lay);
+        fillBiome(helper, level, pieceBox, Biomes.CRIMSON_FOREST);
+        final StructureStart village =
+                new StructureStart(
+                        level.registryAccess()
+                                .lookupOrThrow(Registries.STRUCTURE)
+                                .getValue(DimensionStructureVariants.of("village_nether")),
+                        ChunkPos.containing(corner),
+                        0,
+                        new PiecesContainer(pieces));
+        final List<BlockState> generated =
+                layGround(level, area, y, chunk -> place(level, village, chunk));
         clearGround(level, area, y);
         helper.assertTrue(first.equals(second), "The village must lay the same ground every time");
 
@@ -1741,8 +1761,11 @@ public final class PaletteGameTests {
         int index = 0;
         for (int x = area.minX(); x <= area.maxX(); x++) {
             for (int z = area.minZ(); z <= area.maxZ(); z++) {
-                final BlockState ground = first.get(index++);
                 final boolean under = pieceBox.isInside(new BlockPos(x, y, z));
+                helper.assertTrue(
+                        !under || !generated.get(index).isAir(),
+                        "A generated village must lay ground under its piece at " + x + " " + z);
+                final BlockState ground = first.get(index++);
                 if (ground.isAir()) {
                     helper.assertTrue(!under, "No ground under the piece at " + x + " " + z);
                     continue;
@@ -1772,10 +1795,9 @@ public final class PaletteGameTests {
     /** Lays the ground over a stone floor in {@code area} and returns the ground row, x then z. */
     private static List<BlockState> layGround(
             final ServerLevel level,
-            final StructurePalettes.Palette palette,
-            final List<StructurePiece> pieces,
             final BoundingBox area,
-            final int y) {
+            final int y,
+            final Consumer<ChunkPos> lay) {
         clearGround(level, area, y);
         for (int x = area.minX(); x <= area.maxX(); x++) {
             for (int z = area.minZ(); z <= area.maxZ(); z++) {
@@ -1785,14 +1807,7 @@ public final class PaletteGameTests {
         ChunkPos.rangeClosed(
                         ChunkPos.containing(new BlockPos(area.minX(), y, area.minZ())),
                         ChunkPos.containing(new BlockPos(area.maxX(), y, area.maxZ())))
-                .forEach(
-                        chunk ->
-                                StructureGround.lay(
-                                        level,
-                                        level.getChunkSource().getGenerator(),
-                                        palette,
-                                        pieces,
-                                        chunk));
+                .forEach(lay);
         final List<BlockState> row = new ArrayList<>();
         for (int x = area.minX(); x <= area.maxX(); x++) {
             for (int z = area.minZ(); z <= area.maxZ(); z++) {

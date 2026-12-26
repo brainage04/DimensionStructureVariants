@@ -782,6 +782,12 @@ public final class LootAndMobGameTests {
                                     + " placed "
                                     + mob.getType()
                                     + ", not a monster of its biome");
+                    helper.assertTrue(
+                            mob.isPersistenceRequired(),
+                            each.variant()
+                                    + " placed "
+                                    + mob.getType()
+                                    + " that despawns when players are away");
                     mob.discard();
                 }
                 if (found > 0) {
