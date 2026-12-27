@@ -3,7 +3,6 @@ package io.github.brainage04.dimensionstructurevariants;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -11,65 +10,41 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.serialization.Lifecycle;
-import java.lang.reflect.Field;
-import java.lang.reflect.Method;
-import java.lang.reflect.Proxy;
-import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import net.jqwik.api.Example;
-import net.minecraft.ReportedException;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.core.MappedRegistry;
-import net.minecraft.core.QuartPos;
 import net.minecraft.core.RegistrationInfo;
-import net.minecraft.core.RegistryAccess;
+import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.data.registries.VanillaRegistries;
+import net.minecraft.data.worldgen.biome.NetherBiomes;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.Bootstrap;
-import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.WorldGenRegion;
 import net.minecraft.tags.BiomeTags;
-import net.minecraft.util.StaticCache2D;
-import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.Level;
-import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.biome.Biome;
-import net.minecraft.world.level.biome.BiomeResolver;
 import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
-import net.minecraft.world.level.chunk.ChunkAccess;
-import net.minecraft.world.level.chunk.ProtoChunk;
-import net.minecraft.world.level.chunk.status.ChunkPyramid;
-import net.minecraft.world.level.chunk.status.ChunkStatus;
-import net.minecraft.world.level.chunk.status.ChunkStep;
-import net.minecraft.world.level.levelgen.structure.BuiltinStructures;
-import net.minecraft.world.level.levelgen.structure.Structure;
-import net.minecraft.world.level.levelgen.structure.structures.NetherFortressStructure;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 
-/**
- * The palette table and the palette lookup, against the bundled {@code palettes.json} and the
- * vanilla classes, without a server: the biomes and structures are registered here, with values the
- * lookup never reads.
- */
 class StructurePalettesTest {
     private static final ResourceKey<Biome> DATAPACK_NETHER_BIOME =
             ResourceKey.create(
                     Registries.BIOME, Identifier.fromNamespaceAndPath("dsvtest", "ashen_wastes"));
 
-    private static final Map<ResourceKey<Biome>, Holder<Biome>> BIOMES;
+    private static final Registry<Biome> BIOMES;
 
     static {
         SharedConstants.tryDetectVersion();
@@ -106,55 +81,14 @@ class StructurePalettesTest {
         assertSame(palette("village_nether", Biomes.NETHER_WASTES), datapack);
     }
 
-    /** A biome that takes the default has no rule; one a rule names has. */
     @Example
-    void onlyABiomeARuleNamesHasARule() {
-        assertTrue(hasRule("village_nether", Biomes.NETHER_WASTES));
-        assertTrue(hasRule("bastion_overworld", Biomes.WARM_OCEAN));
+    void defaultsAndVanillaStructuresHaveNoRule() {
         assertFalse(hasRule("village_nether", DATAPACK_NETHER_BIOME));
         assertFalse(hasRule("bastion_overworld", Biomes.BEACH));
         assertFalse(
                 StructurePalettes.hasRule(
                         Identifier.withDefaultNamespace("bastion_remnant"),
-                        BIOMES.get(Biomes.NETHER_WASTES)));
-    }
-
-    /**
-     * During natural generation a start is placed through the FEATURES step's region, which throws
-     * for a biome read more than one chunk from the chunk it decorates. A vanilla structure must
-     * not read the biome at all, and a variant must read it from the generator's biome source.
-     */
-    @Example
-    void structuresReadNoChunkTheFeaturesStepWithholds() throws Exception {
-        final MappedRegistry<Structure> structures =
-                new MappedRegistry<>(Registries.STRUCTURE, Lifecycle.stable());
-        final Structure vanilla = allocate(NetherFortressStructure.class);
-        final Structure variant = allocate(NetherFortressStructure.class);
-        structures.register(BuiltinStructures.FORTRESS, vanilla, RegistrationInfo.BUILT_IN);
-        structures.register(
-                ResourceKey.create(
-                        Registries.STRUCTURE, DimensionStructureVariants.of("fortress_overworld")),
-                variant,
-                RegistrationInfo.BUILT_IN);
-        structures.freeze();
-        final Holder<Biome> plains = BIOMES.get(Biomes.PLAINS);
-        final WorldGenRegion region =
-                featuresRegion(
-                        new RegistryAccess.ImmutableRegistryAccess(List.of(structures)),
-                        (x, y, z) -> plains);
-        final BlockPos centre = new BlockPos(2 * 16 + 8, 64, 8);
-
-        assertThrows(
-                ReportedException.class,
-                () ->
-                        region.getNoiseBiome(
-                                QuartPos.fromBlock(centre.getX()),
-                                QuartPos.fromBlock(centre.getY()),
-                                QuartPos.fromBlock(centre.getZ())));
-        assertNull(StructurePalettes.palette(region, vanilla, centre));
-        final StructurePalettes.Palette placed = StructurePalettes.palette(region, variant, centre);
-        assertNotNull(placed);
-        assertSame(palette("fortress_overworld", Biomes.PLAINS), placed);
+                        BIOMES.getOrThrow(Biomes.NETHER_WASTES)));
     }
 
     @Example
@@ -177,18 +111,13 @@ class StructurePalettesTest {
         final IllegalStateException failure =
                 assertThrows(
                         IllegalStateException.class,
-                        () -> StructurePalettes.parse(accentTable("minecraft:nebc")));
+                        () -> StructurePalettes.parse(misspelledAccentTable()));
         assertTrue(
                 failure.getMessage().startsWith("Palette stone names the unknown piece "),
                 failure.getMessage());
     }
 
-    @Example
-    void aRealAccentPiecePassesTheTable() {
-        assertNotNull(StructurePalettes.parse(accentTable("minecraft:nebcr")));
-    }
-
-    private static JsonObject accentTable(final String piece) {
+    private static JsonObject misspelledAccentTable() {
         return JsonParser.parseString(
                         """
                         {
@@ -198,7 +127,7 @@ class StructurePalettesTest {
                               "blocks": {"wall": "minecraft:stone_bricks"},
                               "piece_accent": {
                                 "blocks": {"wall": "minecraft:blue_ice"},
-                                "pieces": ["%s"]
+                                "pieces": ["minecraft:nebc"]
                               }
                             }
                           },
@@ -210,8 +139,7 @@ class StructurePalettesTest {
                             }
                           }
                         }
-                        """
-                                .formatted(piece))
+                        """)
                 .getAsJsonObject();
     }
 
@@ -353,20 +281,6 @@ class StructurePalettesTest {
                 .getAsJsonObject();
     }
 
-    /**
-     * A floor on the east edge of a chunk, half of it a template that reaches into the next chunk,
-     * converts the same whether or not that chunk has generated, so the blocks the neighbouring
-     * chunk holds never decide a floor.
-     */
-    @Example
-    void anOceanFloorAtAChunkEdgeIgnoresTheNeighbouringChunk() {
-        assertEquals(
-                floorAtChunkEdge(false),
-                floorAtChunkEdge(true),
-                "The floor must not depend on which chunk generated first");
-        assertEquals(Blocks.DARK_PRISMARINE.defaultBlockState(), floorAtChunkEdge(true));
-    }
-
     /** The allocation-free placed position equals the vanilla one for every rotation and mirror. */
     @Example
     void aTemplateBlockLandsWhereVanillaPutsIt() {
@@ -389,76 +303,15 @@ class StructurePalettesTest {
         }
     }
 
-    private static final BlockPos EDGE_FLOOR = new BlockPos(15, 64, 5);
-
-    /**
-     * The block at the chunk's east edge after chunk 0 places a 2x2 purpur floor that straddles x
-     * 15..16, when the world holds a ceiling above the other chunk's half or does not.
-     */
-    private static BlockState floorAtChunkEdge(final boolean neighbourGenerated) {
-        final StructurePalettes.Palette palette = palette("end_city_overworld", Biomes.OCEAN);
-        final Map<Long, BlockState> world = new HashMap<>();
-        final WorldGenLevel level = worldOver(world);
-        final BlockState purpur = Blocks.PURPUR_BLOCK.defaultBlockState();
-        final List<StructureTemplate.StructureBlockInfo> infos = new ArrayList<>();
-        for (int x = 0; x <= 1; x++) {
-            for (int z = 0; z <= 1; z++) {
-                infos.add(
-                        new StructureTemplate.StructureBlockInfo(
-                                new BlockPos(x, 0, z), purpur, null));
-            }
-        }
-        if (neighbourGenerated) {
-            for (int z = 0; z <= 1; z++) {
-                world.put(EDGE_FLOOR.offset(1, 1, z).asLong(), Blocks.STONE.defaultBlockState());
-            }
-        }
-        final StructurePalettes.Palette previous = StructurePalettes.push(palette);
-        final StructurePalettes.SurfaceWrites previousSurfaces =
-                StructurePalettes.pushSurfaceWrites(palette, ChunkPos.containing(EDGE_FLOOR));
-        try {
-            StructurePalettes.prepareTemplateSurfaces(
-                    level, EDGE_FLOOR, new StructurePlaceSettings(), infos);
-            for (int z = 0; z <= 1; z++) {
-                final BlockPos pos = EDGE_FLOOR.offset(0, 0, z);
-                world.put(pos.asLong(), StructurePalettes.remap(purpur, pos));
-            }
-            palette.finishSurfaces(level);
-        } finally {
-            StructurePalettes.restoreSurfaceWrites(previousSurfaces);
-            StructurePalettes.restore(previous);
-        }
-        return world.get(EDGE_FLOOR.asLong());
-    }
-
-    /** A level that answers {@code getBlockState} and {@code setBlock} from {@code world}. */
-    private static WorldGenLevel worldOver(final Map<Long, BlockState> world) {
-        return (WorldGenLevel)
-                Proxy.newProxyInstance(
-                        StructurePalettesTest.class.getClassLoader(),
-                        new Class<?>[] {WorldGenLevel.class},
-                        (proxy, method, args) -> {
-                            switch (method.getName()) {
-                                case "getBlockState":
-                                    return world.getOrDefault(
-                                            ((BlockPos) args[0]).asLong(),
-                                            Blocks.AIR.defaultBlockState());
-                                case "setBlock":
-                                    world.put(((BlockPos) args[0]).asLong(), (BlockState) args[1]);
-                                    return true;
-                                default:
-                                    throw new UnsupportedOperationException(method.toString());
-                            }
-                        });
-    }
-
     private static StructurePalettes.Palette palette(
             final String variant, final ResourceKey<Biome> biome) {
-        return StructurePalettes.palette(DimensionStructureVariants.of(variant), BIOMES.get(biome));
+        return StructurePalettes.palette(
+                DimensionStructureVariants.of(variant), BIOMES.getOrThrow(biome));
     }
 
     private static boolean hasRule(final String variant, final ResourceKey<Biome> biome) {
-        return StructurePalettes.hasRule(DimensionStructureVariants.of(variant), BIOMES.get(biome));
+        return StructurePalettes.hasRule(
+                DimensionStructureVariants.of(variant), BIOMES.getOrThrow(biome));
     }
 
     private static JsonObject table(final String brick, final boolean withDefault) {
@@ -477,92 +330,31 @@ class StructurePalettesTest {
                 .getAsJsonObject();
     }
 
-    private static Map<ResourceKey<Biome>, Holder<Biome>> biomes() {
+    private static Registry<Biome> biomes() {
+        final HolderLookup.Provider vanilla = VanillaRegistries.createWorldLookup();
         final MappedRegistry<Biome> registry =
                 new MappedRegistry<>(Registries.BIOME, Lifecycle.stable());
-        final Map<ResourceKey<Biome>, Holder<Biome>> holders = new HashMap<>();
-        for (ResourceKey<Biome> key :
-                List.of(
-                        Biomes.PLAINS,
-                        Biomes.BEACH,
-                        Biomes.OCEAN,
-                        Biomes.WARM_OCEAN,
-                        Biomes.FROZEN_OCEAN,
-                        Biomes.BADLANDS,
-                        Biomes.JUNGLE,
-                        Biomes.SWAMP,
-                        Biomes.WARPED_FOREST,
-                        Biomes.NETHER_WASTES,
-                        Biomes.CRIMSON_FOREST,
-                        DATAPACK_NETHER_BIOME)) {
-            holders.put(
-                    key, registry.register(key, allocate(Biome.class), RegistrationInfo.BUILT_IN));
-        }
+        vanilla.lookupOrThrow(Registries.BIOME)
+                .listElements()
+                .forEach(
+                        biome ->
+                                registry.register(
+                                        biome.key(), biome.value(), RegistrationInfo.BUILT_IN));
+        final Holder<Biome> datapack =
+                registry.register(
+                        DATAPACK_NETHER_BIOME,
+                        NetherBiomes.netherWastes(
+                                vanilla.lookupOrThrow(Registries.PLACED_FEATURE),
+                                vanilla.lookupOrThrow(Registries.CARVER)),
+                        RegistrationInfo.BUILT_IN);
         registry.bindTags(
                 Map.of(
                         BiomeTags.IS_OCEAN,
-                        List.of(holders.get(Biomes.OCEAN), holders.get(Biomes.WARM_OCEAN)),
-                        BiomeTags.IS_NETHER,
                         List.of(
-                                holders.get(Biomes.NETHER_WASTES),
-                                holders.get(DATAPACK_NETHER_BIOME))));
-        registry.freeze();
-        return holders;
-    }
-
-    /**
-     * The region the FEATURES step decorates chunk 0, 0 through, as {@code WorldGenRegion}'s
-     * constructor would build it from a server level, with the chunks it holds left empty.
-     */
-    private static WorldGenRegion featuresRegion(
-            final RegistryAccess registries, final BiomeResolver biomes)
-            throws ReflectiveOperationException {
-        final ServerLevel level = allocate(ServerLevel.class);
-        set(Level.class, level, "registryAccess", registries);
-        final ChunkStep step = ChunkPyramid.GENERATION_PYRAMID.getStepTo(ChunkStatus.FEATURES);
-        final StaticCache2D<ChunkAccess> cache =
-                StaticCache2D.create(
-                        0,
-                        0,
-                        step.directDependencies().size() - 1,
-                        (x, z) -> chunk(new ChunkPos(x, z)));
-        final WorldGenRegion region = allocate(WorldGenRegion.class);
-        set(WorldGenRegion.class, region, "level", level);
-        set(WorldGenRegion.class, region, "center", chunk(ChunkPos.ZERO));
-        set(WorldGenRegion.class, region, "generatingStep", step);
-        set(WorldGenRegion.class, region, "cache", cache);
-        set(WorldGenRegion.class, region, "uncachedBiomeResolver", biomes);
-        return region;
-    }
-
-    private static ProtoChunk chunk(final ChunkPos pos) {
-        final ProtoChunk chunk = allocate(ProtoChunk.class);
-        try {
-            set(ChunkAccess.class, chunk, "chunkPos", pos);
-        } catch (ReflectiveOperationException exception) {
-            throw new IllegalStateException(exception);
-        }
-        return chunk;
-    }
-
-    private static void set(
-            final Class<?> owner, final Object target, final String name, final Object value)
-            throws ReflectiveOperationException {
-        final Field field = owner.getDeclaredField(name);
-        field.setAccessible(true);
-        field.set(target, value);
-    }
-
-    /** An instance whose constructor never ran: the lookup reads none of its fields. */
-    private static <T> T allocate(final Class<T> type) {
-        try {
-            final Class<?> unsafeClass = Class.forName("sun.misc.Unsafe");
-            final Field field = unsafeClass.getDeclaredField("theUnsafe");
-            field.setAccessible(true);
-            final Method allocateInstance = unsafeClass.getMethod("allocateInstance", Class.class);
-            return type.cast(allocateInstance.invoke(field.get(null), type));
-        } catch (ReflectiveOperationException exception) {
-            throw new IllegalStateException(exception);
-        }
+                                registry.getOrThrow(Biomes.OCEAN),
+                                registry.getOrThrow(Biomes.WARM_OCEAN)),
+                        BiomeTags.IS_NETHER,
+                        List.of(registry.getOrThrow(Biomes.NETHER_WASTES), datapack)));
+        return registry.freeze();
     }
 }

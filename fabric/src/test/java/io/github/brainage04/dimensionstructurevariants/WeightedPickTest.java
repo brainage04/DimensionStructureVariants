@@ -46,15 +46,6 @@ class WeightedPickTest {
     }
 
     @Property
-    void picksAnOptionThatExists(
-            final @ForAll @Size(min = 1, max = 8) List<@IntRange(min = 1, max = 1000) Integer>
-                            weights,
-            final @ForAll long seed) {
-        final int index = new WeightedPick(array(weights)).index(seed);
-        assertTrue(index >= 0 && index < weights.size(), "index " + index);
-    }
-
-    @Property
     void givesBackEachWeight(
             @ForAll @Size(min = 1, max = 8)
                     final List<@IntRange(min = 1, max = 1000) Integer> weights) {

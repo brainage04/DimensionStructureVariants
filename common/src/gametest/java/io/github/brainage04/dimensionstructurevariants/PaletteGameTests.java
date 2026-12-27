@@ -924,6 +924,42 @@ public final class PaletteGameTests {
                 "The End-city banner must retain its two neutral black patterns");
     }
 
+    private static void oceanFloorIgnoresNeighbouringCeilings(
+            final GameTestHelper helper, final BlockPos edge) {
+        final ServerLevel level = helper.getLevel();
+        final StructurePalettes.Palette palette =
+                palette(helper, "end_city_overworld", Biomes.OCEAN);
+        final BlockState purpur = Blocks.PURPUR_BLOCK.defaultBlockState();
+        final List<StructureTemplate.StructureBlockInfo> floor = new ArrayList<>();
+        for (final BlockPos pos : BlockPos.betweenClosed(BlockPos.ZERO, new BlockPos(1, 0, 1))) {
+            floor.add(new StructureTemplate.StructureBlockInfo(pos.immutable(), purpur, null));
+        }
+        for (final Block ceiling : List.of(Blocks.AIR, Blocks.STONE)) {
+            for (final BlockPos pos : BlockPos.betweenClosed(edge, edge.offset(1, 2, 1))) {
+                level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
+            }
+            for (int z = 0; z <= 1; z++) {
+                level.setBlock(edge.offset(1, 1, z), ceiling.defaultBlockState(), 2);
+            }
+            final StructurePalettes.Palette previous = StructurePalettes.push(palette);
+            final StructurePalettes.SurfaceWrites surfaces =
+                    StructurePalettes.pushSurfaceWrites(palette, ChunkPos.containing(edge));
+            try {
+                StructurePalettes.prepareTemplateSurfaces(
+                        level, edge, new StructurePlaceSettings(), floor);
+                level.setBlock(edge, purpur, 2);
+                level.setBlock(edge.south(), purpur, 2);
+                palette.finishSurfaces(level);
+                helper.assertTrue(
+                        level.getBlockState(edge).is(Blocks.DARK_PRISMARINE),
+                        "The ocean floor must ignore a neighbouring chunk's ceiling: " + ceiling);
+            } finally {
+                StructurePalettes.restoreSurfaceWrites(surfaces);
+                StructurePalettes.restore(previous);
+            }
+        }
+    }
+
     private static void templateSurfacesRespectRoofsAndChunkOrder(final GameTestHelper helper) {
         final ServerLevel level = helper.getLevel();
         final ChunkPos chunk = ChunkPos.containing(helper.absolutePos(new BlockPos(40, 2, 1)));
@@ -932,6 +968,7 @@ public final class PaletteGameTests {
                         chunk.getMinBlockX() + 15,
                         helper.absolutePos(new BlockPos(0, 2, 0)).getY(),
                         chunk.getMinBlockZ() + 1);
+        oceanFloorIgnoresNeighbouringCeilings(helper, origin);
         for (String name : List.of("bridge_piece", "base_roof")) {
             List<BlockState> forward = null;
             for (boolean reverse : List.of(false, true)) {
