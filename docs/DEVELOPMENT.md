@@ -6,7 +6,9 @@ This page covers only what differs from [Building and GameTests](https://github.
 
 The GameTests cover the registry, biome targeting, natural structure sets, End solid ground, palettes, placement context and natural generation. The natural-generation test places a vanilla fortress and the Overworld fortress variant through the FEATURES step's `WorldGenRegion`, in a chunk two or more chunks from each start's centre, as natural generation does, because a GameTest world makes no structure starts of its own.
 
-`WeightedPickTest` checks with jqwik that the weighted pick behind a palette role with several blocks (`WeightedPick`) stays among the role's blocks and picks each about as often as its weight says. It also pins the pick to a reference copy of its arithmetic, so a structure keeps its blocks from one release to the next. `StructurePalettesTest` checks the palette table and lookup without a server. A variant centred in a biome its rules do not name (a beach, a warm ocean, a datapack Nether biome) gets its default palette, a table with an unknown block id or a structure without a default fails to load, and a lookup through a FEATURES `WorldGenRegion` reads no chunk the region withholds.
+`WeightedPickTest` checks with jqwik that the weighted pick behind a palette role with several blocks (`WeightedPick`) stays among the role's blocks and picks each about as often as its weight says. It also pins the pick to a reference copy of its arithmetic, so a structure keeps its blocks from one release to the next.
+
+`StructurePalettesTest` checks the palette table and lookup without a server. A variant centred in a biome its rules do not name (a beach, a warm ocean, a datapack Nether biome) gets its default palette. A table with an unknown block id or a structure without a default fails to load.
 
 `:fabric:pitest` runs mutation tests on `WeightedPick` against those tests. It is not part of `check`. The report is written to `fabric/build/reports/pitest`.
 
