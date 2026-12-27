@@ -10,6 +10,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.serialization.Lifecycle;
+import java.lang.reflect.Proxy;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import net.jqwik.api.Example;
@@ -29,6 +32,8 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.tags.BiomeTags;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.block.Blocks;
@@ -281,6 +286,20 @@ class StructurePalettesTest {
                 .getAsJsonObject();
     }
 
+    /**
+     * A floor on the east edge of a chunk, half of it a template that reaches into the next chunk,
+     * converts the same whether or not that chunk has generated, so the blocks the neighbouring
+     * chunk holds never decide a floor.
+     */
+    @Example
+    void anOceanFloorAtAChunkEdgeIgnoresTheNeighbouringChunk() {
+        assertEquals(
+                floorAtChunkEdge(false),
+                floorAtChunkEdge(true),
+                "The floor must not depend on which chunk generated first");
+        assertEquals(Blocks.DARK_PRISMARINE.defaultBlockState(), floorAtChunkEdge(true));
+    }
+
     /** The allocation-free placed position equals the vanilla one for every rotation and mirror. */
     @Example
     void aTemplateBlockLandsWhereVanillaPutsIt() {
@@ -301,6 +320,69 @@ class StructurePalettesTest {
                         rotation + " " + mirror);
             }
         }
+    }
+
+    private static final BlockPos EDGE_FLOOR = new BlockPos(15, 64, 5);
+
+    /**
+     * The block at the chunk's east edge after chunk 0 places a 2x2 purpur floor that straddles x
+     * 15..16, when the world holds a ceiling above the other chunk's half or does not.
+     */
+    private static BlockState floorAtChunkEdge(final boolean neighbourGenerated) {
+        final StructurePalettes.Palette palette = palette("end_city_overworld", Biomes.OCEAN);
+        final Map<Long, BlockState> world = new HashMap<>();
+        final WorldGenLevel level = worldOver(world);
+        final BlockState purpur = Blocks.PURPUR_BLOCK.defaultBlockState();
+        final List<StructureTemplate.StructureBlockInfo> infos = new ArrayList<>();
+        for (int x = 0; x <= 1; x++) {
+            for (int z = 0; z <= 1; z++) {
+                infos.add(
+                        new StructureTemplate.StructureBlockInfo(
+                                new BlockPos(x, 0, z), purpur, null));
+            }
+        }
+        if (neighbourGenerated) {
+            for (int z = 0; z <= 1; z++) {
+                world.put(EDGE_FLOOR.offset(1, 1, z).asLong(), Blocks.STONE.defaultBlockState());
+            }
+        }
+        final StructurePalettes.Palette previous = StructurePalettes.push(palette);
+        final StructurePalettes.SurfaceWrites previousSurfaces =
+                StructurePalettes.pushSurfaceWrites(palette, ChunkPos.containing(EDGE_FLOOR));
+        try {
+            StructurePalettes.prepareTemplateSurfaces(
+                    level, EDGE_FLOOR, new StructurePlaceSettings(), infos);
+            for (int z = 0; z <= 1; z++) {
+                final BlockPos pos = EDGE_FLOOR.offset(0, 0, z);
+                world.put(pos.asLong(), StructurePalettes.remap(purpur, pos));
+            }
+            palette.finishSurfaces(level);
+        } finally {
+            StructurePalettes.restoreSurfaceWrites(previousSurfaces);
+            StructurePalettes.restore(previous);
+        }
+        return world.get(EDGE_FLOOR.asLong());
+    }
+
+    /** A level that answers {@code getBlockState} and {@code setBlock} from {@code world}. */
+    private static WorldGenLevel worldOver(final Map<Long, BlockState> world) {
+        return (WorldGenLevel)
+                Proxy.newProxyInstance(
+                        StructurePalettesTest.class.getClassLoader(),
+                        new Class<?>[] {WorldGenLevel.class},
+                        (proxy, method, args) -> {
+                            switch (method.getName()) {
+                                case "getBlockState":
+                                    return world.getOrDefault(
+                                            ((BlockPos) args[0]).asLong(),
+                                            Blocks.AIR.defaultBlockState());
+                                case "setBlock":
+                                    world.put(((BlockPos) args[0]).asLong(), (BlockState) args[1]);
+                                    return true;
+                                default:
+                                    throw new UnsupportedOperationException(method.toString());
+                            }
+                        });
     }
 
     private static StructurePalettes.Palette palette(
