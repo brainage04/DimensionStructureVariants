@@ -390,6 +390,7 @@ public final class DimensionStructureVariantsShowcase {
                     scene.plain(),
                     path,
                     PLAIN_TICKS,
+                    index > 0,
                     "dimensionstructurevariants." + scene.variant() + "_without",
                     scene.place(),
                     "Without the mod");
@@ -399,6 +400,7 @@ public final class DimensionStructureVariantsShowcase {
                     scene.dimension(),
                     path,
                     VARIANT_TICKS,
+                    false,
                     "dimensionstructurevariants." + scene.variant(),
                     scene.title(),
                     scene.subtitle());
@@ -411,11 +413,18 @@ public final class DimensionStructureVariantsShowcase {
             final ResourceKey<Level> dimension,
             final CameraPlan.Plan path,
             final int ticks,
+            final boolean newLocation,
             final String id,
             final String title,
             final String subtitle) {
         arrive(context, server, dimension, path.at(0));
         ClientGameTestStages.markStage(id);
+        ClientGameTestStages.allowTurn(
+                context, "The matching orbits show the terrain with and without the structure.");
+        if (newLocation) {
+            ClientGameTestStages.allowNewStart(
+                    context, "Each structure generates at a different location.");
+        }
         ClientGameTestRecorder.showStep(context, id, title, subtitle);
         for (int tick = 1; tick <= ticks; tick++) {
             move(context, path.at(tick * FRAMES_PER_TICK));

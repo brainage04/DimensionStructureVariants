@@ -2,6 +2,10 @@ plugins {
 	id 'info.solidsoft.pitest' version '1.19.0'
 }
 
+clientGameTestRecorder {
+	realPace = false
+}
+
 // A client GameTest runs the client, its dedicated server and the test in one JVM, so a G1 pause stops
 // all three: in a recorded take (dsv13-diag1) the two longest stretches without a frame, 121 and 171 ms,
 // each held a G1 pause, of 42 and 82 ms. ZGC does its work beside the threads, with pauses under a
