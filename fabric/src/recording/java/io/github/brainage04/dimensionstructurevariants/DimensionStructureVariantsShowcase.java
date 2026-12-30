@@ -156,6 +156,12 @@ public final class DimensionStructureVariantsShowcase {
 
     private static final List<CameraPlan.Plan> PATHS = new ArrayList<>();
 
+    static void forEachPlacement(final PlacementGallery.Survey survey) {
+        for (final Scene scene : SCENES) {
+            survey.find(scene.variant(), scene.dimension(), scene.plain());
+        }
+    }
+
     private DimensionStructureVariantsShowcase() {}
 
     private record Scene(

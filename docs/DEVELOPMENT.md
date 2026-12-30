@@ -24,6 +24,18 @@ CI and the merge check run the short film profile (`CLIENT_GAMETEST_PROFILE=smok
 env -u CLIENT_GAMETEST_PROFILE xvfb-run -a -s "-screen 0 1920x1080x24" ./gradlew --no-daemon :fabric:runProductionClientGameTest
 ```
 
+### Matched placement gallery
+
+Use the client GameTest with `DSV_GALLERY_DIR` pointing to a new output directory to take stills instead of filming the showcase:
+
+```shell
+DSV_GALLERY_DIR="$PWD/build/placements" xvfb-run -n 244 -a -s "-screen 0 1920x1080x24" ./gradlew :fabric:runProductionClientGameTest
+```
+
+`placements.tsv` lists the seed, start chunk, bounds, piece count, square size and camera for every natural start. Each pair uses the same view with the HUD hidden. The biome in its filename is the noise biome at the structure's centre, which selects its palette. The plain dimensions omit the mod's structures. The spectator uses night vision on the Nether roof. A whole structure fits inside the frame, but water, trees or mountains can still hide it. A fortress under a mountain can leave the surface unchanged.
+
+Set `DSV_GALLERY_FILTER` to a full-name regular expression such as `fortress_overworld-desert|village_end-end_highlands` to photograph just those pairs. The full survey still determines the shared square of chunks. Rerun in the same directory to resume after an interruption, or choose a new directory for a fresh take.
+
 ## Placement implementation
 
 The palette table lives in [`palettes.json`](../common/src/main/resources/dimensionstructurevariants/palettes.json), outside `data/`, because it is read from the mod's jar and not from datapacks. A role set names a role for each block a vanilla structure places. A palette gives each role the block of one biome, and a structure names the palette each of its biomes uses and a `default` palette for every biome its rules do not name, such as a beach at the centre of an ocean bastion or a biome a datapack adds to `#minecraft:is_nether`. `StructurePalettes` reads the table once, checks that every block id exists and that every palette answers every role its structure uses (an explicit null keeps the vanilla block), and compiles a block-state map per structure and palette.

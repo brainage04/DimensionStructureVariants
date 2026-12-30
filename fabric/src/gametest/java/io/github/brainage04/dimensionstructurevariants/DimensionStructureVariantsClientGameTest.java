@@ -8,6 +8,10 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 public final class DimensionStructureVariantsClientGameTest implements FabricClientGameTest {
     @Override
     public void runTest(final ClientGameTestContext context) {
+        if (PlacementGallery.requested()) {
+            PlacementGallery.run(context);
+            return;
+        }
         ClientGameTestServers.withDedicatedServer(
                 context,
                 DimensionStructureVariantsShowcase.serverProperties(
