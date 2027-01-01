@@ -238,7 +238,7 @@ class NetherVillageHeightTest {
                 }
             }
         }
-        assertTrue(templates > 0, "Found no town centre under " + root);
+        assertTrue(templates > 0, "Found no town center under " + root);
         return tallest;
     }
 

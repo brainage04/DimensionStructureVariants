@@ -240,7 +240,7 @@ public final class PlacementGallery {
             remaining.keySet().removeAll(best.keySet());
             if (!remaining.isEmpty()) {
                 throw new AssertionError(
-                        "No natural " + variant + " centres found for " + remaining.keySet());
+                        "No natural " + variant + " centers found for " + remaining.keySet());
             }
             final List<Site> ranked =
                     best.values().stream()

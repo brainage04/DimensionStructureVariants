@@ -543,7 +543,7 @@ public final class EndShipIceGameTests {
                 level.getChunk(centre.x() + 1, centre.z())
                         .getReferencesForStructure(world.city())
                         .contains(farStart.pack()),
-                "the chunk east of the centre must reference the start nine chunks away");
+                "the chunk east of the center must reference the start nine chunks away");
         final WorldGenRegion region =
                 featuresRegion(
                         level,
@@ -640,7 +640,7 @@ public final class EndShipIceGameTests {
                 level, world, beforeSave, Map.of(start, level.getChunk(start.x(), start.z())));
         helper.assertTrue(
                 beforeSave.getReferencesForStructure(world.city()).contains(start.pack()),
-                "the chunk east of the centre must reference the start nine chunks away");
+                "the chunk east of the center must reference the start nine chunks away");
         final ChunkPos controlEast =
                 new ChunkPos(east.x() + CONTROL_OFFSET / SECTION_BLOCKS, east.z());
         assertRegionIcebergsLeave(

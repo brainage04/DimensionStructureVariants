@@ -184,7 +184,7 @@ public final class NaturalGenerationGameTests {
         }
         helper.assertTrue(
                 target != null && farthest >= 2,
-                "The structure must reach two chunks past its centre, not " + farthest);
+                "The structure must reach two chunks past its center, not " + farthest);
 
         final ChunkStep step = ChunkPyramid.GENERATION_PYRAMID.getStepTo(ChunkStatus.FEATURES);
         final ChunkPos decorated = target;
