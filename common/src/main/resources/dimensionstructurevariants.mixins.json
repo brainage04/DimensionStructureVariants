@@ -1,0 +1,24 @@
+{
+  "required": true,
+  "package": "io.github.brainage04.dimensionstructurevariants.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "mixins": [
+    "StructureStartMixin",
+    "JigsawStructureMixin",
+    "StructureBlockMixin",
+    "StructurePieceMixin",
+    "ISinglePoolElementAccess",
+    "RandomizableContainerBlockEntityMixin",
+    "StructureTemplateMixin",
+    "MonsterThroneMixin",
+    "StructureMixin",
+    "ChunkGeneratorMixin",
+    "IcebergFeatureMixin",
+    "BlueIceFeatureMixin",
+    "EndCityPieceMixin",
+    "ITemplateStructurePieceAccess"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

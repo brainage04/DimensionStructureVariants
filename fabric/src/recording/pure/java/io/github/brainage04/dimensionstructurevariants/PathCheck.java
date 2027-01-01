@@ -1,0 +1,189 @@
+package io.github.brainage04.dimensionstructurevariants;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+public final class PathCheck {
+    public static final double POSITION_TOLERANCE = 0.001D;
+
+    public static final double ANGLE_TOLERANCE = 0.01D;
+
+    public static final double REVOLUTION_TOLERANCE = 0.001D;
+
+    private static final int MAX_FRAME_PROBLEMS = 12;
+
+    private PathCheck() {}
+
+    public record Frame(double x, double y, double z, float yaw, float pitch, boolean paletteOn) {}
+
+    public record Report(
+            List<String> problems,
+            int frames,
+            double worstPosition,
+            double worstYaw,
+            double worstPitch,
+            double orbits,
+            int paletteFrame) {
+        public String summary() {
+            return String.format(
+                    Locale.ROOT,
+                    "%d frames, worst deviation from the plan %.6f blocks, %.6f degrees of yaw and"
+                            + " %.6f degrees of pitch, %.4f orbits, palette on from frame %d",
+                    this.frames,
+                    this.worstPosition,
+                    this.worstYaw,
+                    this.worstPitch,
+                    this.orbits,
+                    this.paletteFrame);
+        }
+    }
+
+    public static Report verify(final CameraPlan.Plan plan, final List<Frame> frames) {
+        final List<String> problems = new ArrayList<>();
+        final List<String> deviations = new ArrayList<>();
+        final int expected = CameraPlan.SHOT_FRAMES + 1;
+        if (frames.size() != expected) {
+            problems.add(
+                    "the shot drew "
+                            + frames.size()
+                            + " frames, not the "
+                            + expected
+                            + " it plans");
+        }
+        final int count = frames.size();
+        double worstPosition = 0.0D;
+        double worstYaw = 0.0D;
+        double worstPitch = 0.0D;
+        for (int n = 0; n < count; n++) {
+            final Frame frame = frames.get(n);
+            final ShowcaseCamera.Pose planned = plan.at(n);
+            final double position =
+                    Math.sqrt(
+                            square(frame.x() - planned.x())
+                                    + square(frame.y() - planned.y())
+                                    + square(frame.z() - planned.z()));
+            final double yaw = Math.abs(wrapDegrees(frame.yaw() - planned.yaw()));
+            final double pitch = Math.abs(frame.pitch() - planned.pitch());
+            worstPosition = Math.max(worstPosition, position);
+            worstYaw = Math.max(worstYaw, yaw);
+            worstPitch = Math.max(worstPitch, pitch);
+            if (position > POSITION_TOLERANCE || yaw > ANGLE_TOLERANCE || pitch > ANGLE_TOLERANCE) {
+                if (deviations.size() < MAX_FRAME_PROBLEMS) {
+                    deviations.add(
+                            String.format(
+                                    Locale.ROOT,
+                                    "frame %d is %.4f blocks, %.4f degrees of yaw and %.4f degrees"
+                                            + " of pitch from the plan (at (%.3f, %.3f, %.3f) yaw"
+                                            + " %.3f pitch %.3f, planned (%.3f, %.3f, %.3f) yaw"
+                                            + " %.3f pitch %.3f)",
+                                    n,
+                                    position,
+                                    yaw,
+                                    pitch,
+                                    frame.x(),
+                                    frame.y(),
+                                    frame.z(),
+                                    frame.yaw(),
+                                    frame.pitch(),
+                                    planned.x(),
+                                    planned.y(),
+                                    planned.z(),
+                                    planned.yaw(),
+                                    planned.pitch()));
+                }
+            }
+        }
+
+        double orbits = 0.0D;
+        final double[] angleSteps = new double[Math.max(0, count - 1)];
+        final double[] heightSteps = new double[angleSteps.length];
+        final double[] pitchSteps = new double[angleSteps.length];
+        for (int n = 1; n < count; n++) {
+            final Frame before = frames.get(n - 1);
+            final Frame now = frames.get(n);
+            final double angleBefore =
+                    Math.atan2(before.z() - plan.centreZ(), before.x() - plan.centreX());
+            final double angleNow = Math.atan2(now.z() - plan.centreZ(), now.x() - plan.centreX());
+            double step = Math.toDegrees(angleNow - angleBefore);
+            step = wrapDegrees(step);
+            angleSteps[n - 1] = step;
+            heightSteps[n - 1] = now.y() - before.y();
+            pitchSteps[n - 1] = now.pitch() - before.pitch();
+            orbits += step / 360.0D;
+        }
+        problems.addAll(deviations);
+        if (count > 1 && Math.abs(orbits - CameraPlan.REVOLUTIONS) > REVOLUTION_TOLERANCE) {
+            problems.add(
+                    String.format(
+                            Locale.ROOT,
+                            "the camera turned %.4f times around the structure, not %.4f",
+                            orbits,
+                            CameraPlan.REVOLUTIONS));
+        }
+
+        int switchFrame = -1;
+        for (int n = 0; n < count; n++) {
+            if (frames.get(n).paletteOn()) {
+                switchFrame = n;
+                break;
+            }
+        }
+        boolean steady = switchFrame >= 0;
+        for (int n = Math.max(0, switchFrame); steady && n < count; n++) {
+            steady = frames.get(n).paletteOn();
+        }
+        if (switchFrame != CameraPlan.PALETTE_FRAME || !steady) {
+            problems.add(
+                    "the palette came on at frame "
+                            + switchFrame
+                            + (steady ? "" : " and went off again")
+                            + ", not at frame "
+                            + CameraPlan.PALETTE_FRAME);
+        }
+        if (switchFrame >= 1 && switchFrame < count) {
+            final int across = switchFrame - 1;
+            problems.addAll(acrossSwitch("angle", angleSteps, across, ANGLE_TOLERANCE));
+            problems.addAll(acrossSwitch("height", heightSteps, across, POSITION_TOLERANCE));
+            problems.addAll(acrossSwitch("pitch", pitchSteps, across, ANGLE_TOLERANCE));
+        }
+        return new Report(
+                problems, count, worstPosition, worstYaw, worstPitch, orbits, switchFrame);
+    }
+
+    private static List<String> acrossSwitch(
+            final String what, final double[] steps, final int across, final double tolerance) {
+        final List<String> problems = new ArrayList<>();
+        if (across <= 0 || across >= steps.length - 1) {
+            return problems;
+        }
+        final double beside = (steps[across - 1] + steps[across + 1]) / 2.0D;
+        if (Math.abs(steps[across] - beside) > tolerance) {
+            problems.add(
+                    String.format(
+                            Locale.ROOT,
+                            "the %s step into the first palette frame is %.5f, beside %.5f before"
+                                    + " and %.5f after it",
+                            what,
+                            steps[across],
+                            steps[across - 1],
+                            steps[across + 1]));
+        }
+        return problems;
+    }
+
+    private static double square(final double value) {
+        return value * value;
+    }
+
+    private static double wrapDegrees(final double degrees) {
+        double wrapped = degrees % 360.0D;
+        if (wrapped >= 180.0D) {
+            wrapped -= 360.0D;
+        }
+        if (wrapped < -180.0D) {
+            wrapped += 360.0D;
+        }
+        return wrapped;
+    }
+}

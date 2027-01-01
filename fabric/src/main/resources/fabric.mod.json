@@ -1,0 +1,32 @@
+{
+	"schemaVersion": 1,
+	"id": "${mod_id}",
+	"version": "${mod_version}",
+	"name": "${mod_name}",
+	"description": "Ports villages, fortresses, bastions and End cities to other vanilla dimensions with block palettes that suit each biome",
+	"authors": [
+		"brainage04"
+	],
+	"contact": {
+		"homepage": "https://github.com/brainage04/DimensionStructureVariants",
+		"sources": "https://github.com/brainage04/DimensionStructureVariants",
+		"issues": "https://github.com/brainage04/DimensionStructureVariants/issues"
+	},
+	"license": "MIT",
+	"icon": "assets/dimensionstructurevariants/icon.png",
+	"environment": "*",
+	"entrypoints": {
+		"main": [
+			"io.github.brainage04.dimensionstructurevariants.fabric.DimensionStructureVariantsFabric"
+		]
+	},
+	"mixins": [
+		"dimensionstructurevariants.mixins.json"
+	],
+	"depends": {
+		"fabricloader": ">=0.19.5",
+		"minecraft": "~${minecraft_version}",
+		"java": ">=${java_version}",
+		"fabric-api": "*"
+	}
+}

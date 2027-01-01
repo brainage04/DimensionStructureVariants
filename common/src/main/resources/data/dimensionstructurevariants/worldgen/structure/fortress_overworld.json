@@ -1,0 +1,6 @@
+{
+  "type": "minecraft:fortress",
+  "biomes": "#minecraft:is_overworld",
+  "spawn_overrides": {},
+  "step": "underground_decoration"
+}
