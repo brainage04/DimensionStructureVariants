@@ -188,10 +188,9 @@ public final class NetherVillageGameTests {
                                             nether.getStructureTemplateManager(),
                                             state.getLevelSeed(),
                                             chunk,
-                                            0,
                                             nether,
                                             biome -> village.value().biomes().contains(biome));
-                    if (!start.isValid()) {
+                    if (start == null) {
                         continue;
                     }
                     final ChunkAccess origin =

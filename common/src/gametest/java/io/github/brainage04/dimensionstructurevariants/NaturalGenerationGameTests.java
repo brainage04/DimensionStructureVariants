@@ -149,10 +149,9 @@ public final class NaturalGenerationGameTests {
                                 level.getStructureTemplateManager(),
                                 SEED,
                                 chunk,
-                                0,
                                 level,
                                 biome -> true);
-        helper.assertTrue(start.isValid(), key.identifier() + " generated no pieces");
+        helper.assertTrue(start != null, key.identifier() + " generated no pieces");
         return start;
     }
 

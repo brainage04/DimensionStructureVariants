@@ -25,7 +25,6 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
-import net.minecraft.core.QuartPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -83,12 +82,12 @@ public final class StructurePalettes {
     // WorldGenRegion throws beyond one chunk from its centre (WorldGenRegion.java:131-158), so
     // natural generation queries the biome source.
     private static Holder<Biome> biome(final WorldGenLevel level, final BlockPos pos) {
-        final int x = QuartPos.fromBlock(pos.getX());
-        final int y = QuartPos.fromBlock(pos.getY());
-        final int z = QuartPos.fromBlock(pos.getZ());
+        final int x = pos.getX();
+        final int y = pos.getY();
+        final int z = pos.getZ();
         return level instanceof ServerLevel
-                ? level.getNoiseBiome(x, y, z)
-                : level.getUncachedNoiseBiome(x, y, z);
+                ? level.getBiome(x, y, z)
+                : level.getUncachedBiome(x, y, z);
     }
 
     public static @Nullable Palette palette(final Identifier id, final Holder<Biome> biome) {

@@ -15,7 +15,7 @@ description='''Ports villages, fortresses, bastions and End cities to other vani
 [[dependencies.dimensionstructurevariants]]
 modId="neoforge"
 type="required"
-versionRange="[26.3.0.99,)"
+versionRange="[26.4.0.0-beta,)"
 ordering="NONE"
 side="BOTH"
 

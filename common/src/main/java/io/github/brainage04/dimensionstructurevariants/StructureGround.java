@@ -119,7 +119,7 @@ public final class StructureGround {
     }
 
     private static double noise(final double x, final double z) {
-        return Mth.clamp(NOISE.get(x, z), -1.0D, 1.0D);
+        return Math.clamp(NOISE.get(x, z), -1.0D, 1.0D);
     }
 
     private static double edge(final int x, final int z) {

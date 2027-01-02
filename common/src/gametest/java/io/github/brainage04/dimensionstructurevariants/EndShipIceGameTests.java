@@ -663,10 +663,10 @@ public final class EndShipIceGameTests {
         final World world = sea(helper);
         final Ship ship = registerShip(helper, world, RELOAD_CHUNK, box -> 0);
         final MinecraftServer server = helper.getLevel().getServer();
-        final StructureTemplate before = world.templates().getOrCreate(EndCityAtSeaGameTests.SHIP);
+        final StructureTemplate before = world.templates().getOrEmpty(EndCityAtSeaGameTests.SHIP);
         server.getStructureTemplateManager().onResourceManagerReload(server.getResourceManager());
         helper.assertTrue(
-                world.templates().getOrCreate(EndCityAtSeaGameTests.SHIP) != before,
+                world.templates().getOrEmpty(EndCityAtSeaGameTests.SHIP) != before,
                 "the reload must give the ship template as a new object");
         assertIcebergsLeave(helper, world, ship.hull());
         helper.succeed();
