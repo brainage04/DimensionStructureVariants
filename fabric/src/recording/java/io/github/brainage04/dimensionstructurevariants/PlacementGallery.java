@@ -23,6 +23,7 @@ import net.minecraft.client.CloudStatus;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -157,13 +158,11 @@ public final class PlacementGallery {
                 final ResourceKey<Level> dimension,
                 final ResourceKey<Level> plain) {
             final ServerLevel level = this.server.getLevel(dimension);
+            final Identifier id = DimensionStructureVariants.of(variant);
             final Holder<Structure> structure =
                     level.registryAccess()
                             .lookupOrThrow(Registries.STRUCTURE)
-                            .getOrThrow(
-                                    ResourceKey.create(
-                                            Registries.STRUCTURE,
-                                            DimensionStructureVariants.of(variant)));
+                            .getOrThrow(ResourceKey.create(Registries.STRUCTURE, id));
             final var placement =
                     (RandomSpreadStructurePlacement)
                             level.getChunkSource()
@@ -171,9 +170,25 @@ public final class PlacementGallery {
                                     .getPlacementsForStructure(structure)
                                     .getFirst();
             final Map<String, Integer> remaining = new TreeMap<>();
+            final Map<String, Boolean> multiple = new HashMap<>();
+            final Map<String, List<String>> labelsByBiome = new HashMap<>();
             final boolean fortress = variant.equals("fortress_overworld");
-            structure.value().biomes().stream()
-                    .forEach(biome -> remaining.put(name(biome), fortress ? 12 : 4));
+            final int total = fortress ? 12 : 4;
+            for (final Holder<Biome> biome : structure.value().biomes()) {
+                final String biomeName = name(biome);
+                final List<StructurePalettes.Palette> options =
+                        StructurePalettes.palettes(id, biome);
+                multiple.put(biomeName, options.size() > 1);
+                final int each = Math.max(1, total / options.size());
+                final List<String> labels = new ArrayList<>();
+                for (final StructurePalettes.Palette palette : options) {
+                    final String label =
+                            options.size() == 1 ? biomeName : biomeName + "-" + palette.name();
+                    remaining.put(label, each);
+                    labels.add(label);
+                }
+                labelsByBiome.put(biomeName, labels);
+            }
             final Map<String, Site> best = new HashMap<>();
             // Walk random-spread cells outwards. Query noise first so rare biomes don't require
             // generating every intervening chunk. Only real STRUCTURE_STARTS can enter the list.
@@ -200,7 +215,7 @@ public final class PlacementGallery {
                         biome(
                                 level,
                                 pos.getMiddleBlockPosition(dimension == Level.NETHER ? 129 : 62));
-                if (!remaining.containsKey(nearby)) {
+                if (!pending(labelsByBiome, remaining, nearby)) {
                     continue;
                 }
                 final StructureStart start =
@@ -209,8 +224,16 @@ public final class PlacementGallery {
                 if (start == null || !start.isValid()) {
                     continue;
                 }
-                final String centre = biome(level, start.getBoundingBox().getCenter());
-                if (!remaining.containsKey(centre)) {
+                final BlockPos centrePos = start.getBoundingBox().getCenter();
+                final Holder<Biome> centreBiome = biomeHolder(level, centrePos);
+                final String centre = name(centreBiome);
+                if (!pending(labelsByBiome, remaining, centre)) {
+                    continue;
+                }
+                final StructurePalettes.Palette selected =
+                        StructurePalettes.palette(id, centreBiome, centrePos.asLong());
+                final String label = multiple.get(centre) ? centre + "-" + selected.name() : centre;
+                if (!remaining.containsKey(label)) {
                     continue;
                 }
                 final List<StructurePiece> pieces = start.getPieces();
@@ -221,12 +244,12 @@ public final class PlacementGallery {
                                                 .toList())
                                 .orElseThrow();
                 final double score = fortress ? exposure(level, pieces) : pieces.size();
-                final Site previous = best.get(centre);
+                final Site previous = best.get(label);
                 if (previous == null || previous.score() < score) {
                     best.put(
-                            centre,
+                            label,
                             new Site(
-                                    variant + "-" + centre,
+                                    variant + "-" + label,
                                     dimension,
                                     plain,
                                     pos,
@@ -235,7 +258,7 @@ public final class PlacementGallery {
                                     score,
                                     camera(level, variant, bounds, pieces)));
                 }
-                remaining.compute(centre, (key, count) -> count == 1 ? null : count - 1);
+                remaining.compute(label, (key, count) -> count == 1 ? null : count - 1);
             }
             remaining.keySet().removeAll(best.keySet());
             if (!remaining.isEmpty()) {
@@ -293,13 +316,32 @@ public final class PlacementGallery {
                     steep.centre());
         }
 
+        private static boolean pending(
+                final Map<String, List<String>> labelsByBiome,
+                final Map<String, Integer> remaining,
+                final String biome) {
+            final List<String> labels = labelsByBiome.get(biome);
+            if (labels == null) {
+                return false;
+            }
+            for (final String label : labels) {
+                if (remaining.containsKey(label)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
         private static String name(final Holder<Biome> biome) {
             return biome.unwrapKey().orElseThrow().identifier().getPath();
         }
 
         private static String biome(final ServerLevel level, final BlockPos pos) {
-            return name(
-                    level.getUncachedNoiseBiome(pos.getX() >> 2, pos.getY() >> 2, pos.getZ() >> 2));
+            return name(biomeHolder(level, pos));
+        }
+
+        private static Holder<Biome> biomeHolder(final ServerLevel level, final BlockPos pos) {
+            return level.getUncachedNoiseBiome(pos.getX() >> 2, pos.getY() >> 2, pos.getZ() >> 2);
         }
 
         private static int span(final BoundingBox box) {

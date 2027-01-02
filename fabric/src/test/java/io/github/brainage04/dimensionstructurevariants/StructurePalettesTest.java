@@ -13,8 +13,10 @@ import com.mojang.serialization.Lifecycle;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import net.jqwik.api.Example;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
@@ -233,6 +235,101 @@ class StructurePalettesTest {
     }
 
     @Example
+    void fortressOceanUsesOnlyPrismarineAndPrismarineBricks() {
+        final StructurePalettes.Palette ocean = palette("fortress_overworld", Biomes.OCEAN);
+        assertTrue(ocean.walkSurfaces().isEmpty());
+        for (BlockState target : ocean.targets()) {
+            final String path = BuiltInRegistries.BLOCK.getKey(target.getBlock()).getPath();
+            assertFalse(
+                    path.contains("dark_prismarine"),
+                    "The ocean fortress must use no dark prismarine, found " + path);
+        }
+        assertTrue(ocean.targets().contains(Blocks.PRISMARINE.defaultBlockState()));
+        assertTrue(ocean.targets().contains(Blocks.PRISMARINE_BRICKS.defaultBlockState()));
+        assertTrue(ocean.targets().contains(Blocks.PRISMARINE_STAIRS.defaultBlockState()));
+        assertTrue(ocean.targets().contains(Blocks.PRISMARINE_SLAB.defaultBlockState()));
+    }
+
+    @Example
+    void mushroomFortressesChooseBetweenWhiteAndRedPalettes() {
+        final List<StructurePalettes.Palette> palettes =
+                palettes("fortress_overworld", Biomes.MUSHROOM_FIELDS);
+        assertEquals(
+                List.of("fortress_mushroom_white", "fortress_mushroom_red"),
+                palettes.stream().map(StructurePalettes.Palette::name).toList());
+        final StructurePalettes.Palette white = palettes.getFirst();
+        final StructurePalettes.Palette red = palettes.getLast();
+
+        assertTrue(white.targets().contains(Blocks.MUSHROOM_STEM.defaultBlockState()));
+        assertTrue(white.targets().contains(Blocks.PALE_OAK_STAIRS.defaultBlockState()));
+        assertTrue(white.targets().contains(Blocks.PALE_OAK_SLAB.defaultBlockState()));
+        assertFalse(white.targets().contains(Blocks.RED_MUSHROOM_BLOCK.defaultBlockState()));
+        assertFalse(white.targets().contains(Blocks.BROWN_MUSHROOM_BLOCK.defaultBlockState()));
+        assertFalse(white.targets().contains(Blocks.RED_NETHER_BRICKS.defaultBlockState()));
+        assertFalse(white.targets().contains(Blocks.RED_NETHER_BRICK_STAIRS.defaultBlockState()));
+        assertFalse(white.targets().contains(Blocks.RED_NETHER_BRICK_SLAB.defaultBlockState()));
+        assertFalse(white.targets().contains(Blocks.STAINED_GLASS_PANE.red().defaultBlockState()));
+
+        assertTrue(red.targets().contains(Blocks.RED_MUSHROOM_BLOCK.defaultBlockState()));
+        assertTrue(red.targets().contains(Blocks.RED_NETHER_BRICKS.defaultBlockState()));
+        assertFalse(red.targets().contains(Blocks.MUSHROOM_STEM.defaultBlockState()));
+        assertFalse(red.targets().contains(Blocks.BROWN_MUSHROOM_BLOCK.defaultBlockState()));
+        assertFalse(red.targets().contains(Blocks.STAINED_GLASS_PANE.white().defaultBlockState()));
+        assertFalse(
+                red.targets().stream()
+                        .anyMatch(
+                                state ->
+                                        BuiltInRegistries.BLOCK
+                                                .getKey(state.getBlock())
+                                                .getPath()
+                                                .startsWith("pale_")));
+
+        assertEquals(
+                Blocks.STAINED_GLASS_PANE.white().defaultBlockState(),
+                white.remap(Blocks.NETHER_BRICK_FENCE.defaultBlockState(), BlockPos.ZERO));
+        assertEquals(
+                Blocks.STAINED_GLASS_PANE.red().defaultBlockState(),
+                red.remap(Blocks.NETHER_BRICK_FENCE.defaultBlockState(), BlockPos.ZERO));
+    }
+
+    @Example
+    void mushroomFortressPaletteSelectionIsDeterministicAndReachesBoth() {
+        final Set<String> seen = new HashSet<>();
+        for (long seed = 0; seed < 256; seed++) {
+            final StructurePalettes.Palette first =
+                    StructurePalettes.palette(
+                            DimensionStructureVariants.of("fortress_overworld"),
+                            BIOMES.getOrThrow(Biomes.MUSHROOM_FIELDS),
+                            seed);
+            final StructurePalettes.Palette second =
+                    StructurePalettes.palette(
+                            DimensionStructureVariants.of("fortress_overworld"),
+                            BIOMES.getOrThrow(Biomes.MUSHROOM_FIELDS),
+                            seed);
+            assertEquals(first, second);
+            seen.add(first.name());
+        }
+        assertEquals(Set.of("fortress_mushroom_white", "fortress_mushroom_red"), seen);
+    }
+
+    @Example
+    void paletteChoicesRejectUnknownNamesAndWeights() {
+        assertNotNull(
+                StructurePalettes.parse(tableWithPaletteChoice("{\"stone\": 1, \"mossy\": 1}")));
+        assertThrows(
+                IllegalStateException.class,
+                () -> StructurePalettes.parse(tableWithPaletteChoice("{\"stone\": 0}")));
+        final IllegalStateException unknown =
+                assertThrows(
+                        IllegalStateException.class,
+                        () -> StructurePalettes.parse(tableWithPaletteChoice("{\"missing\": 1}")));
+        assertTrue(unknown.getMessage().contains("unknown palette missing"), unknown.getMessage());
+        assertThrows(
+                IllegalStateException.class,
+                () -> StructurePalettes.parse(tableWithPaletteChoice("{}")));
+    }
+
+    @Example
     void fortressWindowsUseNonflammableBars() {
         for (ResourceKey<Biome> biome : List.of(Biomes.BADLANDS, Biomes.JUNGLE, Biomes.SWAMP)) {
             assertTrue(
@@ -391,9 +488,39 @@ class StructurePalettesTest {
                 DimensionStructureVariants.of(variant), BIOMES.getOrThrow(biome));
     }
 
+    private static List<StructurePalettes.Palette> palettes(
+            final String variant, final ResourceKey<Biome> biome) {
+        return StructurePalettes.palettes(
+                DimensionStructureVariants.of(variant), BIOMES.getOrThrow(biome));
+    }
+
     private static boolean hasRule(final String variant, final ResourceKey<Biome> biome) {
         return StructurePalettes.hasRule(
                 DimensionStructureVariants.of(variant), BIOMES.getOrThrow(biome));
+    }
+
+    private static JsonObject tableWithPaletteChoice(final String choices) {
+        return JsonParser.parseString(
+                        """
+                        {
+                          "role_sets": {"fortress": {"minecraft:nether_bricks": "wall"}},
+                          "palettes": {
+                            "stone": {"blocks": {"wall": "minecraft:stone_bricks"}},
+                            "mossy": {"blocks": {"wall": "minecraft:mossy_cobblestone"}}
+                          },
+                          "structures": {
+                            "fortress_test": {
+                              "roles": "fortress",
+                              "default": "stone",
+                              "biomes": [
+                                {"match": ["minecraft:plains"], "palette": %s}
+                              ]
+                            }
+                          }
+                        }
+                        """
+                                .formatted(choices))
+                .getAsJsonObject();
     }
 
     private static JsonObject table(final String brick, final boolean withDefault) {

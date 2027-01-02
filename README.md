@@ -4,7 +4,7 @@ DimensionStructureVariants is a server-side Fabric and NeoForge mod for Minecraf
 
 ## Features
 
-- **Nether fortress in the Overworld**: built from the materials of the biome it stands in, such as stone bricks in green biomes, sandstone in deserts, mud bricks in swamps, packed ice in snowy biomes and prismarine in oceans
+- **Nether fortress in the Overworld**: built from the materials of the biome it stands in, such as stone bricks in green biomes, sandstone in deserts, mud bricks in swamps, packed ice in snowy biomes, white or red mushroom blocks in mushroom fields and prismarine in oceans
 - **Bastion remnant in the Overworld**: oceans only, resting on the sea floor, in prismarine in temperate and cold oceans, sandstone and coral in warm oceans and stone and ice in frozen oceans, with lava turned into water
 - **End city in the Overworld**: oceans other than warm ones, where the city and its ship move together so the ship floats with its keel 3 blocks under the water, and a layout that cannot fit above the seabed is not generated
 - **Plains village in the Nether**: one family of blocks per Nether biome, placed one block above the Nether's surface on a wandering patch of the biome's ground, with water turned into lava
@@ -12,7 +12,7 @@ DimensionStructureVariants is a server-side Fabric and NeoForge mod for Minecraf
 - **Plains village in the End**: outer End islands only, with end-stone foundations and paths, purpur roofs and pillars, magenta glazing and end rods
 - **Bastion remnant in the End**: outer End islands only, with end stone, end stone bricks and purpur, and lava turned into solid purpur
 - **Nether fortress in the End**: outer End islands only, in end stone bricks, including downward supports, stairs and walls
-- **Biome palettes**: every variant swaps vanilla blocks for the materials of its biome, with one palette per structure and biome and a default palette for any other biome, including biomes a datapack adds
+- **Biome palettes**: every variant swaps vanilla blocks for the materials of its biome, with one palette per structure and biome (or a weighted choice between palettes, as for the white and red mushroom fortresses) and a default palette for any other biome, including biomes a datapack adds
 - **Biome loot**: every chest a variant places holds the loot table of its palette, so an ocean fortress holds prismarine, nautilus shells and the heart of the sea instead of nether wart
 - **Biome mobs**: the throne room and bastion spawners and mobs come from the biome's natural monster list, and a biome with no monster gets none
 - **Three spread sets**: the variants use three independent random-spread structure sets, so they generate alongside vanilla structures and do not replace them

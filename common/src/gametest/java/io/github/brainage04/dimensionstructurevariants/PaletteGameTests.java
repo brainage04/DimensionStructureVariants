@@ -318,16 +318,29 @@ public final class PaletteGameTests {
                         Biomes.WARM_OCEAN,
                         Biomes.OCEAN,
                         Biomes.FROZEN_OCEAN)) {
-            helper.assertTrue(
-                    !palette(helper, "fortress_overworld", biome)
-                            .targets()
-                            .contains(Blocks.NETHER_BRICKS.defaultBlockState()),
-                    "The Overworld fortress must not keep vanilla nether brick in "
-                            + biome.identifier());
+            for (StructurePalettes.Palette palette :
+                    palettes(helper, "fortress_overworld", biome)) {
+                helper.assertTrue(
+                        !palette.targets().contains(Blocks.NETHER_BRICKS.defaultBlockState()),
+                        "The Overworld fortress must not keep vanilla nether brick in "
+                                + biome.identifier());
+            }
         }
         assertMain(helper, "fortress_overworld", Biomes.PLAINS, Blocks.STONE_BRICKS);
         assertMain(helper, "fortress_overworld", Biomes.DESERT, Blocks.SANDSTONE);
         assertMain(helper, "fortress_overworld", Biomes.OCEAN, Blocks.PRISMARINE_BRICKS);
+        assertMain(
+                helper,
+                "fortress_overworld",
+                Biomes.MUSHROOM_FIELDS,
+                "fortress_mushroom_white",
+                Blocks.MUSHROOM_STEM);
+        assertMain(
+                helper,
+                "fortress_overworld",
+                Biomes.MUSHROOM_FIELDS,
+                "fortress_mushroom_red",
+                Blocks.RED_MUSHROOM_BLOCK);
         helper.succeed();
     }
 
@@ -533,111 +546,212 @@ public final class PaletteGameTests {
                             + walls);
         }
         for (ResourceKey<Biome> biome : FORTRESS_BIOMES) {
-            final StructurePalettes.Palette palette = palette(helper, "fortress_overworld", biome);
-            final BlockState window = palette.remap(fence, BlockPos.ZERO);
-            helper.assertTrue(
-                    !(window.getBlock() instanceof WallBlock) && !window.isSolidRender(),
-                    "fortress_overworld in "
-                            + biome.identifier()
-                            + " must fill its windows with a see-through block, got "
-                            + window);
+            for (StructurePalettes.Palette palette :
+                    palettes(helper, "fortress_overworld", biome)) {
+                final BlockState window = palette.remap(fence, BlockPos.ZERO);
+                helper.assertTrue(
+                        !(window.getBlock() instanceof WallBlock) && !window.isSolidRender(),
+                        "fortress_overworld in "
+                                + biome.identifier()
+                                + " ("
+                                + palette.name()
+                                + ") must fill its windows with a see-through block, got "
+                                + window);
+            }
         }
         helper.succeed();
     }
 
     /**
-     * The snowy and mushroom fortresses follow the ocean monument's design: one main block for the
-     * walls, and one accent block in the pieces the palette names. The monument gives its three
-     * prismarines one role each ({@code OceanMonumentPieces.java:1417-1419}) and uses dark
-     * prismarine as trim in about half its room types rather than in a share of every wall.
+     * The snowy fortress follows the ocean monument's design: one main block for the walls, and one
+     * accent block in the pieces the palette names. The monument gives its three prismarines one
+     * role each ({@code OceanMonumentPieces.java:1417-1419}) and uses dark prismarine as trim in
+     * about half its room types rather than in a share of every wall.
      */
     @ServerGameTest
     public static void accentPiecesWearTheAccentBlock(final GameTestHelper helper) {
         final BlockState brick = Blocks.NETHER_BRICKS.defaultBlockState();
-        for (ResourceKey<Biome> biome : List.of(Biomes.SNOWY_PLAINS, Biomes.MUSHROOM_FIELDS)) {
-            final boolean snowy = biome == Biomes.SNOWY_PLAINS;
-            final Block expectedMain = snowy ? Blocks.PACKED_ICE : Blocks.RED_MUSHROOM_BLOCK;
-            final Block expectedAccent = snowy ? Blocks.BLUE_ICE : Blocks.MUSHROOM_STEM;
-            final StructurePalettes.Palette palette = palette(helper, "fortress_overworld", biome);
-            final StructurePalettes.Accent accent = palette.accent();
-            helper.assertTrue(
-                    accent != null,
-                    "fortress_overworld in " + biome.identifier() + " must name an accent");
-            final BlockState main = palette.choiceFor(brick).main();
-            helper.assertTrue(
-                    main.is(expectedMain),
-                    "fortress_overworld in "
-                            + biome.identifier()
-                            + " must build its walls of "
-                            + expectedMain
-                            + ", got "
-                            + main);
-            BlockState accentBlock = null;
-            for (Identifier piece : accent.pieces()) {
-                final Identifier previous = StructurePalettes.pushPiece(piece);
-                try {
-                    final BlockState block = palette.choiceFor(brick).main();
-                    if (accentBlock == null) {
-                        accentBlock = block;
-                    }
-                    helper.assertTrue(
-                            block == accentBlock,
-                            "fortress_overworld in "
-                                    + biome.identifier()
-                                    + " must give every accent piece the same block, got "
-                                    + block
-                                    + " in "
-                                    + piece
-                                    + " and "
-                                    + accentBlock);
-                } finally {
-                    StructurePalettes.restorePiece(previous);
+        final Block expectedMain = Blocks.PACKED_ICE;
+        final Block expectedAccent = Blocks.BLUE_ICE;
+        final ResourceKey<Biome> biome = Biomes.SNOWY_PLAINS;
+        final StructurePalettes.Palette palette = palette(helper, "fortress_overworld", biome);
+        final StructurePalettes.Accent accent = palette.accent();
+        helper.assertTrue(
+                accent != null,
+                "fortress_overworld in " + biome.identifier() + " must name an accent");
+        final BlockState main = palette.choiceFor(brick).main();
+        helper.assertTrue(
+                main.is(expectedMain),
+                "fortress_overworld in "
+                        + biome.identifier()
+                        + " must build its walls of "
+                        + expectedMain
+                        + ", got "
+                        + main);
+        BlockState accentBlock = null;
+        for (Identifier piece : accent.pieces()) {
+            final Identifier previous = StructurePalettes.pushPiece(piece);
+            try {
+                final BlockState block = palette.choiceFor(brick).main();
+                if (accentBlock == null) {
+                    accentBlock = block;
                 }
-            }
-            helper.assertTrue(
-                    accentBlock != null && accentBlock.is(expectedAccent),
-                    "fortress_overworld in "
-                            + biome.identifier()
-                            + " must give its accent pieces "
-                            + expectedAccent
-                            + ", got "
-                            + accentBlock);
-            final BlockState fence = Blocks.NETHER_BRICK_FENCE.defaultBlockState();
-            final Block expectedWindow = snowy ? Blocks.ICE : Blocks.STAINED_GLASS_PANE.red();
-            final Block expectedRail =
-                    snowy ? Blocks.PACKED_ICE : Blocks.STAINED_GLASS_PANE.white();
-            helper.assertTrue(
-                    palette.remap(fence, BlockPos.ZERO).is(expectedWindow),
-                    "fortress_overworld in "
-                            + biome.identifier()
-                            + " must fill its windows with "
-                            + expectedWindow);
-            final Identifier railPiece = accent.pieces().iterator().next();
-            final Identifier beforeRail = StructurePalettes.pushPiece(railPiece);
-            try {
                 helper.assertTrue(
-                        palette.remap(fence, BlockPos.ZERO).is(expectedRail),
+                        block == accentBlock,
                         "fortress_overworld in "
                                 + biome.identifier()
-                                + " must put "
-                                + expectedRail
-                                + " in the rails of "
-                                + railPiece);
-            } finally {
-                StructurePalettes.restorePiece(beforeRail);
-            }
-            final Identifier previous =
-                    StructurePalettes.pushPiece(Identifier.withDefaultNamespace("neccs"));
-            try {
-                helper.assertTrue(
-                        palette.choiceFor(brick).main() == main,
-                        "fortress_overworld in "
-                                + biome.identifier()
-                                + " must keep the main block in a piece it does not name");
+                                + " must give every accent piece the same block, got "
+                                + block
+                                + " in "
+                                + piece
+                                + " and "
+                                + accentBlock);
             } finally {
                 StructurePalettes.restorePiece(previous);
             }
         }
+        helper.assertTrue(
+                accentBlock != null && accentBlock.is(expectedAccent),
+                "fortress_overworld in "
+                        + biome.identifier()
+                        + " must give its accent pieces "
+                        + expectedAccent
+                        + ", got "
+                        + accentBlock);
+        final BlockState fence = Blocks.NETHER_BRICK_FENCE.defaultBlockState();
+        final Block expectedWindow = Blocks.ICE;
+        final Block expectedRail = Blocks.PACKED_ICE;
+        helper.assertTrue(
+                palette.remap(fence, BlockPos.ZERO).is(expectedWindow),
+                "fortress_overworld in "
+                        + biome.identifier()
+                        + " must fill its windows with "
+                        + expectedWindow);
+        final Identifier railPiece = accent.pieces().iterator().next();
+        final Identifier beforeRail = StructurePalettes.pushPiece(railPiece);
+        try {
+            helper.assertTrue(
+                    palette.remap(fence, BlockPos.ZERO).is(expectedRail),
+                    "fortress_overworld in "
+                            + biome.identifier()
+                            + " must put "
+                            + expectedRail
+                            + " in the rails of "
+                            + railPiece);
+        } finally {
+            StructurePalettes.restorePiece(beforeRail);
+        }
+        final Identifier previous =
+                StructurePalettes.pushPiece(Identifier.withDefaultNamespace("neccs"));
+        try {
+            helper.assertTrue(
+                    palette.choiceFor(brick).main() == main,
+                    "fortress_overworld in "
+                            + biome.identifier()
+                            + " must keep the main block in a piece it does not name");
+        } finally {
+            StructurePalettes.restorePiece(previous);
+        }
+        helper.succeed();
+    }
+
+    /**
+     * The mushroom fields pick one of two whole palettes per fortress: all pale, with mushroom-stem
+     * walls and pale oak trim, or all red, with red mushroom-block walls and red nether-brick trim.
+     * Neither mixes red with white or brown mushroom blocks.
+     */
+    @ServerGameTest
+    public static void mushroomFortressesKeepTheirColours(final GameTestHelper helper) {
+        final List<StructurePalettes.Palette> mushroom =
+                palettes(helper, "fortress_overworld", Biomes.MUSHROOM_FIELDS);
+        helper.assertTrue(
+                mushroom.stream()
+                        .map(StructurePalettes.Palette::name)
+                        .toList()
+                        .equals(List.of("fortress_mushroom_white", "fortress_mushroom_red")),
+                "The mushroom fields must offer a white and a red fortress palette, got "
+                        + mushroom.stream().map(StructurePalettes.Palette::name).toList());
+        final StructurePalettes.Palette white = mushroom.getFirst();
+        final StructurePalettes.Palette red = mushroom.getLast();
+        final BlockState brick = Blocks.NETHER_BRICKS.defaultBlockState();
+        final BlockState fence = Blocks.NETHER_BRICK_FENCE.defaultBlockState();
+        final BlockState magma = Blocks.MAGMA_BLOCK.defaultBlockState();
+        helper.assertTrue(
+                white.choiceFor(brick).main().is(Blocks.MUSHROOM_STEM),
+                "The white mushroom fortress must build of mushroom stems");
+        helper.assertTrue(
+                white.choiceFor(Blocks.NETHER_BRICK_STAIRS.defaultBlockState())
+                        .main()
+                        .is(Blocks.PALE_OAK_STAIRS),
+                "The white mushroom fortress must use pale oak stairs");
+        helper.assertTrue(
+                white.choiceFor(Blocks.NETHER_BRICK_SLAB.defaultBlockState())
+                        .main()
+                        .is(Blocks.PALE_OAK_SLAB),
+                "The white mushroom fortress must use pale oak slabs");
+        helper.assertTrue(
+                white.choiceFor(magma).main().is(Blocks.PALE_OAK_PLANKS),
+                "The white mushroom fortress must use pale oak trim");
+        helper.assertTrue(
+                white.remap(fence, BlockPos.ZERO).is(Blocks.STAINED_GLASS_PANE.white()),
+                "The white mushroom fortress must fill its windows with white stained glass panes");
+        helper.assertTrue(
+                red.choiceFor(brick).main().is(Blocks.RED_MUSHROOM_BLOCK),
+                "The red mushroom fortress must build of red mushroom blocks");
+        helper.assertTrue(
+                red.choiceFor(Blocks.NETHER_BRICK_STAIRS.defaultBlockState())
+                        .main()
+                        .is(Blocks.RED_NETHER_BRICK_STAIRS),
+                "The red mushroom fortress must use red nether brick stairs");
+        helper.assertTrue(
+                red.choiceFor(Blocks.NETHER_BRICK_SLAB.defaultBlockState())
+                        .main()
+                        .is(Blocks.RED_NETHER_BRICK_SLAB),
+                "The red mushroom fortress must use red nether brick slabs");
+        helper.assertTrue(
+                red.choiceFor(magma).main().is(Blocks.RED_NETHER_BRICKS),
+                "The red mushroom fortress must use red nether brick trim");
+        helper.assertTrue(
+                red.remap(fence, BlockPos.ZERO).is(Blocks.STAINED_GLASS_PANE.red()),
+                "The red mushroom fortress must fill its windows with red stained glass panes");
+        for (BlockState target : white.targets()) {
+            final String path = BuiltInRegistries.BLOCK.getKey(target.getBlock()).getPath();
+            helper.assertTrue(
+                    !path.contains("red_mushroom")
+                            && !path.contains("red_nether_brick")
+                            && !path.startsWith("red_stained_glass")
+                            && !path.equals("brown_mushroom_block"),
+                    "The white mushroom fortress must use no red or brown mushroom block, got "
+                            + path);
+        }
+        for (BlockState target : red.targets()) {
+            final String path = BuiltInRegistries.BLOCK.getKey(target.getBlock()).getPath();
+            helper.assertTrue(
+                    !path.equals("mushroom_stem")
+                            && !path.equals("brown_mushroom_block")
+                            && !path.equals("brown_mushroom")
+                            && !path.startsWith("white_stained_glass")
+                            && !path.startsWith("pale_"),
+                    "The red mushroom fortress must use no white, brown or pale block, got "
+                            + path);
+        }
+        final Holder<Biome> biome =
+                helper.getLevel()
+                        .registryAccess()
+                        .lookupOrThrow(Registries.BIOME)
+                        .getOrThrow(Biomes.MUSHROOM_FIELDS);
+        final Set<String> selected = new HashSet<>();
+        for (long seed = 0; seed < 128; seed++) {
+            selected.add(
+                    StructurePalettes.palette(
+                                    DimensionStructureVariants.of("fortress_overworld"),
+                                    biome,
+                                    seed)
+                            .name());
+        }
+        helper.assertTrue(
+                selected.equals(Set.of("fortress_mushroom_white", "fortress_mushroom_red")),
+                "Both mushroom fortress palettes must be selectable, got " + selected);
         helper.succeed();
     }
 
@@ -687,6 +801,14 @@ public final class PaletteGameTests {
                 Blocks.DARK_PRISMARINE_SLAB,
                 0);
         assertRareShare(helper, "ocean fill", ocean, fill, Blocks.DARK_PRISMARINE, 0);
+        for (BlockState target : ocean.targets()) {
+            helper.assertTrue(
+                    !BuiltInRegistries.BLOCK
+                            .getKey(target.getBlock())
+                            .getPath()
+                            .contains("dark_prismarine"),
+                    "The ocean fortress must use no dark prismarine, got " + target);
+        }
         oceanFloorsFollowGeometry(helper);
         templateDetailsFollowPalettes(helper);
         templateSurfacesRespectRoofsAndChunkOrder(helper);
@@ -801,8 +923,7 @@ public final class PaletteGameTests {
     private static void oceanFloorsFollowGeometry(final GameTestHelper helper) {
         final ServerLevel level = helper.getLevel();
         final BlockPos origin = helper.absolutePos(new BlockPos(1, 2, 1));
-        for (String variant :
-                List.of("fortress_overworld", "bastion_overworld", "end_city_overworld")) {
+        for (String variant : List.of("bastion_overworld", "end_city_overworld")) {
             final StructurePalettes.Palette palette = palette(helper, variant, Biomes.OCEAN);
             final StructurePalettes.Palette previous = StructurePalettes.push(palette);
             final StructurePalettes.SurfaceWrites previousSurfaces =
@@ -1060,15 +1181,20 @@ public final class PaletteGameTests {
                 helper.assertTrue(
                         forward.equals(result), "Fortress floors must not depend on chunk order");
             }
+            final BlockState deck = level.getBlockState(origin.offset(2, 4, 8));
             helper.assertTrue(
-                    level.getBlockState(origin.offset(2, 4, 8)).is(Blocks.DARK_PRISMARINE),
-                    "The fortress bridge's actual nether-brick deck must become dark prismarine");
+                    deck.is(Blocks.PRISMARINE) || deck.is(Blocks.PRISMARINE_BRICKS),
+                    "The fortress bridge's actual nether-brick deck must become prismarine or"
+                            + " prismarine bricks, got "
+                            + deck);
             helper.assertTrue(
-                    !level.getBlockState(origin.offset(0, 5, 8)).is(Blocks.DARK_PRISMARINE),
-                    "The fortress bridge's raised rail must stay light");
-            helper.assertTrue(
-                    !level.getBlockState(origin.offset(2, 3, 8)).is(Blocks.DARK_PRISMARINE),
-                    "The fortress bridge's buried supports must stay light");
+                    result.stream()
+                            .noneMatch(
+                                    state ->
+                                            state.is(Blocks.DARK_PRISMARINE)
+                                                    || state.is(Blocks.DARK_PRISMARINE_STAIRS)
+                                                    || state.is(Blocks.DARK_PRISMARINE_SLAB)),
+                    "The prismarine fortress must place no dark prismarine");
         }
     }
 
@@ -1418,63 +1544,86 @@ public final class PaletteGameTests {
         int x = FIRST_PALETTE_CHUNK_X;
         for (StructureVariantCatalog.Variant variant : StructureVariantCatalog.VARIANTS) {
             final Identifier id = variant.structure().identifier();
+            final Structure structure = structures.getOrThrow(variant.structure()).value();
             final Set<StructurePalettes.Palette> palettes = new HashSet<>();
-            for (Holder<Biome> biome :
-                    structures.getOrThrow(variant.structure()).value().biomes()) {
-                palettes.add(StructurePalettes.palette(id, biome));
+            final List<Holder<Biome>> biomes = new ArrayList<>();
+            for (Holder<Biome> biome : structure.biomes()) {
+                biomes.add(biome);
+                palettes.addAll(StructurePalettes.palettes(id, biome));
             }
             final Set<StructurePalettes.Palette> placed = new HashSet<>();
-            for (Holder<Biome> biome :
-                    structures.getOrThrow(variant.structure()).value().biomes()) {
-                final StructurePalettes.Palette palette = StructurePalettes.palette(id, biome);
-                if (!placed.add(palette)) {
-                    continue;
-                }
-                final StructureStart start =
-                        LootAndMobGameTests.startOf(
-                                helper, level, id.getPath(), new ChunkPos(x, PALETTE_CHUNK_Z));
-                x += PALETTE_CHUNK_SPACING;
-                final StructureStart vanilla =
-                        new StructureStart(
-                                structures.getOrThrow(vanillaStructure(id.getPath())).value(),
-                                start.getChunkPos(),
-                                0,
-                                new PiecesContainer(start.getPieces()));
-                final BoundingBox box = start.getBoundingBox();
-                final List<ChunkPos> chunks = chunks(box);
-                for (ChunkPos chunk : chunks) {
-                    level.setChunkForced(chunk.x(), chunk.z(), true);
-                    level.getChunk(chunk.x(), chunk.z());
-                }
-                fillBiome(helper, level, box, biome.unwrapKey().orElseThrow());
-                for (ChunkPos chunk : chunks) {
-                    place(level, vanilla, chunk);
-                }
-                final Map<BlockPos, BlockState> replaced = replacedBlocks(level, box, palette);
-                helper.assertTrue(
-                        StructurePalettes.palette(
+            for (Holder<Biome> biome : biomes) {
+                for (StructurePalettes.Palette palette : StructurePalettes.palettes(id, biome)) {
+                    if (!placed.add(palette)) {
+                        continue;
+                    }
+                    StructureStart start = null;
+                    for (int attempt = 0; attempt < 64 && start == null; attempt++) {
+                        final StructureStart candidate =
+                                LootAndMobGameTests.startOf(
+                                        helper,
                                         level,
-                                        structures.getOrThrow(variant.structure()).value(),
-                                        box.getCenter())
-                                == palette,
-                        id + " in " + biome.getRegisteredName() + " gets another biome's palette");
-                for (ChunkPos chunk : chunks) {
-                    place(level, start, chunk);
-                }
-                final Map<StructurePalettes.Palette, Integer> matches =
-                        matches(level, palettes, replaced);
-                final int own = matches.getOrDefault(palette, 0);
-                helper.assertTrue(
-                        own > 0,
-                        id + " in " + biome.getRegisteredName() + " looks like the vanilla one");
-                for (StructurePalettes.Palette other : palettes) {
+                                        id.getPath(),
+                                        new ChunkPos(x, PALETTE_CHUNK_Z));
+                        x += PALETTE_CHUNK_SPACING;
+                        if (StructurePalettes.palette(
+                                        id, biome, candidate.getBoundingBox().getCenter().asLong())
+                                == palette) {
+                            start = candidate;
+                        }
+                    }
                     helper.assertTrue(
-                            other.states().equals(palette.states())
-                                    || matches.getOrDefault(other, 0) < own,
-                            id + " in " + biome.getRegisteredName() + " wears another palette");
-                }
-                for (ChunkPos chunk : chunks) {
-                    level.setChunkForced(chunk.x(), chunk.z(), false);
+                            start != null,
+                            id
+                                    + " in "
+                                    + biome.getRegisteredName()
+                                    + " cannot select palette "
+                                    + palette.name());
+                    final StructureStart vanilla =
+                            new StructureStart(
+                                    structures.getOrThrow(vanillaStructure(id.getPath())).value(),
+                                    start.getChunkPos(),
+                                    0,
+                                    new PiecesContainer(start.getPieces()));
+                    final BoundingBox box = start.getBoundingBox();
+                    final List<ChunkPos> chunks = chunks(box);
+                    for (ChunkPos chunk : chunks) {
+                        level.setChunkForced(chunk.x(), chunk.z(), true);
+                        level.getChunk(chunk.x(), chunk.z());
+                    }
+                    fillBiome(helper, level, box, biome.unwrapKey().orElseThrow());
+                    for (ChunkPos chunk : chunks) {
+                        place(level, vanilla, chunk);
+                    }
+                    final Map<BlockPos, BlockState> replaced = replacedBlocks(level, box, palette);
+                    helper.assertTrue(
+                            StructurePalettes.palette(level, structure, box.getCenter()) == palette,
+                            id
+                                    + " in "
+                                    + biome.getRegisteredName()
+                                    + " gets another palette than "
+                                    + palette.name());
+                    for (ChunkPos chunk : chunks) {
+                        place(level, start, chunk);
+                    }
+                    final Map<StructurePalettes.Palette, Integer> matches =
+                            matches(level, palettes, replaced);
+                    final int own = matches.getOrDefault(palette, 0);
+                    helper.assertTrue(
+                            own > 0,
+                            id
+                                    + " in "
+                                    + biome.getRegisteredName()
+                                    + " looks like the vanilla one");
+                    for (StructurePalettes.Palette other : palettes) {
+                        helper.assertTrue(
+                                other.states().equals(palette.states())
+                                        || matches.getOrDefault(other, 0) < own,
+                                id + " in " + biome.getRegisteredName() + " wears " + other.name());
+                    }
+                    for (ChunkPos chunk : chunks) {
+                        level.setChunkForced(chunk.x(), chunk.z(), false);
+                    }
                 }
             }
         }
@@ -1832,11 +1981,29 @@ public final class PaletteGameTests {
             final String id,
             final ResourceKey<Biome> biome,
             final Block expected) {
+        assertMain(helper, id, biome, null, expected);
+    }
+
+    private static void assertMain(
+            final GameTestHelper helper,
+            final String id,
+            final ResourceKey<Biome> biome,
+            final String paletteName,
+            final Block expected) {
+        final StructurePalettes.Palette palette =
+                paletteName == null
+                        ? palette(helper, id, biome)
+                        : palette(helper, id, biome, paletteName);
         final StructurePalettes.Choice choice =
-                palette(helper, id, biome).choiceFor(Blocks.NETHER_BRICKS.defaultBlockState());
+                palette.choiceFor(Blocks.NETHER_BRICKS.defaultBlockState());
         helper.assertTrue(
                 choice != null && choice.main().is(expected),
-                id + " in " + biome.identifier() + " must build mainly of " + expected);
+                id
+                        + " in "
+                        + biome.identifier()
+                        + (paletteName == null ? "" : " (" + paletteName + ")")
+                        + " must build mainly of "
+                        + expected);
     }
 
     /** What the plains fortress puts in place of nether bricks. */
@@ -1861,18 +2028,20 @@ public final class PaletteGameTests {
                 id + " must lay " + expected + " as the ground in " + biome.identifier());
     }
 
-    /** Asserts that every named biome answers with a palette of its own. */
+    /** Asserts that every named biome answers with palettes of its own. */
     private static void assertDistinctPalettes(
             final GameTestHelper helper, final String id, final List<ResourceKey<Biome>> biomes) {
         final Set<Set<BlockState>> seen = new HashSet<>();
         for (ResourceKey<Biome> biome : biomes) {
-            final Set<BlockState> targets = palette(helper, id, biome).targets();
-            helper.assertTrue(
-                    seen.add(targets),
-                    id
-                            + " uses the same palette in "
-                            + biome.identifier()
-                            + " as in another biome");
+            for (StructurePalettes.Palette palette : palettes(helper, id, biome)) {
+                final Set<BlockState> targets = palette.targets();
+                helper.assertTrue(
+                        seen.add(targets),
+                        id
+                                + " uses the same palette in "
+                                + biome.identifier()
+                                + " as in another biome");
+            }
         }
     }
 
@@ -1921,6 +2090,34 @@ public final class PaletteGameTests {
                 StructurePalettes.palette(DimensionStructureVariants.of(id), holder);
         helper.assertTrue(palette != null, id + " has no palette in " + biome.identifier());
         return palette;
+    }
+
+    private static StructurePalettes.Palette palette(
+            final GameTestHelper helper,
+            final String id,
+            final ResourceKey<Biome> biome,
+            final String name) {
+        return palettes(helper, id, biome).stream()
+                .filter(candidate -> candidate.name().equals(name))
+                .findFirst()
+                .orElseThrow(
+                        () ->
+                                new AssertionError(
+                                        id
+                                                + " has no palette "
+                                                + name
+                                                + " in "
+                                                + biome.identifier()));
+    }
+
+    private static List<StructurePalettes.Palette> palettes(
+            final GameTestHelper helper, final String id, final ResourceKey<Biome> biome) {
+        final Holder<Biome> holder =
+                helper.getLevel()
+                        .registryAccess()
+                        .lookupOrThrow(Registries.BIOME)
+                        .getOrThrow(biome);
+        return StructurePalettes.palettes(DimensionStructureVariants.of(id), holder);
     }
 
     private static Structure structure(final GameTestHelper helper, final Identifier id) {
