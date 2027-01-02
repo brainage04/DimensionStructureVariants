@@ -77,7 +77,7 @@ public final class StructurePalettes {
         if (id == null || !id.getNamespace().equals(DimensionStructureVariants.MOD_ID)) {
             return null;
         }
-        return palette(id, biome(level, pos));
+        return palette(id, biome(level, pos), pos.asLong());
     }
 
     // WorldGenRegion throws beyond one chunk from its centre (WorldGenRegion.java:131-158), so
@@ -96,7 +96,31 @@ public final class StructurePalettes {
         if (rules == null) {
             return null;
         }
-        final String palette = rules.paletteFor(biome);
+        return compiled(id, rules.firstPaletteFor(biome), rules);
+    }
+
+    public static @Nullable Palette palette(
+            final Identifier id, final Holder<Biome> biome, final long seed) {
+        final Rules rules = rules(id);
+        if (rules == null) {
+            return null;
+        }
+        return compiled(id, rules.paletteFor(biome, seed), rules);
+    }
+
+    public static List<Palette> palettes(final Identifier id, final Holder<Biome> biome) {
+        final Rules rules = rules(id);
+        if (rules == null) {
+            return List.of();
+        }
+        final List<Palette> result = new ArrayList<>();
+        for (String palette : rules.paletteNamesFor(biome)) {
+            result.add(compiled(id, palette, rules));
+        }
+        return List.copyOf(result);
+    }
+
+    private static Palette compiled(final Identifier id, final String palette, final Rules rules) {
         return COMPILED.computeIfAbsent(
                 id.getPath() + "|" + palette,
                 key -> compile(rules.roles(), palette, rules.biomeMonsters()));
@@ -352,6 +376,7 @@ public final class StructurePalettes {
     }
 
     public record Palette(
+            String name,
             Map<BlockState, Choice> states,
             Map<BlockState, BlockState> walkSurfaces,
             @Nullable Choice ground,
@@ -534,20 +559,35 @@ public final class StructurePalettes {
         }
     }
 
-    private record Rule(List<Predicate<Holder<Biome>>> match, String palette) {}
+    private record Rule(
+            List<Predicate<Holder<Biome>>> match, List<String> palettes, WeightedPick pick) {
+        String paletteAt(final long seed) {
+            return this.palettes.get(this.pick.index(seed));
+        }
+    }
 
     private record Rules(String roles, List<Rule> biomes, String fallback, boolean biomeMonsters) {
-        String paletteFor(final Holder<Biome> biome) {
-            final String palette = this.ruleFor(biome);
-            return palette == null ? this.fallback : palette;
+        String paletteFor(final Holder<Biome> biome, final long seed) {
+            final Rule rule = this.ruleFor(biome);
+            return rule == null ? this.fallback : rule.paletteAt(seed);
+        }
+
+        String firstPaletteFor(final Holder<Biome> biome) {
+            final Rule rule = this.ruleFor(biome);
+            return rule == null ? this.fallback : rule.palettes().getFirst();
+        }
+
+        List<String> paletteNamesFor(final Holder<Biome> biome) {
+            final Rule rule = this.ruleFor(biome);
+            return rule == null ? List.of(this.fallback) : rule.palettes();
         }
 
         @Nullable
-        String ruleFor(final Holder<Biome> biome) {
+        Rule ruleFor(final Holder<Biome> biome) {
             for (Rule rule : this.biomes) {
                 for (Predicate<Holder<Biome>> match : rule.match()) {
                     if (match.test(biome)) {
-                        return rule.palette();
+                        return rule;
                     }
                 }
             }
@@ -632,9 +672,46 @@ public final class StructurePalettes {
                 for (JsonElement biome : rule.getAsJsonArray("match")) {
                     match.add(matcher(biome.getAsString()));
                 }
-                final String palette = rule.get("palette").getAsString();
-                checkPalette(entry.getKey(), roleSets.get(roles), palette, palettes);
-                biomes.add(new Rule(List.copyOf(match), palette));
+                if (!rule.has("palette")) {
+                    throw new IllegalStateException(
+                            entry.getKey() + " names no palette for a biome");
+                }
+                final Map<String, Integer> choices = new LinkedHashMap<>();
+                final JsonElement elementPalette = rule.get("palette");
+                if (elementPalette.isJsonPrimitive()) {
+                    choices.put(elementPalette.getAsString(), 1);
+                } else if (elementPalette.isJsonObject()) {
+                    for (Map.Entry<String, JsonElement> choice :
+                            elementPalette.getAsJsonObject().entrySet()) {
+                        final int weight = choice.getValue().getAsInt();
+                        if (weight <= 0) {
+                            throw new IllegalStateException(
+                                    entry.getKey()
+                                            + " gives palette "
+                                            + choice.getKey()
+                                            + " the weight "
+                                            + weight);
+                        }
+                        choices.put(choice.getKey(), weight);
+                    }
+                    if (choices.isEmpty()) {
+                        throw new IllegalStateException(
+                                entry.getKey() + " names an empty palette choice");
+                    }
+                } else {
+                    throw new IllegalStateException(
+                            entry.getKey() + " names an invalid palette choice");
+                }
+                for (String palette : choices.keySet()) {
+                    checkPalette(entry.getKey(), roleSets.get(roles), palette, palettes);
+                }
+                final int[] weights =
+                        choices.values().stream().mapToInt(Integer::intValue).toArray();
+                biomes.add(
+                        new Rule(
+                                List.copyOf(match),
+                                List.copyOf(choices.keySet()),
+                                new WeightedPick(weights)));
             }
             if (!object.has("default")) {
                 throw new IllegalStateException(entry.getKey() + " names no default palette");
@@ -900,6 +977,7 @@ public final class StructurePalettes {
             accent = new Accent(spec.pieces(), Collections.unmodifiableMap(accentStates));
         }
         return new Palette(
+                paletteName,
                 Collections.unmodifiableMap(states),
                 Collections.unmodifiableMap(walkSurfaces),
                 ground,

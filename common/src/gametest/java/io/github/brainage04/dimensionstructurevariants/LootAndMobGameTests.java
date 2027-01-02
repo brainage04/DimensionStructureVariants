@@ -63,7 +63,11 @@ public final class LootAndMobGameTests {
                     new Case("fortress_overworld", Biomes.JUNGLE, "fortress_jungle"),
                     new Case("fortress_overworld", Biomes.SWAMP, "fortress_swamp"),
                     new Case("fortress_overworld", Biomes.SNOWY_PLAINS, "fortress_snowy"),
-                    new Case("fortress_overworld", Biomes.MUSHROOM_FIELDS, "fortress_mushroom"),
+                    new Case(
+                            "fortress_overworld",
+                            Biomes.MUSHROOM_FIELDS,
+                            "fortress_mushroom_white"),
+                    new Case("fortress_overworld", Biomes.MUSHROOM_FIELDS, "fortress_mushroom_red"),
                     new Case("fortress_overworld", Biomes.OCEAN, "fortress_ocean"),
                     new Case("fortress_overworld", Biomes.WARM_OCEAN, "fortress_ocean"),
                     new Case("fortress_overworld", Biomes.FROZEN_OCEAN, "fortress_frozen_ocean"),
@@ -137,18 +141,25 @@ public final class LootAndMobGameTests {
         final Set<ResourceKey<LootTable>> seen = new HashSet<>();
         for (Case each : CASES) {
             final StructurePalettes.Palette palette =
-                    StructurePalettes.palette(
-                            DimensionStructureVariants.of(each.variant()),
-                            biomes.getOrThrow(each.biome()));
+                    StructurePalettes.palettes(
+                                    DimensionStructureVariants.of(each.variant()),
+                                    biomes.getOrThrow(each.biome()))
+                            .stream()
+                            .filter(candidate -> candidate.name().equals(each.palette()))
+                            .findFirst()
+                            .orElse(null);
             helper.assertTrue(
-                    palette != null, each.variant() + " has no palette in " + each.biome());
+                    palette != null,
+                    each.variant() + " has no palette " + each.palette() + " in " + each.biome());
             final ResourceKey<LootTable> expected = expectedTable(each.palette());
             helper.assertTrue(
                     expected.equals(palette.lootTable()),
                     each.variant()
                             + " in "
                             + each.biome().identifier()
-                            + " must carry "
+                            + " ("
+                            + each.palette()
+                            + ") must carry "
                             + expected.identifier()
                             + ", got "
                             + palette.lootTable());

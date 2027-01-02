@@ -298,8 +298,22 @@
         ]
       }
     },
-    "fortress_mushroom": {
-      "loot": "dimensionstructurevariants:chests/fortress_mushroom",
+    "fortress_mushroom_white": {
+      "loot": "dimensionstructurevariants:chests/fortress_mushroom_white",
+      "blocks": {
+        "brick": "minecraft:mushroom_stem",
+        "brick_stairs": "minecraft:pale_oak_stairs",
+        "brick_slab": "minecraft:pale_oak_slab",
+        "brick_wall": "minecraft:white_stained_glass_pane",
+        "fill": "minecraft:mycelium",
+        "floor": "minecraft:mycelium",
+        "plant": "minecraft:brown_mushroom",
+        "liquid": "minecraft:water",
+        "accent": "minecraft:pale_oak_planks"
+      }
+    },
+    "fortress_mushroom_red": {
+      "loot": "dimensionstructurevariants:chests/fortress_mushroom_red",
       "blocks": {
         "brick": "minecraft:red_mushroom_block",
         "brick_stairs": "minecraft:red_nether_brick_stairs",
@@ -309,30 +323,11 @@
         "floor": "minecraft:mycelium",
         "plant": "minecraft:red_mushroom",
         "liquid": "minecraft:water",
-        "accent": "minecraft:mushroom_stem"
-      },
-      "piece_accent": {
-        "blocks": {
-          "brick": "minecraft:mushroom_stem",
-          "brick_wall": "minecraft:white_stained_glass_pane"
-        },
-        "pieces": [
-          "minecraft:nebs",
-          "minecraft:nebcr",
-          "minecraft:nebef"
-        ]
+        "accent": "minecraft:red_nether_bricks"
       }
     },
     "fortress_ocean": {
       "loot": "dimensionstructurevariants:chests/fortress_ocean",
-      "walk_surface": {
-        "minecraft:prismarine": "minecraft:dark_prismarine",
-        "minecraft:prismarine_bricks": "minecraft:dark_prismarine",
-        "minecraft:prismarine_stairs": "minecraft:dark_prismarine_stairs",
-        "minecraft:prismarine_brick_stairs": "minecraft:dark_prismarine_stairs",
-        "minecraft:prismarine_slab": "minecraft:dark_prismarine_slab",
-        "minecraft:prismarine_brick_slab": "minecraft:dark_prismarine_slab"
-      },
       "blocks": {
         "brick": {
           "minecraft:prismarine_bricks": 1,
@@ -930,7 +925,10 @@
           "match": [
             "minecraft:mushroom_fields"
           ],
-          "palette": "fortress_mushroom"
+          "palette": {
+            "fortress_mushroom_white": 1,
+            "fortress_mushroom_red": 1
+          }
         },
         {
           "match": [
