@@ -9,10 +9,9 @@ import java.util.OptionalInt;
 import java.util.stream.Stream;
 import net.minecraft.core.BlockPos;
 import net.minecraft.tags.FluidTags;
-import net.minecraft.world.level.NoiseColumn;
 import net.minecraft.world.level.block.Rotation;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.NoiseColumn;
 import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructurePiece;
 import net.minecraft.world.level.levelgen.structure.StructureType;
@@ -82,11 +81,13 @@ public final class EndCityAtSea extends Structure {
         for (int y = context.heightAccessor().getMaxY();
                 y >= context.heightAccessor().getMinY();
                 y--) {
-            final BlockState state = column.getBlock(y);
-            if (state.isAir()) {
+            if (column.isEmpty(y)) {
                 continue;
             }
-            return state.getFluidState().is(FluidTags.WATER)
+            if (column.isSolid(y)) {
+                return OptionalInt.empty();
+            }
+            return column.getBlock(y).getFluidState().is(FluidTags.ENTITY_FLOATABLE)
                     ? OptionalInt.of(y)
                     : OptionalInt.empty();
         }

@@ -221,7 +221,7 @@ public final class PlacementGallery {
                 final StructureStart start =
                         level.getChunk(pos.x(), pos.z(), ChunkStatus.STRUCTURE_STARTS)
                                 .getStartForStructure(structure.value());
-                if (start == null || !start.isValid()) {
+                if (start == null) {
                     continue;
                 }
                 final BlockPos centrePos = start.getBoundingBox().getCenter();
@@ -297,7 +297,7 @@ public final class PlacementGallery {
             final var chunks = level.getChunkSource();
             final int surface =
                     chunks.getGenerator()
-                            .getBaseHeight(
+                            .getFirstFreeHeight(
                                     (int) Math.floor(view.eye().x),
                                     (int) Math.floor(view.eye().z),
                                     Heightmap.Types.WORLD_SURFACE_WG,
@@ -341,7 +341,7 @@ public final class PlacementGallery {
         }
 
         private static Holder<Biome> biomeHolder(final ServerLevel level, final BlockPos pos) {
-            return level.getUncachedNoiseBiome(pos.getX() >> 2, pos.getY() >> 2, pos.getZ() >> 2);
+            return level.getUncachedBiome(pos.getX(), pos.getY(), pos.getZ());
         }
 
         private static int span(final BoundingBox box) {
@@ -359,7 +359,7 @@ public final class PlacementGallery {
                 final BlockPos pos = box.getCenter();
                 final int surface =
                         chunks.getGenerator()
-                                .getBaseHeight(
+                                .getFirstFreeHeight(
                                         pos.getX(),
                                         pos.getZ(),
                                         Heightmap.Types.WORLD_SURFACE_WG,

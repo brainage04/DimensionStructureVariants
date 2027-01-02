@@ -5,7 +5,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import io.github.brainage04.dimensionstructurevariants.SolidGround;
 import java.util.function.Predicate;
 import net.minecraft.core.Holder;
-import net.minecraft.core.RegistryAccess;
+import net.minecraft.core.HolderGetter;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
@@ -18,15 +18,16 @@ import net.minecraft.world.level.levelgen.RandomState;
 import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructureStart;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
+import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 
 @Mixin(Structure.class)
 abstract class StructureMixin {
     @WrapMethod(method = "generate")
-    private StructureStart generate$requireLevelGround(
+    private @Nullable StructureStart generate$requireLevelGround(
             final Holder<Structure> selected,
             final ResourceKey<Level> dimension,
-            final RegistryAccess registryAccess,
+            final HolderGetter.Provider registryAccess,
             final ChunkGenerator chunkGenerator,
             final BiomeSource biomeSource,
             final Climate.Sampler climateSampler,
@@ -34,7 +35,6 @@ abstract class StructureMixin {
             final StructureTemplateManager structureTemplateManager,
             final long seed,
             final ChunkPos sourceChunkPos,
-            final int references,
             final LevelHeightAccessor heightAccessor,
             final Predicate<Holder<Biome>> validBiome,
             final Operation<StructureStart> original) {
@@ -50,13 +50,12 @@ abstract class StructureMixin {
                         structureTemplateManager,
                         seed,
                         sourceChunkPos,
-                        references,
                         heightAccessor,
                         validBiome);
-        if (start.isValid()
+        if (start != null
                 && selected.is(SolidGround.REQUIRES_ISLAND_UNDER_FOOTPRINT)
                 && !SolidGround.isLevelUnder(start, chunkGenerator, heightAccessor, randomState)) {
-            return StructureStart.INVALID_START;
+            return null;
         }
         return start;
     }

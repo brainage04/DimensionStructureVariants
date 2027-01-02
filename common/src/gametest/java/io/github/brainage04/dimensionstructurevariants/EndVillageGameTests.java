@@ -174,10 +174,9 @@ public final class EndVillageGameTests {
                                             end.getStructureTemplateManager(),
                                             state.getLevelSeed(),
                                             chunk,
-                                            0,
                                             end,
                                             biome -> village.value().biomes().contains(biome));
-                    if (!start.isValid()) {
+                    if (start == null) {
                         continue;
                     }
                     final ChunkAccess origin =

@@ -143,12 +143,12 @@ public final class SolidGroundGameTests {
                 if (stub.isEmpty()) {
                     continue;
                 }
-                final StructureStart assembled =
-                        new StructureStart(
-                                structure.value(), chunk, 0, stub.get().getPiecesBuilder().build());
-                if (!assembled.isValid()) {
+                final var pieces = stub.get().getPiecesBuilder().build();
+                if (pieces == null) {
                     continue;
                 }
+                final StructureStart assembled =
+                        new StructureStart(structure.value(), chunk, 0, pieces);
                 final boolean reaches =
                         SolidGround.isLevelUnder(assembled, generator, end, randomState);
                 final StructureStart generated =
@@ -166,11 +166,10 @@ public final class SolidGroundGameTests {
                                         end.getStructureTemplateManager(),
                                         end.getSeed(),
                                         chunk,
-                                        0,
                                         end,
                                         biome -> true);
                 helper.assertTrue(
-                        generated.isValid() == reaches,
+                        (generated != null) == reaches,
                         key.identifier()
                                 + " at "
                                 + chunk

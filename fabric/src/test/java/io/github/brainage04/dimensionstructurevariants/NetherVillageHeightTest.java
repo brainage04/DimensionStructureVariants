@@ -143,7 +143,7 @@ class NetherVillageHeightTest {
         final List<Floor> floors = new ArrayList<>();
         for (long seed : SEEDS) {
             final RandomState random =
-                    RandomState.create(
+                    RandomState.createForTesting(
                             REGISTRIES.lookupOrThrow(Registries.NOISE), seed, settings.value());
             for (int x = -6000; x <= 6000; x += 375) {
                 for (int z = -6000; z <= 6000; z += 375) {

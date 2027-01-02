@@ -847,8 +847,8 @@ public final class PaletteGameTests {
                     BlockPos.betweenClosed(source.offset(4, 0, 0), source.offset(5, 0, 1))) {
                 level.setBlock(pos, topStair, 2);
             }
-            final StructureTemplate template = new StructureTemplate();
-            template.fillFromWorld(level, source, size, false, List.of());
+            final StructureTemplate template =
+                    StructureTemplate.createFromWorld(level, source, size, "", false, List.of());
             final BoundingBox area =
                     BoundingBox.fromCorners(destination, destination.offset(5, 3, 3));
             for (ChunkPos chunk : chunks(area)) {
@@ -1777,14 +1777,14 @@ public final class PaletteGameTests {
                 structure
                         .findValidGenerationPoint(context)
                         .map(
-                                stub ->
-                                        new StructureStart(
-                                                structure,
-                                                chunk,
-                                                0,
-                                                stub.getPiecesBuilder().build()))
-                        .orElse(StructureStart.INVALID_START);
-        helper.assertTrue(start.isValid(), id + " generated no pieces");
+                                stub -> {
+                                    final var pieces = stub.getPiecesBuilder().build();
+                                    return pieces == null
+                                            ? null
+                                            : new StructureStart(structure, chunk, 0, pieces);
+                                })
+                        .orElse(null);
+        helper.assertTrue(start != null, id + " generated no pieces");
         return start;
     }
 

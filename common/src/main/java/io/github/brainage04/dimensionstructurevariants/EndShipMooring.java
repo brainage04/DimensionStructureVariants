@@ -9,9 +9,9 @@ import net.minecraft.core.SectionPos;
 import net.minecraft.resources.Identifier;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.NoiseColumn;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.NoiseColumn;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructurePiece;
@@ -110,8 +110,9 @@ public final class EndShipMooring {
         final NoiseColumn column =
                 context.chunkGenerator()
                         .getBaseColumn(x, z, context.heightAccessor(), context.randomState());
-        return column.getBlock(waterSurfaceY).getFluidState().is(FluidTags.WATER)
-                && column.getBlock(waterSurfaceY + 1).isAir();
+        return !column.isSolid(waterSurfaceY)
+                && column.getBlock(waterSurfaceY).getFluidState().is(FluidTags.ENTITY_FLOATABLE)
+                && column.isEmpty(waterSurfaceY + 1);
     }
 
     private static int seabed(

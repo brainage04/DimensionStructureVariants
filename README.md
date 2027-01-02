@@ -1,6 +1,6 @@
 # DimensionStructureVariants
 
-DimensionStructureVariants is a server-side Fabric and NeoForge mod for Minecraft 26.3 that adds natural cross-dimension variants of vanilla structures. Existing chunks are unchanged, so explore new chunks after installing the mod, and vanilla clients can join without the mod or a resource pack.
+DimensionStructureVariants is a server-side Fabric and NeoForge mod for Minecraft 26.4.1 that adds natural cross-dimension variants of vanilla structures. Existing chunks are unchanged, so explore new chunks after installing the mod, and vanilla clients can join without the mod or a resource pack.
 
 ## Features
 
@@ -19,9 +19,9 @@ DimensionStructureVariants is a server-side Fabric and NeoForge mod for Minecraf
 
 ## Requirements
 
-- Minecraft 26.3
+- Minecraft 26.4.1
 - Java 25+
-- [Fabric Loader](https://fabricmc.net/use/) 0.19.5+ with [Fabric API](https://modrinth.com/mod/fabric-api) ([download the latest release](https://modrinth.com/mod/fabric-api/versions)), or [NeoForge](https://neoforged.net/) 26.3.0.99+
+- [Fabric Loader](https://fabricmc.net/use/) 0.20.0+ with [Fabric API](https://modrinth.com/mod/fabric-api) ([download the latest release](https://modrinth.com/mod/fabric-api/versions)), or [NeoForge](https://neoforged.net/) 26.4.0.0-beta+
 
 ## Documentation
 

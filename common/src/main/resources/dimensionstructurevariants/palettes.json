@@ -917,7 +917,8 @@
             "minecraft:frozen_peaks",
             "minecraft:jagged_peaks",
             "minecraft:frozen_river",
-            "minecraft:snowy_beach"
+            "minecraft:snowy_beach",
+            "minecraft:ice_caves"
           ],
           "palette": "fortress_snowy"
         },

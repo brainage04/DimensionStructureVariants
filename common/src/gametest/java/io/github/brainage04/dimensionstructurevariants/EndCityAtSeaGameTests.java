@@ -155,7 +155,6 @@ public final class EndCityAtSeaGameTests {
             final NoiseGeneratorSettings flat =
                     new NoiseGeneratorSettings(
                             overworld.noiseSettings(),
-                            overworld.defaultBlock(),
                             fluid,
                             new NoiseRouter(
                                     router.temperature(),
@@ -187,7 +186,7 @@ public final class EndCityAtSeaGameTests {
             final NoiseBasedChunkGenerator generator =
                     new NoiseBasedChunkGenerator(biomes, settings);
             final RandomState randomState =
-                    RandomState.create(
+                    RandomState.createForTesting(
                             registries.lookupOrThrow(Registries.NOISE),
                             SEED,
                             generator.generatorSettings().value());
@@ -296,7 +295,7 @@ public final class EndCityAtSeaGameTests {
         }
 
         boolean isShip(final StructurePiece piece) {
-            final StructureTemplate ship = this.templates.getOrCreate(SHIP);
+            final StructureTemplate ship = this.templates.getOrEmpty(SHIP);
             return piece instanceof TemplateStructurePiece template && template.template() == ship;
         }
     }

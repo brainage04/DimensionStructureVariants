@@ -38,8 +38,9 @@ public final class SolidGround {
             final Structure structure, final Structure.GenerationContext context) {
         return context.registryAccess()
                 .lookupOrThrow(Registries.STRUCTURE)
-                .wrapAsHolder(structure)
-                .is(REQUIRED_BY);
+                .get(REQUIRED_BY)
+                .map(tag -> tag.stream().anyMatch(holder -> holder.value() == structure))
+                .orElse(false);
     }
 
     public static boolean isPresent(final Structure.GenerationContext context) {

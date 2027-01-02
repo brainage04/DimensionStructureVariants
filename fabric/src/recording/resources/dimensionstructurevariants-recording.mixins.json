@@ -3,11 +3,11 @@
   "package": "io.github.brainage04.dimensionstructurevariants.recording.mixin",
   "compatibilityLevel": "JAVA_25",
   "mixins": [
-    "ChunkGeneratorMixin",
     "GalleryCameraMixin",
     "GalleryFogMixin",
     "GalleryTerrainMixin",
     "GalleryTrackingMixin",
+    "StructureSetMixin",
     "WorldOptionsMixin"
   ],
   "injectors": {

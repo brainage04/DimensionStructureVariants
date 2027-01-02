@@ -348,7 +348,7 @@ public final class DimensionStructureVariantsShowcase {
         if (!scene.variant().equals(CITY_WITH_SHIP)) {
             return List.of();
         }
-        final StructureTemplate ship = level.getStructureTemplateManager().getOrCreate(SHIP);
+        final StructureTemplate ship = level.getStructureTemplateManager().getOrEmpty(SHIP);
         return start.getPieces().stream()
                 .filter(
                         piece ->

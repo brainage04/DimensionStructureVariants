@@ -581,10 +581,10 @@ public final class LootAndMobGameTests {
                 CHUNK_PROMOTION_TICKS,
                 () -> {
                     discardMobs(level, new BoundingBox(origin).inflatedBy(PREPARED_RADIUS));
-                    final StructureTemplate template = new StructureTemplate();
-                    template.load(
-                            level.registryAccess().lookupOrThrow(Registries.BLOCK),
-                            mobAndMinecartTemplate("minecraft:piglin"));
+                    final StructureTemplate template =
+                            StructureTemplate.load(
+                                    level.registryAccess().lookupOrThrow(Registries.BLOCK),
+                                    mobAndMinecartTemplate("minecraft:piglin"));
                     final StructurePalettes.Palette previous =
                             StructurePalettes.push(
                                     StructurePalettes.palette(
@@ -654,10 +654,10 @@ public final class LootAndMobGameTests {
             final BlockPos origin,
             final ResourceKey<Biome> biome) {
         discardMobs(level, new BoundingBox(origin).inflatedBy(PREPARED_RADIUS));
-        final StructureTemplate template = new StructureTemplate();
-        template.load(
-                level.registryAccess().lookupOrThrow(Registries.BLOCK),
-                mobAndMinecartTemplate("minecraft:iron_golem"));
+        final StructureTemplate template =
+                StructureTemplate.load(
+                        level.registryAccess().lookupOrThrow(Registries.BLOCK),
+                        mobAndMinecartTemplate("minecraft:iron_golem"));
         final StructurePalettes.Palette previous =
                 StructurePalettes.push(
                         StructurePalettes.palette(

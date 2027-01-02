@@ -1,0 +1,2 @@
+String gameTestHeap = "-Xmx${providers.gradleProperty('gametest_heap').get()}"
+loom.runs.matching { it.name == 'gameTest' }.configureEach { vmArg gameTestHeap }
