@@ -1,0 +1,104 @@
+{
+  "gallery": [
+    {
+      "path": "gallery/01-fortress-prismarine-before.jpg",
+      "title": "Prismarine fortress before",
+      "description": "The same natural terrain and camera before the mod generates a fortress."
+    },
+    {
+      "path": "gallery/02-fortress-prismarine-after.jpg",
+      "title": "Prismarine fortress",
+      "description": "A nether fortress in the ocean built from prismarine bricks and prismarine."
+    },
+    {
+      "path": "gallery/03-fortress-mushroom-white-before.jpg",
+      "title": "White mushroom fortress before",
+      "description": "The same natural terrain and camera before the mod generates a fortress."
+    },
+    {
+      "path": "gallery/04-fortress-mushroom-white-after.jpg",
+      "title": "White mushroom fortress",
+      "description": "A nether fortress in mushroom fields built from white mushroom blocks, pale oak and mycelium."
+    },
+    {
+      "path": "gallery/05-fortress-mushroom-red-before.jpg",
+      "title": "Red mushroom fortress before",
+      "description": "The same natural terrain and camera before the mod generates a fortress."
+    },
+    {
+      "path": "gallery/06-fortress-mushroom-red-after.jpg",
+      "title": "Red mushroom fortress",
+      "description": "A nether fortress in mushroom fields built from red mushroom blocks, red nether bricks and mycelium."
+    },
+    {
+      "path": "gallery/07-fortress-snowy-before.jpg",
+      "title": "Snowy fortress before",
+      "description": "The same natural terrain and camera before the mod generates a fortress."
+    },
+    {
+      "path": "gallery/08-fortress-snowy-after.jpg",
+      "title": "Snowy fortress",
+      "description": "A nether fortress in snowy fields built from packed ice with ice railings and packed-ice bridge accents."
+    },
+    {
+      "path": "gallery/09-bastion-frozen-ocean-before.jpg",
+      "title": "Frozen ocean bastion before",
+      "description": "The same sealed sea floor and camera before the mod generates a bastion."
+    },
+    {
+      "path": "gallery/10-bastion-frozen-ocean-after.jpg",
+      "title": "Frozen ocean bastion",
+      "description": "A bastion remnant on the frozen ocean floor in packed ice, blue ice and sea lanterns."
+    },
+    {
+      "path": "gallery/11-bastion-ocean-before.jpg",
+      "title": "Prismarine bastion before",
+      "description": "The same sealed sea floor and camera before the mod generates a bastion."
+    },
+    {
+      "path": "gallery/12-bastion-ocean-after.jpg",
+      "title": "Prismarine bastion",
+      "description": "A bastion remnant on the ocean floor in prismarine."
+    },
+    {
+      "path": "gallery/13-end-city-ocean-before.jpg",
+      "title": "Ocean End city before",
+      "description": "The same ocean and camera before the mod generates an End city."
+    },
+    {
+      "path": "gallery/14-end-city-ocean-after.jpg",
+      "title": "Ocean End city",
+      "description": "An End city in the ocean, in prismarine and light blue glass."
+    },
+    {
+      "path": "gallery/15-end-city-nether-crimson-before.jpg",
+      "title": "Crimson End city before",
+      "description": "The same terrain on the Nether roof before the mod generates an End city."
+    },
+    {
+      "path": "gallery/16-end-city-nether-crimson-after.jpg",
+      "title": "Crimson End city",
+      "description": "An End city on the Nether roof in crimson planks and stems."
+    },
+    {
+      "path": "gallery/17-village-nether-crimson-before.jpg",
+      "title": "Crimson Nether village before",
+      "description": "The same terrain in the Nether before the mod generates a village."
+    },
+    {
+      "path": "gallery/18-village-nether-crimson-after.jpg",
+      "title": "Crimson Nether village",
+      "description": "A plains village in the Crimson Forest, in crimson stems and red glass."
+    },
+    {
+      "path": "gallery/19-village-end-before.jpg",
+      "title": "End village before",
+      "description": "The same terrain in the outer End before the mod generates a village."
+    },
+    {
+      "path": "gallery/20-village-end-after.jpg",
+      "title": "End village",
+      "description": "A plains village in the outer End, with end stone bricks and purpur pillars."
+    }
+  ]
+}
